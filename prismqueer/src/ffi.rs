@@ -878,7 +878,10 @@ mod tests {
                 assert!((r - w).abs() < 1e-12, "p = {p}: {read:?} vs {path:?}");
             }
             let largest = read.iter().fold(0.0_f64, |m, x| m.max(x.abs()));
-            assert!(largest > 1.0 + 1e-3, "p = {p}: |λ| ≤ 1 everywhere, {read:?}");
+            assert!(
+                largest > 1.0 + 1e-3,
+                "p = {p}: |λ| ≤ 1 everywhere, {read:?}"
+            );
         }
     }
 

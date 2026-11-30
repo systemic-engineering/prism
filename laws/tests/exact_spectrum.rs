@@ -55,9 +55,9 @@ fn x_to_the_p_minus_one(p: usize) -> ZPoly {
 /// ∏ fᵐ over the factors, times what is unresolved.
 fn product(factors: &[(ZPoly, usize)], rest: &[ZPoly]) -> ZPoly {
     let one = zp(&[1]);
-    let found = factors.iter().fold(one, |acc, (f, m)| {
-        (0..*m).fold(acc, |a, _| &a * f)
-    });
+    let found = factors
+        .iter()
+        .fold(one, |acc, (f, m)| (0..*m).fold(acc, |a, _| &a * f));
     rest.iter().fold(found, |acc, r| &acc * r)
 }
 
@@ -88,7 +88,11 @@ fn x_to_the_p_minus_one_splits_into_cyclotomic_factors() {
         let s = certified(&shift(p));
         let want: Vec<(ZPoly, usize)> = factors.into_iter().map(|f| (f, 1)).collect();
         assert_eq!(s.factors(), &want[..], "p = {p}");
-        assert_eq!(product(s.factors(), &[]), x_to_the_p_minus_one(p), "p = {p}");
+        assert_eq!(
+            product(s.factors(), &[]),
+            x_to_the_p_minus_one(p),
+            "p = {p}"
+        );
     }
 }
 
