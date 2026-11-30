@@ -541,6 +541,29 @@ fn dsyev_args(n: usize, matrix: &[f64]) -> Result<c_int, Fault> {
     Ok(c)
 }
 
+/// `matrix` (`n×n`, shape already checked) is symmetric bit for bit: every
+/// entry has its mirror's bits, and none is NaN (NaN equals nothing, so a
+/// NaN on the diagonal is refused too). No tolerance: dsyev reads one
+/// triangle, so any difference, one ulp or `0.0` against `-0.0`, is a
+/// matrix it would silently read as another. The first pair in row order,
+/// `row ≤ col`, is the refusal. Layout-invariant: the same check holds for a
+/// column-major matrix.
+fn symmetric(n: usize, matrix: &[f64]) -> Result<(), Fault> {
+    for row in 0..n {
+        for col in row..n {
+            let (a, b) = (matrix[row * n + col], matrix[col * n + row]);
+            if a.is_nan() || b.is_nan() || a.to_bits() != b.to_bits() {
+                return Err(Fault::NotSymmetric {
+                    routine: Routine::Dsyev,
+                    row,
+                    col,
+                });
+            }
+        }
+    }
+    Ok(())
+}
+
 /// dgesvd's `M` and `N` (its 3rd and 4th), and `matrix` as `m×n`.
 fn dgesvd_args(m: usize, n: usize, matrix: &[f64]) -> Result<(c_int, c_int), Fault> {
     let cm = dim(Routine::Dgesvd, 3, m)?;
@@ -556,9 +579,13 @@ fn dgesvd_args(m: usize, n: usize, matrix: &[f64]) -> Result<(c_int, c_int), Fau
 /// consistency with the rest of the API.
 ///
 /// Returns `Ok(vec![])` when `n == 0`, and a [`Fault`] for anything LAPACK
-/// would refuse or couldn't do.
+/// would refuse or couldn't do. A matrix that isn't symmetric bit for bit
+/// (or holds a NaN) is [`Fault::NotSymmetric`], before any call: dsyev
+/// would read its upper triangle and answer for another matrix. Its exact
+/// spectrum is `prism_laws::gl::spectrum`.
 pub fn eigenvalues(n: usize, matrix: &[f64]) -> Result<Vec<f64>, Fault> {
     dsyev_args(n, matrix)?;
+    symmetric(n, matrix)?;
     eigenvalues_columns(n, &row_to_col_major(matrix, n, n))
 }
 
@@ -573,9 +600,11 @@ pub fn eigenvalues(n: usize, matrix: &[f64]) -> Result<Vec<f64>, Fault> {
 /// They are not; `fate::derive` and `spectral::settle` read columns.
 ///
 /// Returns `Ok((vec![], vec![]))` when `n == 0`, and a [`Fault`] for anything
-/// LAPACK would refuse or couldn't do.
+/// LAPACK would refuse or couldn't do; an asymmetric matrix is
+/// [`Fault::NotSymmetric`], as in [`eigenvalues`].
 pub fn eigensystem(n: usize, matrix: &[f64]) -> Result<(Vec<f64>, Vec<f64>), Fault> {
     dsyev_args(n, matrix)?;
+    symmetric(n, matrix)?;
     let (evals, evecs_cm) = eigensystem_columns(n, &row_to_col_major(matrix, n, n))?;
     // LAPACK stores eigenvectors as columns of evecs_cm (col-major n×n).
     // col_to_row_major keeps them as columns of a row-major matrix.
@@ -588,7 +617,8 @@ pub fn eigensystem(n: usize, matrix: &[f64]) -> Result<(Vec<f64>, Vec<f64>), Fau
 /// Returns `(eigenvalues, eigenvectors)`, eigenvalues ascending, eigenvectors
 /// column-major: eigenvector `k` is the contiguous slice
 /// `eigenvectors[k * n..(k + 1) * n]`. Only `room` calls this; it owns the
-/// layout and the symmetry check (dsyev reads the upper triangle only).
+/// layout, and hands it a `Symmetric`'s matrix, symmetric by type (dsyev
+/// reads the upper triangle only; the public functions check, this doesn't).
 pub(crate) fn eigensystem_columns(n: usize, matrix: &[f64]) -> Result<(Vec<f64>, Vec<f64>), Fault> {
     let c = dsyev_args(n, matrix)?;
     if n == 0 {
