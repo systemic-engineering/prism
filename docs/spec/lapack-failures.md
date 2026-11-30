@@ -15,6 +15,7 @@ caught in-process is named at the end, with how it is contained.
 |----------------|---------------------------------------------------------------|-----------|
 | `Argument`     | an argument the routine refuses; `position` is LAPACK's `-INFO` | `Caught::PreCheck` (Rust, before the call), `Caught::Info` (the routine's `INFO < 0`), `Caught::Xerbla(name)` (prism's `xerbla_`) |
 | `Shape`        | a slice whose length isn't what the dimensions say            | Rust, before the call |
+| `NotSymmetric` | a matrix handed to `dsyev` that isn't symmetric bit for bit, or holds a NaN: `(row, col)`, `row ≤ col`, the first pair in row order (`row == col`: a NaN on the diagonal) | Rust, before the call (LAPACK would *not* refuse it) |
 | `Unconverged`  | the routine ran and didn't converge: `INFO > 0`               | `INFO` |
 | `Allocation`   | an `ALLOCATE` in prism's Fortran failed: its `STAT=`; `-1` = the workspace LAPACK asked for exceeds a default integer | `STAT=` |
 
@@ -87,7 +88,7 @@ LAPACK (or prism's Fortran) would refuse or would read past, before calling:
 
 | Rust wrapper                                 | Fortran (`native/`)          | LAPACK  | pre-check |
 |----------------------------------------------|------------------------------|---------|-----------|
-| `eigenvalues`, `eigenvalues_columns`         | `spectral_eigenvalues`       | `dsyev('N','U')` | `N` (arg 3) fits `c_int`; matrix `n×n` |
+| `eigenvalues`, `eigenvalues_columns`         | `spectral_eigenvalues`       | `dsyev('N','U')` | `N` (arg 3) fits `c_int`; matrix `n×n`; `eigenvalues` only: symmetric bit for bit, no NaN |
 | `eigensystem`, `eigensystem_columns`         | `spectral_eigensystem`       | `dsyev('V','U')` | same |
 | `singular_values`, `singular_values_columns` | `spectral_singular_values`   | `dgesvd('N','N')` | `M` (3), `N` (4) fit `c_int`; matrix `m×n` |
 | `svd`                                        | `spectral_svd`               | `dgesvd('A','A')` | same |
@@ -103,6 +104,38 @@ Before this, a short slice panicked in the row-major copy or, through the
 `_columns` paths in a release build, let Fortran read past it; `steps` past a
 C `int` wrapped to a negative count and silently ran zero steps; the four
 prism operations had no failure at all.
+
+### Asymmetric input, now refused
+
+| input to `eigenvalues` / `eigensystem` | before | now |
+|---|---|---|
+| symmetric, bit for bit, no NaN | dsyev's spectrum | unchanged, bit for bit (`ffi::tests::a_symmetric_matrix_reads_bit_for_bit_as_before`) |
+| asymmetric (any pair, even one ulp apart, even `0.0` against `-0.0`) | **a confident, wrong spectrum**: dsyev(`'U'`) reads the upper triangle only, and answers for the symmetric matrix that triangle spells | `Fault::NotSymmetric { routine: Dsyev, row, col }`, pre-check, dsyev never called |
+| a NaN anywhere | whatever dsyev made of it | `NotSymmetric` at its pair (NaN equals nothing, itself included) |
+
+The case that found it (Mara, the eigenform shape note's "Step 4
+corrected"; standing-002, Ask 2): a period-p orbit's permutation, the
+cyclic shift on p cells. For p = 1 (the block) and p = 2 (the blinker, a
+swap, which *is* symmetric) dsyev is right, so the fixtures that agree are
+exactly the ones that can't tell. For p ≥ 3 the upper triangle is the path
+graph's adjacency (the wrap at (p − 1, 0) is below the diagonal), and dsyev
+answered 2cos(kπ/(p + 1)), k = 1..p: √2, 0, −√2 for p = 3, where a
+permutation's eigenvalues are the p-th roots of unity, all of modulus 1 and
+non-real for p ≥ 3. Now it is refused at (0, 1).
+
+Why a variant and not `Argument { position: 4, caught: PreCheck }`: an
+`Argument`'s position names an argument LAPACK *refuses*; dsyev accepts
+this one, so the fault isn't one LAPACK would report, and the pair that
+breaks symmetry is the information worth carrying (as `metrix`'s
+`MetrixError::NotSymmetric { row, col }` does over ℚ).
+
+The crate-private `eigenvalues_columns` / `eigensystem_columns` keep no
+check: their only caller is `room`, which hands them the matrix of a
+`prism_laws::room::Symmetric`, symmetric by type.
+`ffi::tests::dsyev_reads_one_triangle_so_a_shift_reads_as_a_path` pins the
+hazard on that path. A matrix that isn't symmetric has no reader in `ffi`:
+its exact spectrum is `prism_laws::gl::spectrum` (rule 4's second reader,
+`docs/spec/laws.md`), and `dgeev` (complex readings) is not built.
 
 The Fortran side, for what still comes back (`native/spectral.f90`):
 
@@ -186,6 +219,10 @@ that suffers it; it can only be kept from taking down something else.
 - **bad argument caught first**: dimensions past `c_int`, wrong-length
   slices for every wrapper, `phase_lock` with no oscillators or with `steps`
   past `c_int`.
+- **asymmetric input** (`prismqueer/tests/asymmetric.rs`): the cyclic shift
+  for p = 1, 2 passes, p = 3, 4, 5 refused at (0, 1) by both functions; one
+  ulp of asymmetry, an asymmetry in the last row, NaN on and off the
+  diagonal, `0.0` against `-0.0`, all refused; a Laplacian unchanged.
 - **allocation failure**: the probe; `check` reads the status as
   `Allocation`.
 - **INFO read three ways**: `0` ok, `< 0` argument, `> 0` unconverged, `stat`

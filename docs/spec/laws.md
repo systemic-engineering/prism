@@ -25,7 +25,7 @@ A crate is the boundary: what `laws` doesn't depend on, no law can call.
 | `crystal` | `Crystal`: settled bytes and their address (it was `brain::Crystal`; `crossing` replays over it) |
 | `room` | rooms and maps over ℤ, ℤ/n, ℚ/ℤ, ℚ; Smith, charpoly, minimal polynomial, `quietest`, `solve`, `classify`, `bounds`, `holes` |
 | `field` | groups, lattices, graphs, faces, `check_flat`, `check_flat_by` |
-| `gl`, `poly` | GL(n) over ℤ and ℚ; exact polynomials, Sturm isolation, factoring, and the two judges `Roots::locate`, `Factorization::identify` |
+| `gl`, `poly` | GL(n) over ℤ and ℚ; exact polynomials, Sturm isolation, factoring, and the two judges `Roots::locate`, `Factorization::identify`; `gl::spectrum`, the exact spectrum of any square matrix (charpoly factored over ℚ under a budget, non-real roots kept as factors): rule 4's second reader beside the lab's dsyev, failing loudly (a typed `Partial`) where dsyev failed silently (`docs/spec/lapack-failures.md`, "Asymmetric input, now refused") |
 | `agreement` | the kernel check: a selection against exact relations |
 | `metrix`, `measured` | a frame's ruler, certified by exact LDLᵀ; the precision matrix estimated over ℚ, with `measure_under(window: Oid, …)` as the primitive and `measure(&Ruler, …)` wrapping it |
 | `hypothesis`, `kleinos` | frames and hypotheses; the pushout along spans |
