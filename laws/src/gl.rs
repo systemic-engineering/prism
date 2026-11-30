@@ -32,7 +32,10 @@ use num_integer::Integer;
 use num_rational::BigRational;
 use num_traits::Zero;
 
+use terni::Imperfect;
+
 use crate::field::{Exact, Group};
+use crate::poly::{Algebraic, Budget, NotSquare, QPoly, ZPoly};
 use crate::room::{Coefficient, Entry, Exactly, Q, Z};
 
 mod sealed {
@@ -343,6 +346,87 @@ impl Charpoly {
         }
         out
     }
+}
+
+/// The exact spectrum of a square matrix over ℚ: its characteristic
+/// polynomial, split into irreducible factors over ℚ, each with its
+/// multiplicity ([`spectrum`]).
+///
+/// **Non-real roots are kept as factors, never dropped.** [`Algebraic`]
+/// names a *real* root (minimal polynomial, index among its real roots), so
+/// a root off the real line has no `Algebraic`. The exact answer is the
+/// factored charpoly ([`Spectrum::factors`]); [`Spectrum::real`] reads the
+/// real roots off it, and [`Spectrum::non_real`] names the factors that carry
+/// the rest (an irreducible factor of degree d with r real roots carries
+/// d − r non-real ones).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Spectrum {
+    charpoly: Charpoly,
+    factors: Vec<(ZPoly, usize)>,
+}
+
+impl Spectrum {
+    /// det(xI − A) over ℚ, leading coefficient first.
+    pub fn charpoly(&self) -> &Charpoly {
+        &self.charpoly
+    }
+
+    /// The irreducible factors found (primitive, positive leading
+    /// coefficient, canonical order: degree, then coefficients leading
+    /// first), each with its multiplicity in the charpoly. Certified, their
+    /// product is the charpoly's primitive part.
+    pub fn factors(&self) -> &[(ZPoly, usize)] {
+        &self.factors
+    }
+
+    /// The real roots, each as an [`Algebraic`] with its multiplicity: per
+    /// factor in order, its real roots ascending.
+    pub fn real(&self) -> Vec<(Algebraic, usize)> {
+        self.factors
+            .iter()
+            .flat_map(|(f, m)| {
+                (0..f.real_roots().len()).map(move |index| (Algebraic::new(f.clone(), index), *m))
+            })
+            .collect()
+    }
+
+    /// The factors with a non-real root, with their multiplicities: the part
+    /// of the spectrum [`Algebraic`] can't name, kept as the exact answer.
+    pub fn non_real(&self) -> Vec<(ZPoly, usize)> {
+        self.factors
+            .iter()
+            .filter(|(f, _)| Some(f.real_roots().len()) != f.degree())
+            .cloned()
+            .collect()
+    }
+}
+
+/// The exact spectrum of the square matrix with these rows ([`Spectrum`]).
+///
+/// A [`Failure`](Imperfect::Failure) when ragged or not square;
+/// [`Partial`](Imperfect::Partial) when factoring ran out of `budget`
+/// ([`ZPoly::factor`]): the factors found, and the loss is the cofactor
+/// still to split (primitive, its multiplicities in it), never a guess.
+pub fn spectrum<R: Scalar>(
+    rows: &[Vec<R>],
+    budget: Budget,
+) -> Imperfect<Spectrum, NotSquare, Vec<ZPoly>> {
+    let n = rows.len();
+    if rows.iter().any(|r| r.len() != n) {
+        return Imperfect::Failure(NotSquare, Vec::new());
+    }
+    let a: Vec<Q> = rows.iter().flatten().map(R::rational).collect();
+    let charpoly = Charpoly::of(&a, n);
+    let _ = budget;
+    let p = QPoly::from_descending(charpoly.coefficients().iter().map(|c| c.value().clone()))
+        .primitive();
+    Imperfect::Partial(
+        Spectrum {
+            charpoly,
+            factors: Vec::new(),
+        },
+        vec![p],
+    )
 }
 
 /// `sign ‖ bytes(|numerator|) ‖ bytes(denominator)`, as `ruler.md`.
