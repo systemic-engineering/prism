@@ -23,6 +23,30 @@
 //! Not a room [`Map`](crate::room::Map): a `Map`'s kinds are the cochain
 //! rooms of a graph (C⁰, C¹, C²), sealed, and a frame's stalk is none of
 //! them. `Gl` uses room's exact rings ([`Q`], [`Z`]) and their traits.
+//!
+//! # [`spectrum`]: rule 4's second reader of a spectrum
+//!
+//! Any square matrix over ℚ or ℤ, symmetric or not: its charpoly by
+//! Faddeev–LeVerrier ([`Charpoly`]), factored over ℚ by Zassenhaus
+//! ([`ZPoly::factor`]) against a declared [`Budget`], each irreducible factor
+//! with its multiplicity ([`Spectrum`]).
+//!
+//! It is the second route beside the lab's `ffi::eigenvalues` (LAPACK
+//! `dsyev`), and of a different failure family, which is why it is the right
+//! one (standing-002, rule 4 and Ask 2: agreement of outputs chose the
+//! fixtures; divergence of failures finds the fault). dsyev reads one
+//! triangle, so for a period-p orbit's permutation with p ≥ 3 it answered a
+//! confident, wrong spectrum while the block (p = 1) and the blinker (p = 2)
+//! passed (Mara, the eigenform shape note's "Step 4 corrected"); the lab now
+//! refuses that input (`ffi::Fault::NotSymmetric`). This route **fails
+//! loudly**: over budget is a typed [`Partial`](Imperfect::Partial) with the
+//! cofactor still to split, never a number. For the shift on p cells it reads
+//! xᵖ − 1 split into cyclotomic factors.
+//!
+//! Real roots come back as [`Algebraic`]; non-real roots have none, so the
+//! exact answer is the factored charpoly, and [`Spectrum::non_real`] keeps the
+//! factors that carry them. `dgeev` would be a possible third route, giving
+//! complex *readings*: beside the result, never signed. It is not built.
 
 use std::fmt::Debug;
 use std::hash::Hash;
@@ -35,7 +59,7 @@ use num_traits::Zero;
 use terni::Imperfect;
 
 use crate::field::{Exact, Group};
-use crate::poly::{Algebraic, Budget, NotSquare, QPoly, ZPoly};
+use crate::poly::{Algebraic, Budget, Factored, NotSquare, QPoly, ZPoly};
 use crate::room::{Coefficient, Entry, Exactly, Q, Z};
 
 mod sealed {
@@ -417,16 +441,40 @@ pub fn spectrum<R: Scalar>(
     }
     let a: Vec<Q> = rows.iter().flatten().map(R::rational).collect();
     let charpoly = Charpoly::of(&a, n);
-    let _ = budget;
     let p = QPoly::from_descending(charpoly.coefficients().iter().map(|c| c.value().clone()))
         .primitive();
-    Imperfect::Partial(
-        Spectrum {
-            charpoly,
-            factors: Vec::new(),
-        },
-        vec![p],
-    )
+    // The charpoly is monic, so p ≠ 0, and the square-free part of a nonzero
+    // polynomial is square-free: `factor` has nothing to refuse. Were it to
+    // refuse, nothing is resolved: a Partial with all of p left, not a panic.
+    let nothing = Factored::Uncertified {
+        irreducible: Vec::new(),
+        unresolved: p.clone(),
+    };
+    let (irreducible, certified) = match p.square_free().factor(budget).unwrap_or(nothing) {
+        Factored::Certified(f) => (f.factors().to_vec(), true),
+        Factored::Uncertified { irreducible, .. } => (irreducible, false),
+    };
+    // Each irreducible factor's multiplicity: how often it divides p.
+    let mut left = p.to_rational();
+    let mut factors = Vec::with_capacity(irreducible.len());
+    for f in irreducible {
+        let fq = f.to_rational();
+        let mut multiplicity = 0;
+        while let Some((quotient, remainder)) = left.div_rem(&fq) {
+            if !remainder.is_zero() {
+                break;
+            }
+            left = quotient;
+            multiplicity += 1;
+        }
+        factors.push((f, multiplicity));
+    }
+    let spectrum = Spectrum { charpoly, factors };
+    if certified {
+        Imperfect::Success(spectrum)
+    } else {
+        Imperfect::Partial(spectrum, vec![left.primitive()])
+    }
 }
 
 /// `sign ‖ bytes(|numerator|) ‖ bytes(denominator)`, as `ruler.md`.
