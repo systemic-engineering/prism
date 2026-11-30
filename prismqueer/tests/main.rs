@@ -9,6 +9,7 @@
 
 mod agreement;
 mod algedonic;
+mod asymmetric;
 mod audit;
 mod autopoietic_loop_integration;
 mod band;

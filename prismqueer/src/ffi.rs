@@ -177,6 +177,22 @@ pub enum Fault {
         /// The length given.
         found: usize,
     },
+    /// A matrix given to a symmetric eigensolver that isn't symmetric, bit
+    /// for bit: entry (`row`, `col`) differs from (`col`, `row`), or is NaN
+    /// (NaN equals nothing, itself included, so `row == col` is a NaN on the
+    /// diagonal). `row ≤ col`, the first such pair in row order. Always
+    /// prism's pre-check: LAPACK would *not* refuse it. dsyev reads one
+    /// triangle and returns that triangle's symmetric matrix's spectrum,
+    /// confidently, which is why this is its own variant and not an
+    /// [`Fault::Argument`] (whose position names an argument LAPACK refuses).
+    NotSymmetric {
+        /// The routine that would have been called.
+        routine: Routine,
+        /// The pair's row.
+        row: usize,
+        /// The pair's column.
+        col: usize,
+    },
     /// The routine ran and didn't converge: LAPACK's `INFO > 0`.
     Unconverged {
         /// The routine called.
@@ -216,6 +232,10 @@ impl fmt::Display for Fault {
                 expected,
                 found,
             } => write!(f, "{routine:?}: a slice of {found}, not {expected}"),
+            Fault::NotSymmetric { routine, row, col } => write!(
+                f,
+                "{routine:?}: not symmetric at ({row}, {col}) (pre-check, not called)"
+            ),
             Fault::Unconverged { routine, info } => {
                 write!(f, "{routine:?}: no convergence (INFO {info})")
             }
@@ -803,6 +823,49 @@ mod tests {
         assert_eq!(eigenvalues(1, &[7.0]).unwrap(), vec![7.0]);
     }
 
+    /// Why the public eigen functions check symmetry: dsyev('U') reads the
+    /// upper triangle only. Handed the cyclic shift on p cells (row i has its
+    /// 1 at column i + 1 mod p), it sees the upper triangle's 1s at (i, i + 1)
+    /// and never the wrap at (p − 1, 0): the path graph's adjacency, whose
+    /// spectrum is 2cos(kπ/(p + 1)), k = 1..p. A permutation's eigenvalues
+    /// are the p-th roots of unity, all of modulus 1 (non-real for p ≥ 3);
+    /// dsyev's largest is 2cos(π/(p + 1)) > 1. A confident, wrong spectrum.
+    /// The crate-private `_columns` path still has no check (its only caller,
+    /// `room`, hands it a `Symmetric` by type), so this pins the hazard.
+    #[test]
+    fn dsyev_reads_one_triangle_so_a_shift_reads_as_a_path() {
+        for p in 3..=5_usize {
+            let shift: Vec<f64> = (0..p * p)
+                .map(|at| f64::from(u8::from(at % p == (at / p + 1) % p)))
+                .collect();
+            let read = eigenvalues_columns(p, &row_to_col_major(&shift, p, p)).unwrap();
+            let pi = std::f64::consts::PI;
+            let path: Vec<f64> = (1..=p)
+                .rev()
+                .map(|k| 2.0 * (k as f64 * pi / (p as f64 + 1.0)).cos())
+                .collect();
+            for (r, w) in read.iter().zip(&path) {
+                assert!((r - w).abs() < 1e-12, "p = {p}: {read:?} vs {path:?}");
+            }
+            let largest = read.iter().fold(0.0_f64, |m, x| m.max(x.abs()));
+            assert!(largest > 1.0 + 1e-3, "p = {p}: |λ| ≤ 1 everywhere, {read:?}");
+        }
+    }
+
+    /// The symmetric control: the check adds a refusal, never a change. A
+    /// Laplacian reads bit for bit as the unchecked path reads it.
+    #[test]
+    fn a_symmetric_matrix_reads_bit_for_bit_as_before() {
+        let lap = [2.0, -1.0, -1.0, -1.0, 2.0, -1.0, -1.0, -1.0, 2.0];
+        let bits = |v: &[f64]| v.iter().map(|x| x.to_bits()).collect::<Vec<_>>();
+        let unchecked = eigenvalues_columns(3, &row_to_col_major(&lap, 3, 3)).unwrap();
+        assert_eq!(bits(&eigenvalues(3, &lap).unwrap()), bits(&unchecked));
+        let (system, vectors) = eigensystem(3, &lap).unwrap();
+        let (s, v) = eigensystem_columns(3, &row_to_col_major(&lap, 3, 3)).unwrap();
+        assert_eq!(bits(&system), bits(&s));
+        assert_eq!(bits(&vectors), bits(&col_to_row_major(&v, 3, 3)));
+    }
+
     #[test]
     fn singular_values_identity() {
         let identity = vec![1.0, 0.0, 0.0, 1.0];
@@ -1077,6 +1140,14 @@ mod tests {
                 found: 3
             }),
             "Compose: a slice of 3, not 4"
+        );
+        assert_eq!(
+            shown(Fault::NotSymmetric {
+                routine: Routine::Dsyev,
+                row: 0,
+                col: 1
+            }),
+            "Dsyev: not symmetric at (0, 1) (pre-check, not called)"
         );
         assert_eq!(
             shown(Fault::Unconverged {
