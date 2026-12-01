@@ -17,7 +17,7 @@ name = "prism_laws"
 [dependencies]
 # Membership { In, Out, Undecided } (fractal) and Imperfect. Not terni's
 # default: that is `macros`, a proc-macro crate (terni-macros).
-terni = { version = "0.7", path = "../imperfect", default-features = false, features = ["fractal"] }
+terni = { version = "0.8", path = "../imperfect", default-features = false, features = ["fractal"] }
 # room::Z: arbitrary-precision integers, so exact topology never overflows.
 num-bigint = "0.4"
 num-traits = "0.2"

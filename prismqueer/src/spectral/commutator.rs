@@ -39,7 +39,7 @@
 
 use std::collections::BTreeSet;
 
-use terni::Imperfect;
+use terni::{Imperfect, Located};
 
 use crate::room::{coboundary_over, Map, Measuring, Norms, Room, RoomError, Vertices, Z};
 use crate::spectral::join::{Graph, VertexId};
@@ -64,7 +64,7 @@ impl Dissonance {
     /// `Failure(Unmeasured)`, never an empty spectrum (which would read as
     /// "commutes"). Singular values between numerical zero and clearly
     /// nonzero are returned as `Partial`: not dropped, not guessed.
-    pub fn of(a: &Graph, b: &Graph) -> Imperfect<Self, Unmeasured, Vec<f64>> {
+    pub fn of(a: &Graph, b: &Graph) -> Imperfect<Self, Unmeasured, Located<Vec<f64>>> {
         let vertices: BTreeSet<VertexId> = a.vertices().chain(b.vertices()).collect();
         if vertices.len() < 2 {
             return Imperfect::Success(Self {
@@ -112,10 +112,10 @@ pub struct Unmeasured(pub crate::ffi::Fault);
 fn read(
     measured: Result<Vec<f64>, crate::ffi::Fault>,
     scale: f64,
-) -> Imperfect<Dissonance, Unmeasured, Vec<f64>> {
+) -> Imperfect<Dissonance, Unmeasured, Located<Vec<f64>>> {
     let svs = match measured {
         Ok(svs) => svs,
-        Err(fault) => return Imperfect::Failure(Unmeasured(fault), Vec::new()),
+        Err(fault) => return Imperfect::Failure(Unmeasured(fault), Located::new(Vec::new())),
     };
     let band = crate::band::zeros::commutator();
     let mut spectrum = Vec::new();
@@ -131,7 +131,7 @@ fn read(
     if ambiguous.is_empty() {
         Imperfect::Success(cs)
     } else {
-        Imperfect::Partial(cs, ambiguous)
+        Imperfect::Partial(cs, Located::new(ambiguous))
     }
 }
 
@@ -178,7 +178,7 @@ mod tests {
         match read(Ok(vec![1e-8, 2.0]), 1.0) {
             terni::Imperfect::Partial(cs, ambiguous) => {
                 assert_eq!(cs.spectrum, vec![2.0]);
-                assert_eq!(ambiguous, vec![1e-8]);
+                assert_eq!(ambiguous, Located::new(vec![1e-8]));
             }
             other => panic!("expected Partial, got {other:?}"),
         }

@@ -29,7 +29,7 @@ use prismqueer::discoball::{
 };
 use prismqueer::room::{coboundary, pair, Exactness, Map, Modulus, Room, Vertices, ZMod, Z};
 use prismqueer::{Beam, IdentityPrism, Optic, Prism};
-use terni::{Imperfect, Outranks, Precedence};
+use terni::{Imperfect, Located, Outranks, Precedence};
 
 type Set = BTreeSet<u32>;
 
@@ -806,7 +806,7 @@ struct TwistFirst;
 
 impl<F: Clone> Precedence<Shadow, Trace<F>> for TwistFirst {
     fn known_twist(&self, loss: &Trace<F>) -> bool {
-        loss.iter().any(Mark::is_twist)
+        loss.items().iter().any(Mark::is_twist)
     }
     fn outranks(&self, _darkness: &Shadow) -> Outranks {
         Outranks::Twist
@@ -818,7 +818,7 @@ struct DarknessFirst;
 
 impl<F: Clone> Precedence<Shadow, Trace<F>> for DarknessFirst {
     fn known_twist(&self, loss: &Trace<F>) -> bool {
-        loss.iter().any(Mark::is_twist)
+        loss.items().iter().any(Mark::is_twist)
     }
     fn outranks(&self, _darkness: &Shadow) -> Outranks {
         Outranks::Darkness
@@ -873,8 +873,9 @@ fn light_of_two() -> Vec<Visit> {
     ]
 }
 
-fn shadows<F>(loss: &Trace<F>) -> Vec<&Shadow> {
-    loss.iter()
+fn shadows<F: Clone>(loss: &Trace<F>) -> Vec<&Shadow> {
+    loss.items()
+        .iter()
         .filter_map(|m| match m {
             Mark::Dark(s) => Some(s),
             _ => None,
@@ -882,8 +883,8 @@ fn shadows<F>(loss: &Trace<F>) -> Vec<&Shadow> {
         .collect()
 }
 
-fn twists<F>(loss: &Trace<F>) -> Vec<&Mark<F>> {
-    loss.iter().filter(|m| m.is_twist()).collect()
+fn twists<F: Clone>(loss: &Trace<F>) -> Vec<&Mark<F>> {
+    loss.items().iter().filter(|m| m.is_twist()).collect()
 }
 
 #[test]
@@ -900,7 +901,7 @@ fn a_known_horizontal_twist_masked_by_darkness_surfaces_under_twist_first() {
     let parts = ball.measure(&NoDeclarations).parts();
     assert_eq!(parts.len(), 3);
     assert!(matches!(parts[0], Imperfect::Success(_)));
-    assert!(matches!(&parts[1], Imperfect::Partial(_, l) if l.iter().any(Mark::is_twist)));
+    assert!(matches!(&parts[1], Imperfect::Partial(_, l) if l.items().iter().any(Mark::is_twist)));
     assert!(matches!(parts[2], Imperfect::Failure(_, _)));
 
     let joined = replay(&unlit_two(), &visits, &NoDeclarations, &TwistFirst).expect("on the ball");
@@ -1018,7 +1019,7 @@ fn an_unknown_twist_is_not_surfaced_the_darkness_shows_and_keeps_exit_two() {
             assert_eq!(shown.dark(), DarkSpot::new(0, Received::Hole));
             assert_eq!(shown.exit(), Some(DarkExit::Unknown), "still exit 2");
             assert!(twists(&loss).is_empty(), "replay invents no twist");
-            assert_eq!(loss, vec![Mark::Dark(shown.clone())]);
+            assert_eq!(loss, Located::new(vec![Mark::Dark(shown.clone())]));
         }
         other => panic!("an unknown twist can't surface, got {other:?}"),
     }

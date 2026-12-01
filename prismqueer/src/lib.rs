@@ -226,7 +226,7 @@ pub use prismqueer_projections::Lambda as DeriveLambda;
 /// Rust resolves these without collision. The `DerivePrism` alias is provided
 /// for explicit disambiguation when needed.
 pub use prismqueer_projections::Prism as DerivePrism;
-pub use scalar_loss::ScalarLoss;
+pub use scalar_loss::{ScalarLoss, Unnamed};
 pub use substrate_ref::Ref;
 pub use terni::{Diagnostic, Imperfect, Loss, Metric, PropertyVerdict, Transparency};
 pub use trace::{Op, Step, StepOutput, Trace, Traced};

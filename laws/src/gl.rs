@@ -56,7 +56,7 @@ use num_integer::Integer;
 use num_rational::BigRational;
 use num_traits::Zero;
 
-use terni::Imperfect;
+use terni::{Imperfect, Located};
 
 use crate::field::{Exact, Group};
 use crate::poly::{Algebraic, Budget, Factored, NotSquare, QPoly, ZPoly};
@@ -434,10 +434,10 @@ impl Spectrum {
 pub fn spectrum<R: Scalar>(
     rows: &[Vec<R>],
     budget: Budget,
-) -> Imperfect<Spectrum, NotSquare, Vec<ZPoly>> {
+) -> Imperfect<Spectrum, NotSquare, Located<Vec<ZPoly>>> {
     let n = rows.len();
     if rows.iter().any(|r| r.len() != n) {
-        return Imperfect::Failure(NotSquare, Vec::new());
+        return Imperfect::Failure(NotSquare, Located::new(Vec::new()));
     }
     let a: Vec<Q> = rows.iter().flatten().map(R::rational).collect();
     let charpoly = Charpoly::of(&a, n);
@@ -473,7 +473,7 @@ pub fn spectrum<R: Scalar>(
     if certified {
         Imperfect::Success(spectrum)
     } else {
-        Imperfect::Partial(spectrum, vec![left.primitive()])
+        Imperfect::Partial(spectrum, Located::new(vec![left.primitive()]))
     }
 }
 

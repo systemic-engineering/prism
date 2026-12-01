@@ -170,7 +170,10 @@ fn three_frames_with_a_rotation_agree_on_nothing_and_hold_one_located_loop() {
         panic!("a curved composite is Partial");
     };
     assert_eq!(hyp.ground(), c.oid());
-    assert_eq!(loss, BTreeSet::from([Obstruction::Loop(l.id().clone())]));
+    assert_eq!(
+        loss,
+        terni::Located::new(BTreeSet::from([Obstruction::Loop(l.id().clone())]))
+    );
     assert_eq!(hyp.alternatives().len(), 1);
     let menu = &hyp.alternatives()[l.id()];
     assert_eq!(menu.len(), 11, "Fill, 3 Twist, 3 Absorb, Share, 3 Bias");
@@ -230,7 +233,7 @@ fn three_frames_with_a_rotation_agree_on_nothing_and_hold_one_located_loop() {
 /// `gl` and `hypothesis` names no metric, form, weight or float.
 #[test]
 fn no_metric_is_referenced_on_the_composition_path() {
-    type Out = Imperfect<Hypothesis, CompositionError, BTreeSet<Obstruction>>;
+    type Out = Imperfect<Hypothesis, CompositionError, terni::Located<BTreeSet<Obstruction>>>;
     type Hypothesize = fn(&[Frame], &[Relation<Q>], &[Face]) -> Out;
     type Compose = fn(&[Frame], &[Relation<Q>], &[Face]) -> Result<Composite<Q>, CompositionError>;
     let _: Hypothesize = hypothesize::<Q>;
@@ -389,7 +392,7 @@ fn f5_a_face_carrying_cs_report_is_curvature_on_the_face_and_no_open_loop() {
     assert!(h.alternatives().is_empty(), "no comma left to close");
     assert_eq!(
         loss,
-        BTreeSet::from([Obstruction::Face(face.oid().clone())])
+        terni::Located::new(BTreeSet::from([Obstruction::Face(face.oid().clone())]))
     );
 }
 
@@ -441,7 +444,7 @@ fn empty_input_is_the_unit_not_a_failure() {
 #[test]
 fn failure_is_only_a_type_error() {
     let t = triangle(eye(), eye(), rotation());
-    let none = BTreeSet::new();
+    let none = terni::Located::new(BTreeSet::new());
 
     // A relation to a frame that isn't given.
     let stray = frame("D");

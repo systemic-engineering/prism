@@ -241,7 +241,7 @@ fn certify(
     count: usize,
     n_vertices: usize,
     dim: usize,
-) -> terni::Imperfect<usize, std::convert::Infallible, Vec<f64>> {
+) -> terni::Imperfect<usize, std::convert::Infallible, terni::Located<Vec<f64>>> {
     use crate::band::{zeros, Verdict};
     let mut magnitudes: Vec<f64> = values.iter().map(|x| x.abs()).collect();
     magnitudes.sort_by(f64::total_cmp);
@@ -268,7 +268,7 @@ fn certify(
     if ambiguous.is_empty() {
         terni::Imperfect::Success(count)
     } else {
-        terni::Imperfect::Partial(count, ambiguous)
+        terni::Imperfect::Partial(count, terni::Located::new(ambiguous))
     }
 }
 
@@ -358,7 +358,9 @@ impl Instrument {
     /// Exact, by union-find; LAPACK certifies it. `Success(count)` when the
     /// measured spectrum separates at the proven gap, `Partial(count,
     /// ambiguous magnitudes)` when it doesn't. Never a count from a threshold.
-    pub fn kernel_dimension(&self) -> terni::Imperfect<usize, std::convert::Infallible, Vec<f64>> {
+    pub fn kernel_dimension(
+        &self,
+    ) -> terni::Imperfect<usize, std::convert::Infallible, terni::Located<Vec<f64>>> {
         certify(
             self.modes.spectrum(),
             self.betti(),
@@ -581,7 +583,7 @@ impl Instrument {
 #[cfg(test)]
 mod certify_tests {
     use super::certify;
-    use terni::Imperfect;
+    use terni::{Imperfect, Located};
 
     #[test]
     fn a_separated_spectrum_certifies_the_exact_count() {
@@ -597,7 +599,7 @@ mod certify_tests {
     fn a_kernel_mode_that_is_not_zero_is_partial_not_a_guess() {
         let s = 3f64.sqrt();
         match certify(&[-s, -s, 0.0, 0.3, s, s], 2, 3, 6) {
-            Imperfect::Partial(2, ambiguous) => assert_eq!(ambiguous, vec![0.3]),
+            Imperfect::Partial(2, ambiguous) => assert_eq!(ambiguous, Located::new(vec![0.3])),
             other => panic!("expected Partial(2, [0.3]), got {other:?}"),
         }
     }
@@ -606,7 +608,7 @@ mod certify_tests {
     fn a_mode_inside_the_proven_gap_is_partial() {
         // n = 3: every non-kernel |eigenvalue| of D is at least 1/sqrt(6).
         match certify(&[0.0, 0.0, 0.01, 2.0], 2, 3, 4) {
-            Imperfect::Partial(2, ambiguous) => assert_eq!(ambiguous, vec![0.01]),
+            Imperfect::Partial(2, ambiguous) => assert_eq!(ambiguous, Located::new(vec![0.01])),
             other => panic!("expected Partial(2, [0.01]), got {other:?}"),
         }
     }
@@ -624,7 +626,7 @@ mod certify_tests {
     }
 
     /// One kernel mode `m` beside an exact zero, two modes far past any gap.
-    fn kernel_reading(m: f64) -> Imperfect<usize, std::convert::Infallible, Vec<f64>> {
+    fn kernel_reading(m: f64) -> Imperfect<usize, std::convert::Infallible, Located<Vec<f64>>> {
         certify(&[0.0, m, SCALE, SCALE], 2, 2, DIM)
     }
 
@@ -636,12 +638,12 @@ mod certify_tests {
         assert_eq!(kernel_reading(e), Imperfect::Success(2), "the bound is in");
         assert_eq!(
             kernel_reading(e.next_up()),
-            Imperfect::Partial(2, vec![e.next_up()]),
+            Imperfect::Partial(2, Located::new(vec![e.next_up()])),
             "one ulp past the bound is out"
         );
         assert_eq!(
             kernel_reading(2.0 * e),
-            Imperfect::Partial(2, vec![2.0 * e])
+            Imperfect::Partial(2, Located::new(vec![2.0 * e]))
         );
     }
 
@@ -652,7 +654,10 @@ mod certify_tests {
         let e = 2f64.powi(-46);
         let read = |m: f64| certify(&[0.0, m, 0.5, 0.5], 2, 100, DIM);
         assert_eq!(read(e), Imperfect::Success(2));
-        assert_eq!(read(e.next_up()), Imperfect::Partial(2, vec![e.next_up()]));
+        assert_eq!(
+            read(e.next_up()),
+            Imperfect::Partial(2, Located::new(vec![e.next_up()]))
+        );
     }
 
     /// The proven gap for n vertices, from n(n−1) given as a literal.
@@ -665,7 +670,7 @@ mod certify_tests {
             let read = |m: f64| certify(&[0.0, m, SCALE, SCALE], 1, n, DIM);
             assert_eq!(
                 read(gap * 0.99),
-                Imperfect::Partial(1, vec![gap * 0.99]),
+                Imperfect::Partial(1, Located::new(vec![gap * 0.99])),
                 "n = {n}: 1% inside the gap is ambiguous"
             );
             assert_eq!(
@@ -690,12 +695,12 @@ mod certify_tests {
             assert_eq!(read(edge), Imperfect::Success(1), "n = {n}: on the margin");
             assert_eq!(
                 read(edge.next_down()),
-                Imperfect::Partial(1, vec![edge.next_down()]),
+                Imperfect::Partial(1, Located::new(vec![edge.next_down()])),
                 "n = {n}: one ulp inside the margin"
             );
             assert_eq!(
                 read(gap - 2.0 * e),
-                Imperfect::Partial(1, vec![gap - 2.0 * e]),
+                Imperfect::Partial(1, Located::new(vec![gap - 2.0 * e])),
                 "n = {n}"
             );
         }

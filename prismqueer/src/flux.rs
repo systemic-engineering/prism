@@ -82,9 +82,15 @@ where
     fn commutator_magnitude(a: &Self, b: &Self, state: &Self::State) -> Self::Holonomy;
 }
 
+// terni 0.8: `distance_to` returns a `Measured { value, ruler }`. The
+// commutator magnitude is a Holonomy (the pillars combine it as a loss), so
+// the blanket impl asks for a Holonomy whose distances are valued in itself
+// and reads the value. The ruler it drops is `scalar_loss::Unnamed` for every
+// Holonomy today: a rule-1 breach (standing-002), retired with `ScalarLoss`.
 impl<T> FluxThread for T
 where
     T: Transport,
+    T::Holonomy: Metric<Value = T::Holonomy>,
     T::Optic: crate::Prism,
     <<T::Optic as crate::Prism>::Input as crate::Beam>::In: Sized,
 {
@@ -105,7 +111,7 @@ where
         //    Guaranteed symmetric (antisymmetry of underlying [A,B]),
         //    non-negative, self-annihilating, triangle-inequal by the
         //    Metric trait's axioms.
-        ab_holonomy.distance_to(&ba_holonomy)
+        ab_holonomy.distance_to(&ba_holonomy).value
     }
 }
 

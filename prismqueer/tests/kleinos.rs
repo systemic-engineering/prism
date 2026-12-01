@@ -176,8 +176,11 @@ fn a_message_and_a_reply_read_as_not_make_one_bigon_with_one_comma() {
     // It feeds the hypothesis: one open loop, a menu for it.
     match p.hypothesize() {
         Imperfect::Partial(h, open) => {
-            assert_eq!(open.len(), 1);
-            assert!(matches!(open.iter().next(), Some(Obstruction::Loop(_))));
+            assert_eq!(open.items().len(), 1);
+            assert!(matches!(
+                open.items().iter().next(),
+                Some(Obstruction::Loop(_))
+            ));
             assert_eq!(h.alternatives().len(), 1);
             assert_eq!(h.ground(), p.oid());
         }

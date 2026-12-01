@@ -24,8 +24,8 @@ use prismqueer::band::{Machine, Measurement, Verdict};
 use prismqueer::brain::Tick;
 use prismqueer::oid::{Addressable, Oid, Scope};
 use prismqueer::spectral::rotation::{
-    infer_via_rotation, spin, Altitude, Grain, Observation, Period, Rotation, RotationConfig,
-    Splinter, Stop, ROTATION,
+    boundary_criterion, infer_via_rotation, spin, Altitude, Grain, Observation, Period, Rotation,
+    RotationConfig, Splinter, Stop, REFUSED_AFTER, ROTATION,
 };
 use prismqueer::spectral::Property;
 use prismqueer::spectral::{graph_from_edges, join};
@@ -275,7 +275,11 @@ fn a_phase_on_the_grains_boundary_is_read_as_ambiguous() {
     match spin(3, &grain, |_| Ok(edge.clone())) {
         Imperfect::Partial(rot, loss) => {
             assert_eq!(rot.ambiguous, vec![Tick(0), Tick(1)]);
-            assert_eq!(loss.steps(), 2, "one per ambiguous deposit");
+            assert_eq!(
+                loss.steps_under(&boundary_criterion(&grain)),
+                Some(2),
+                "one per ambiguous deposit"
+            );
         }
         other => panic!("expected Partial, got {other:?}"),
     }
@@ -390,7 +394,7 @@ fn a_failing_step_is_red_at_its_tick() {
         }
     });
     match result {
-        Imperfect::Failure(_, loss) => assert_eq!(loss.steps(), 3),
+        Imperfect::Failure(_, loss) => assert_eq!(loss.steps_under(REFUSED_AFTER), Some(3)),
         other => panic!("expected Failure, got {other:?}"),
     }
 }

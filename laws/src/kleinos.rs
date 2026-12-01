@@ -94,7 +94,7 @@
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::fmt;
 
-use terni::Imperfect;
+use terni::{Imperfect, Located};
 
 use crate::field::Group;
 use crate::gl::{Gl, Scalar};
@@ -479,7 +479,9 @@ impl<R: Scalar> Pushout<R> {
     }
 
     /// The hypothesis over the glued party: [`hypothesize`]'s.
-    pub fn hypothesize(&self) -> Imperfect<Hypothesis, CompositionError, BTreeSet<Obstruction>> {
+    pub fn hypothesize(
+        &self,
+    ) -> Imperfect<Hypothesis, CompositionError, Located<BTreeSet<Obstruction>>> {
         hypothesize(&self.party.frames, &self.party.relations, &self.party.faces)
     }
 }

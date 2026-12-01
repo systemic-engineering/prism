@@ -1,6 +1,15 @@
 //! Core's own scalar loss type — a simple f64 measurement.
 
-use terni::{Loss, Metric};
+use terni::{Loss, Measured, Metric};
+
+/// The ruler a [`ScalarLoss`] distance is taken under: none is named.
+///
+/// A rule-1 breach (standing-002: no number without its ruler), kept on
+/// purpose for one step: `ScalarLoss` is retired next, and its callers name
+/// their rulers then. Every distance it returns says so, rather than invent
+/// a ruler that isn't there.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub struct Unnamed;
 
 /// A scalar information loss measured in bits.
 ///
@@ -42,19 +51,27 @@ impl Loss for ScalarLoss {
 /// non-negative by construction (`ScalarLoss::new` panics on negatives);
 /// distance is the absolute difference, which is symmetric; the triangle
 /// inequality follows from `|a - c| <= |a - b| + |b - c|` on the reals.
+///
+/// terni 0.8: a distance names its ruler. Its value is a `ScalarLoss` (the
+/// flux commutator's magnitude is a Holonomy, see `flux`), and its ruler is
+/// [`Unnamed`]: no ruler was ever declared for these bits.
 impl Metric for ScalarLoss {
+    type Value = ScalarLoss;
+    type Ruler = Unnamed;
+
     fn is_non_negative(&self) -> bool {
         self.0 >= 0.0
     }
 
-    fn distance_to(&self, other: &Self) -> Self {
-        ScalarLoss((self.0 - other.0).abs())
+    fn distance_to(&self, other: &Self) -> Measured<ScalarLoss, Unnamed> {
+        Measured::new(ScalarLoss((self.0 - other.0).abs()), Unnamed)
     }
 
     fn triangle(&self, b: &Self, c: &Self) -> bool {
-        let d_ac = self.distance_to(c).as_f64();
-        let d_ab = self.distance_to(b).as_f64();
-        let d_bc = b.distance_to(c).as_f64();
+        // All three distances are under `Unnamed`: one ruler, if not a named one.
+        let d_ac = self.distance_to(c).value.as_f64();
+        let d_ab = self.distance_to(b).value.as_f64();
+        let d_bc = b.distance_to(c).value.as_f64();
         // Allow a tiny f64 slack for floating-point round-off.
         d_ac <= d_ab + d_bc + f64::EPSILON
     }
@@ -114,7 +131,7 @@ mod tests {
     #[test]
     fn metric_self_distance_is_zero() {
         let a = ScalarLoss::new(3.5);
-        assert!(a.distance_to(&a).is_zero());
+        assert!(a.distance_to(&a).value.is_zero());
     }
 
     #[test]
@@ -126,8 +143,8 @@ mod tests {
                 let a = ScalarLoss::new(x);
                 let b = ScalarLoss::new(y);
                 assert_eq!(
-                    a.distance_to(&b).as_f64(),
-                    b.distance_to(&a).as_f64(),
+                    a.distance_to(&b).value.as_f64(),
+                    b.distance_to(&a).value.as_f64(),
                     "symmetry failed for ({}, {})",
                     x,
                     y

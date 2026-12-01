@@ -446,14 +446,34 @@ impl Rotation {
     }
 }
 
+/// The criterion [`spin`]'s `Failure` counts against: the ticks observed at
+/// [`ROTATION`] before the step refused.
+pub const REFUSED_AFTER: &str = "@spectral/rotation: ticks observed before the step refused";
+
+/// The criterion [`spin`]'s `Partial` counts against: the deposits at
+/// [`ROTATION`] whose address was read on a boundary of `grain`. The grain is
+/// in the name: a count under a 24-bit grain is not one under an 8-bit grain.
+pub fn boundary_criterion(grain: &Grain) -> String {
+    format!(
+        "{ROTATION}: deposits read on a boundary of a {}-bit grain",
+        grain.bits()
+    )
+}
+
 /// Run a step for at most `budget` ticks, depositing one splinter per tick at
 /// [`ROTATION`] under `grain`, and stop by Prop. 1.9.
 ///
 /// - `Success`: the orbit is known (`Fixed` or `Cycle`) and every address was
 ///   read clear of the grain's boundaries.
 /// - `Partial`: the budget ran out (`Budget`), or some address was ambiguous.
-///   The loss counts the ambiguous deposits.
-/// - `Failure`: the step refused at tick `t`; the loss is `t`.
+///   The loss counts the ambiguous deposits, under
+///   [`boundary_criterion`]`(grain)`.
+/// - `Failure`: the step refused at tick `t`; the loss is `t`, under
+///   [`REFUSED_AFTER`].
+///
+/// Each count names the criterion it was taken against (terni 0.8,
+/// standing-002 rule 1): the two are different counts, and a
+/// `ConvergenceLoss` never sums across them.
 pub fn spin<F>(
     budget: usize,
     grain: &Grain,
@@ -474,7 +494,9 @@ where
         let tick = Tick(t);
         let obs = match step(tick) {
             Ok(obs) => obs,
-            Err(red) => return Imperfect::Failure(red, ConvergenceLoss::new(t as usize)),
+            Err(red) => {
+                return Imperfect::Failure(red, ConvergenceLoss::new(t as usize, REFUSED_AFTER))
+            }
         };
         let Reading { splinter, boundary } = Splinter::observe(&altitude, &obs, grain);
         if boundary != Verdict::NonZero {
@@ -505,7 +527,7 @@ where
     if known && rotation.ambiguous.is_empty() {
         Imperfect::Success(rotation)
     } else {
-        let loss = ConvergenceLoss::new(rotation.ambiguous.len());
+        let loss = ConvergenceLoss::new(rotation.ambiguous.len(), boundary_criterion(grain));
         Imperfect::Partial(rotation, loss)
     }
 }

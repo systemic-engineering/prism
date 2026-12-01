@@ -521,6 +521,7 @@ mod rewiring_property {
     use crate::flux::pillar::{Arbitrary, Sample};
     use crate::spectral::commutator::Dissonance;
     use crate::spectral::join::graph_from_edges;
+    use terni::Readings;
 
     const S: f64 = 0.5;
     const BUDGET: usize = 256;
@@ -589,7 +590,15 @@ mod rewiring_property {
     /// Partial((commuting, not), budget): checked `budget` pairs, universal
     /// claim not settled by sampling. Failure: a counterexample, or the
     /// instrument could not decide, or the sample was vacuous.
-    fn check(budget: usize) -> Imperfect<(usize, usize), String, usize> {
+    /// The criterion the sample size counts against (terni 0.8: a count names
+    /// its ruler).
+    const SAMPLED: &str = "seeded rewiring pairs checked, before against after";
+
+    fn sampled(budget: usize) -> Readings<usize, &'static str> {
+        Readings::one(budget, SAMPLED)
+    }
+
+    fn check(budget: usize) -> Imperfect<(usize, usize), String, Readings<usize, &'static str>> {
         let (mut commuting, mut not, mut nontrivial) = (0, 0, 0);
         for seed in 0..budget as u64 {
             let r = seeded(seed);
@@ -598,7 +607,7 @@ mod rewiring_property {
                 other => {
                     return Imperfect::Failure(
                         format!("seed {seed}: instrument undecided: {other:?}"),
-                        budget,
+                        sampled(budget),
                     )
                 }
             };
@@ -608,7 +617,7 @@ mod rewiring_property {
                     format!(
                         "seed {seed}: graph says {by_graph}, execution says {by_execution}: {r:?}"
                     ),
-                    budget,
+                    sampled(budget),
                 );
             }
             if by_graph {
@@ -625,10 +634,10 @@ mod rewiring_property {
         if nontrivial == 0 || not == 0 {
             return Imperfect::Failure(
                 format!("vacuous: nontrivial commuting={nontrivial}, not={not}"),
-                budget,
+                sampled(budget),
             );
         }
-        Imperfect::Partial((commuting, not), budget)
+        Imperfect::Partial((commuting, not), sampled(budget))
     }
 
     #[test]
@@ -643,9 +652,12 @@ mod rewiring_property {
     #[test]
     fn graph_commutator_and_execution_order_agree() {
         match check(BUDGET) {
-            Imperfect::Partial((commuting, not), budget) => {
-                assert_eq!(commuting + not, budget);
-                eprintln!("agreed on {budget} pairs: {commuting} commuting, {not} not");
+            Imperfect::Partial((commuting, not), sampled) => {
+                assert_eq!(sampled.sum_under(&SAMPLED), Some(commuting + not));
+                eprintln!(
+                    "agreed on {} pairs: {commuting} commuting, {not} not",
+                    commuting + not
+                );
             }
             Imperfect::Failure(why, _) => panic!("falsified: {why}"),
             Imperfect::Success(_) => unreachable!("sampling never proves a universal claim"),

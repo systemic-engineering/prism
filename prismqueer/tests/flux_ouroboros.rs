@@ -245,7 +245,9 @@ fn liquid_bundle_commutator_matches_scalar_loss_computation() {
     let b = FluxConstraint::with_strategy(5); // reduces to 1
     let state = [1.0, 2.0, 3.0, 4.0];
     let m = FluxThread::commutator_magnitude(&a, &b, &state);
-    let expected = ScalarLoss::new(2.0).distance_to(&ScalarLoss::new(1.0));
+    let expected = ScalarLoss::new(2.0)
+        .distance_to(&ScalarLoss::new(1.0))
+        .value;
     assert_eq!(m, expected, "got {m:?}, expected {expected:?}");
     assert!(!m.is_zero(), "expected non-vanishing commutator; got {m:?}");
 }

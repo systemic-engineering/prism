@@ -17,7 +17,8 @@ use prismqueer::spectral::settle::{Mode, Tail};
 use prismqueer::time::{Monophony, Progression};
 use prismqueer::ScalarLoss;
 use terni::{
-    ApertureLoss, ConvergenceLoss, Diagnostic, Loss, PropertyVerdict, RoutingLoss, Transparency,
+    ApertureLoss, ConvergenceLoss, Diagnostic, Located, Loss, PropertyVerdict, Readings,
+    RoutingLoss, Transparency,
 };
 
 fn audit<L: Loss + PartialEq + Debug>(name: &str, xs: &[L]) -> Vec<String> {
@@ -61,37 +62,79 @@ fn all_violations() -> Vec<String> {
         now: 0.5,
     };
     let mut v = Vec::new();
-    v.extend(audit("Vec<u8>", &[vec![], vec![1u8], vec![2, 3]]));
+    // terni 0.8: collections are losses only as `Located` (an absorbing
+    // `total()`, never the empty collection), and bare numbers only as
+    // `Readings` under a ruler. The rulers here are the audit's own labels.
+    let loc = Located::new;
     v.extend(audit(
-        "HashSet<u8>",
+        "Located<Vec<u8>>",
+        &[loc(vec![]), loc(vec![1u8]), loc(vec![2, 3])],
+    ));
+    v.extend(audit(
+        "Located<HashSet<u8>>",
         &[
-            HashSet::new(),
-            HashSet::from([1u8]),
-            HashSet::from([1u8, 2]),
+            Located::new(HashSet::new()),
+            Located::new(HashSet::from([1u8])),
+            Located::new(HashSet::from([1u8, 2])),
         ],
     ));
     v.extend(audit(
-        "BTreeSet<u8>",
+        "Located<BTreeSet<u8>>",
         &[
-            BTreeSet::new(),
-            BTreeSet::from([1u8]),
-            BTreeSet::from([1u8, 2]),
+            Located::new(BTreeSet::new()),
+            Located::new(BTreeSet::from([1u8])),
+            Located::new(BTreeSet::from([1u8, 2])),
         ],
     ));
-    v.extend(audit("String", &[String::new(), "a".into(), "b".into()]));
-    v.extend(audit("usize", &[0usize, 1, usize::MAX - 1, usize::MAX]));
-    v.extend(audit("u64", &[0u64, 1, u64::MAX - 1, u64::MAX]));
-    v.extend(audit("f64", &[0.0f64, 0.1, 0.2, 0.3, 1e16]));
     v.extend(audit(
-        "(usize, String)",
-        &[(0usize, String::new()), (1, "a".into())],
+        "Located<String>",
+        &[
+            Located::new(String::new()),
+            Located::new("a".into()),
+            Located::new("b".into()),
+        ],
+    ));
+    v.extend(audit(
+        "Readings<usize, &str>",
+        &[
+            Readings::one(0usize, "a"),
+            Readings::one(1, "a"),
+            Readings::one(usize::MAX - 1, "a"),
+            Readings::one(usize::MAX, "b"),
+        ],
+    ));
+    v.extend(audit(
+        "Readings<u64, &str>",
+        &[
+            Readings::one(0u64, "a"),
+            Readings::one(1, "a"),
+            Readings::one(u64::MAX - 1, "a"),
+            Readings::one(u64::MAX, "b"),
+        ],
+    ));
+    v.extend(audit(
+        "Readings<f64, &str>",
+        &[
+            Readings::one(0.0f64, "a"),
+            Readings::one(0.1, "a"),
+            Readings::one(0.2, "a"),
+            Readings::one(0.3, "a"),
+            Readings::one(1e16, "b"),
+        ],
+    ));
+    v.extend(audit(
+        "(Readings<usize, &str>, Located<String>)",
+        &[
+            (Readings::one(0usize, "a"), Located::new(String::new())),
+            (Readings::one(1, "a"), Located::new("a".into())),
+        ],
     ));
     v.extend(audit(
         "ConvergenceLoss",
         &[
-            ConvergenceLoss::new(0),
-            ConvergenceLoss::new(3),
-            ConvergenceLoss::new(7),
+            ConvergenceLoss::new(0, "a"),
+            ConvergenceLoss::new(3, "a"),
+            ConvergenceLoss::new(7, "b"),
         ],
     ));
     v.extend(audit(
@@ -105,9 +148,9 @@ fn all_violations() -> Vec<String> {
     v.extend(audit(
         "RoutingLoss",
         &[
-            RoutingLoss::new(0.0, 1.0),
-            RoutingLoss::new(0.5, 0.4),
-            RoutingLoss::new(1.2, 0.1),
+            RoutingLoss::new(0.0, 1.0, "a"),
+            RoutingLoss::new(0.5, 0.4, "a"),
+            RoutingLoss::new(1.2, 0.1, "b"),
         ],
     ));
     v.extend(audit(
@@ -167,14 +210,13 @@ fn kinds(violations: &[String]) -> BTreeSet<String> {
 /// Tripwire. The laws hold everywhere except these measured violations,
 /// each an open decision for Alex (not a bug to paper over):
 ///
-/// - Collections (`Vec`, `String`, `HashSet`, `BTreeSet`, and tuples that
-///   contain them): `total()` equals `zero()` (empty), so it cannot absorb.
-///   Structural, not a slip: a free monoid has no absorbing element. Options:
-///   adjoin an absorbing element (as `Tail::opaque` and `Transparency`'s
-///   catastrophic sentinel do), or weaken the trait's third law.
-/// - `ApertureLoss`: `total()` does not absorb.
-/// - `f64`, `ScalarLoss`: not associative at floating-point round-off
-///   (Mara Q-Mara-NT7).
+/// - `ScalarLoss`: not associative at floating-point round-off
+///   (Mara Q-Mara-NT7). Retired next (standing-002).
+///
+/// Closed by terni 0.8 (standing-002): the collections' absorption (they are
+/// losses only as `Located`, whose `total()` is a flag, not the empty
+/// collection), `ApertureLoss`'s absorption, and `f64`'s associativity (a
+/// bare number is no loss; `Readings` combine is a union and never adds).
 ///
 /// This test fails if any violation disappears or a new one appears.
 #[test]
@@ -183,24 +225,7 @@ fn loss_laws_hold_except_known_violations() {
     for line in &v {
         eprintln!("{line}");
     }
-    let absorb = |name: &str| {
-        [
-            format!("{name}: total does not absorb from the left"),
-            format!("{name}: total does not absorb from the right"),
-        ]
-    };
     let mut expected: BTreeSet<String> = BTreeSet::new();
-    for name in [
-        "Vec<u8>",
-        "HashSet<u8>",
-        "BTreeSet<u8>",
-        "String",
-        "(usize, String)",
-        "ApertureLoss",
-    ] {
-        expected.extend(absorb(name));
-    }
-    expected.insert("f64: not associative".into());
     expected.insert("ScalarLoss: not associative".into());
     assert_eq!(kinds(&v), expected);
 }

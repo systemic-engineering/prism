@@ -145,9 +145,10 @@
 //!   its certificate). Received darkness is `Failure(shadow, [Mark::Dark])`:
 //!   the shadow is the error the order reads, and it is in the loss as well,
 //!   so it is kept when a twist is the one shown.
-//! - **How an order sees a twist:** the loss is a [`Trace`], a list of
-//!   [`Mark`]s, and [`Mark::is_twist`] says which are twists. A caller's
-//!   `Precedence::known_twist` is `loss.iter().any(Mark::is_twist)`, and its
+//! - **How an order sees a twist:** the loss is a [`Trace`], a located list
+//!   of [`Mark`]s (terni's `Located`: the marks locate what was lost), and
+//!   [`Mark::is_twist`] says which are twists. A caller's
+//!   `Precedence::known_twist` is `loss.items().iter().any(Mark::is_twist)`, and its
 //!   `outranks` reads the [`Shadow`]: received how, read by whom, which exit.
 //!   terni knows nothing of prism; prism ships no order.
 //! - **Replay** ([`replay`]): a ball spec and a sequence of [`Visit`]s, a step
@@ -214,7 +215,7 @@
 //! struct TwistFirst;
 //! impl Precedence<Shadow, Trace<()>> for TwistFirst {
 //!     fn known_twist(&self, loss: &Trace<()>) -> bool {
-//!         loss.iter().any(Mark::is_twist)
+//!         loss.items().iter().any(Mark::is_twist)
 //!     }
 //!     fn outranks(&self, _: &Shadow) -> Outranks {
 //!         Outranks::Twist
@@ -238,7 +239,7 @@ use crate::room::{
 };
 use crate::{Prism, Stable};
 
-use terni::{join_with, Imperfect, Precedence};
+use terni::{join_with, Imperfect, Located, Precedence};
 
 /// Why the ball refused.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -946,13 +947,13 @@ impl<F: Clone> Reading<F> {
             if marks.is_empty() {
                 Imperfect::Success(report.clone())
             } else {
-                Imperfect::Partial(report.clone(), marks)
+                Imperfect::Partial(report.clone(), Located::new(marks))
             }
         });
         let dark = self
             .shadows
             .iter()
-            .map(|s| Imperfect::Failure(s.clone(), vec![Mark::Dark(s.clone())]));
+            .map(|s| Imperfect::Failure(s.clone(), Located::new(vec![Mark::Dark(s.clone())])));
         facets.chain(dark).collect()
     }
 }
@@ -996,8 +997,10 @@ impl<F> Mark<F> {
     }
 }
 
-/// The loss of a part, and of a join: every [`Mark`], in part order.
-pub type Trace<F> = Vec<Mark<F>>;
+/// The loss of a part, and of a join: every [`Mark`], in part order, as a
+/// located loss (terni 0.8: its `total()` is "everything", never the empty
+/// list).
+pub type Trace<F> = Located<Vec<Mark<F>>>;
 
 /// One part for [`terni::join_with`]: a facet's report or a shadow.
 pub type Part<F> = Imperfect<FacetReport<F>, Shadow, Trace<F>>;

@@ -115,10 +115,14 @@ mod tests {
     #[test]
     fn convergence_chaos_from_terni_convergence_loss_composes() {
         // ConvergenceChaos = ConvergenceLoss (iterative refinement impl).
-        let residual: ConvergenceChaos = ConvergenceChaos::new(3);
-        let doubled = residual.combine(ConvergenceChaos::new(3));
+        // terni 0.8 asks for the criterion the steps count against. This
+        // fixture refines nothing, so it has none: UNDECLARED says so
+        // (standing-002, rule 1), rather than invent one.
+        const UNDECLARED: &str = "undeclared: a composition fixture, no criterion (standing-002)";
+        let residual: ConvergenceChaos = ConvergenceChaos::new(3, UNDECLARED);
+        let doubled = residual.combine(ConvergenceChaos::new(3, UNDECLARED));
         // Loss::combine is associative; monoid axiom preserved.
-        let _residual_squared = doubled.combine(ConvergenceChaos::new(3));
+        let _residual_squared = doubled.combine(ConvergenceChaos::new(3, UNDECLARED));
     }
 
     #[test]

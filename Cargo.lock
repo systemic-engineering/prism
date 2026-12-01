@@ -1542,7 +1542,7 @@ dependencies = [
 
 [[package]]
 name = "terni"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "criterion",
  "serde",
@@ -1552,7 +1552,7 @@ dependencies = [
 
 [[package]]
 name = "terni-macros"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "proc-macro2",
  "quote",

@@ -40,8 +40,8 @@ pub use join::{
 
 pub use commutator::{Dissonance, Unmeasured};
 pub use rotation::{
-    infer_via_rotation, spin, Altitude, Deposit, Grain, Observation, Period, Rotation,
-    RotationConfig, Splinter, Stop,
+    boundary_criterion, infer_via_rotation, spin, Altitude, Deposit, Grain, Observation, Period,
+    Rotation, RotationConfig, Splinter, Stop, REFUSED_AFTER,
 };
 pub use spectrum::{DeltaCritical, Focus, Lift, Project, Refract, Spectrum, Split};
 pub use tension::{detect_tensions, Tension, TensionKind};

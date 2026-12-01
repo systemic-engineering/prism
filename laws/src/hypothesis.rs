@@ -830,10 +830,10 @@ pub fn hypothesize<R: Scalar>(
     frames: &[Frame],
     relations: &[Relation<R>],
     faces: &[Face],
-) -> Imperfect<Hypothesis, CompositionError, BTreeSet<Obstruction>> {
+) -> Imperfect<Hypothesis, CompositionError, terni::Located<BTreeSet<Obstruction>>> {
     let composite = match compose(frames, relations, faces) {
         Ok(c) => c,
-        Err(e) => return Imperfect::Failure(e, BTreeSet::new()),
+        Err(e) => return Imperfect::Failure(e, terni::Located::new(BTreeSet::new())),
     };
     let alternatives: BTreeMap<LoopId, BTreeSet<Closure>> = composite
         .holonomy
@@ -859,7 +859,7 @@ pub fn hypothesize<R: Scalar>(
     if open.is_empty() {
         Imperfect::Success(hypothesis)
     } else {
-        Imperfect::Partial(hypothesis, open)
+        Imperfect::Partial(hypothesis, terni::Located::new(open))
     }
 }
 

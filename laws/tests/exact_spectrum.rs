@@ -17,7 +17,7 @@ use num_rational::BigRational;
 use prism_laws::gl::{spectrum, Spectrum};
 use prism_laws::poly::{Algebraic, Budget, NotSquare, ZPoly};
 use prism_laws::room::{Q, Z};
-use terni::Imperfect;
+use terni::{Imperfect, Located};
 
 const BUDGET: Budget = Budget(64);
 
@@ -134,7 +134,7 @@ fn over_budget_is_a_partial_never_a_silent_number() {
         match spectrum(&shift(p), Budget(0)) {
             Imperfect::Partial(s, rest) => {
                 assert!(s.factors().is_empty(), "p = {p}: {:?}", s.factors());
-                assert_eq!(rest, vec![x_to_the_p_minus_one(p)], "p = {p}");
+                assert_eq!(rest, Located::new(vec![x_to_the_p_minus_one(p)]), "p = {p}");
                 assert!(s.real().is_empty() && s.non_real().is_empty());
             }
             other => panic!("p = {p}: {other:?}"),
@@ -181,7 +181,7 @@ fn a_ragged_matrix_is_refused() {
     let z = |n: i64| Z::from(BigInt::from(n));
     assert_eq!(
         spectrum(&[vec![z(1), z(0)]], BUDGET),
-        Imperfect::Failure(NotSquare, Vec::new())
+        Imperfect::Failure(NotSquare, Located::new(Vec::new()))
     );
     // The empty matrix: charpoly 1, nothing to split.
     let s = certified::<Z>(&[]);
