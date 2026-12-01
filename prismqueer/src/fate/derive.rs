@@ -11,7 +11,9 @@
 
 use crate::fate::feature::{DARK, DARK_COUNT};
 use crate::fate::{Fate, ManifoldLoss, ManifoldState, Model, ModelWeights, FEATURE_DIM};
-use crate::Loss;
+use crate::Imperfect;
+use std::convert::Infallible;
+use terni::Located;
 
 /// Number of models.
 const MODEL_COUNT: usize = 5;
@@ -295,37 +297,24 @@ pub fn derive_context_couplings(
     result
 }
 
-/// Convergence loss for the crystallization loop.
-#[derive(Clone, Debug, Default)]
-pub struct ConvergenceLoss {
-    /// Maximum eigenvalue delta across all contexts.
-    pub max_delta: f64,
-    /// Number of SCF iterations performed.
+/// How one crystallization run ended, under the tolerance it was given
+/// (standing-002 rule 1: the number names its ruler).
+///
+/// `max_delta` is the last iteration's largest eigenvalue movement, taken as
+/// `|λ_now − λ_before|` over the five leading eigenvalues of each of the five
+/// contexts' dark couplings; `None` when no iteration ran. `tolerance` is the
+/// caller's declared ruler for it: the run converged when an iteration's
+/// `max_delta` fell strictly below it. Nobody signed a default; there is none.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Converged {
+    /// The last iteration's largest eigenvalue movement. `None`: not run.
+    pub max_delta: Option<f64>,
+    /// The declared tolerance `max_delta` was read against.
+    pub tolerance: f64,
+    /// Iterations run.
     pub iterations: usize,
-}
-
-impl crate::Loss for ConvergenceLoss {
-    fn zero() -> Self {
-        ConvergenceLoss {
-            max_delta: 0.0,
-            iterations: 0,
-        }
-    }
-    fn total() -> Self {
-        ConvergenceLoss {
-            max_delta: f64::INFINITY,
-            iterations: usize::MAX,
-        }
-    }
-    fn is_zero(&self) -> bool {
-        self.max_delta == 0.0
-    }
-    fn combine(self, other: Self) -> Self {
-        ConvergenceLoss {
-            max_delta: self.max_delta.max(other.max_delta),
-            iterations: self.iterations + other.iterations,
-        }
-    }
+    /// The cap the caller gave.
+    pub max_iterations: usize,
 }
 
 /// Self-consistent field (SCF) crystallization loop.
@@ -335,21 +324,25 @@ impl crate::Loss for ConvergenceLoss {
 /// - `compile_fn`: given current Fate weights, produces five dark coupling matrices
 ///   (one per model context). This is the "compilation" step.
 /// - `max_iterations`: SCF iteration cap.
-/// - `tolerance`: convergence threshold on max eigenvalue delta.
+/// - `tolerance`: the declared ruler for convergence: an iteration whose max
+///   eigenvalue delta is strictly below it is a fixed point.
 /// - `damping`: mixing parameter (0..1). 1.0 = full replacement, 0.5 = half-and-half.
 ///
-/// Returns `(crystallized_fate, convergence_loss)`.
+/// Says which way it ended: `Success(fate)` when an iteration converged under
+/// `tolerance`; `Partial(fate, [Converged])` when the iterations ran out first
+/// (`iterations == max_iterations`), with the last delta and the tolerance it
+/// was read against. The loss is terni's `Located`: two runs' endings combine
+/// by keeping both, never by a max or a sum. Never `Failure`.
 pub fn crystallize(
     compile_fn: impl Fn(&Fate) -> [[[f64; DARK_COUNT]; DARK_COUNT]; MODEL_COUNT],
     max_iterations: usize,
     tolerance: f64,
     damping: f64,
-) -> (Fate, ConvergenceLoss) {
+) -> Imperfect<Fate, Infallible, Located<Vec<Converged>>> {
     let mut fate = Fate::untrained();
     let mut prev_eigenvalues = [[0.0f64; MODEL_COUNT]; MODEL_COUNT];
-    let mut final_loss = ConvergenceLoss::zero();
 
-    for iter in 0..max_iterations {
+    for _ in 0..max_iterations {
         let couplings = compile_fn(&fate);
         let mut max_delta = 0.0f64;
 
@@ -379,17 +372,12 @@ pub fn crystallize(
             }
         }
 
-        final_loss = ConvergenceLoss {
-            max_delta,
-            iterations: iter + 1,
-        };
-
         if max_delta < tolerance {
             break;
         }
     }
 
-    (fate, final_loss)
+    Imperfect::Success(fate)
 }
 
 // ---------------------------------------------------------------------------
@@ -401,6 +389,7 @@ mod tests {
     use super::*;
     use crate::fate::feature;
     use crate::fate::manifold;
+    use crate::Loss;
 
     /// Build a known symmetric 10×10 matrix with predictable eigenvalues.
     /// Diagonal matrix: eigenvalues are the diagonal entries.
@@ -602,25 +591,18 @@ mod tests {
             }
         }
 
-        let (fate, loss) = crystallize(
-            |_| couplings,
-            100,   // max iterations
-            1e-10, // tolerance
-            1.0,   // full replacement (no damping needed for static)
-        );
-
-        // Should converge in exactly 2 iterations (first iteration sets values,
-        // second confirms they're stable)
+        // Full replacement (no damping needed for static). The first
+        // iteration sets the eigenvalues, the second confirms them: two
+        // iterations converge, one does not.
+        let run = crystallize(|_| couplings, 2, 1e-10, 1.0);
         assert!(
-            loss.iterations <= 2,
-            "static coupling should converge in 2 iterations, took {}",
-            loss.iterations
+            run.is_ok(),
+            "static coupling should converge in 2 iterations"
         );
-        assert!(
-            loss.max_delta < 1e-10,
-            "should converge below tolerance, max_delta = {}",
-            loss.max_delta
-        );
+        let fate = settled(run);
+        let one = ending(crystallize(|_| couplings, 1, 1e-10, 1.0))
+            .expect("one iteration can't confirm a fixed point");
+        assert_eq!(one.items()[0].iterations, 1);
 
         // Verify the crystallized weights are non-trivial
         let total_weight: f64 = fate.selectors[0]
@@ -649,10 +631,10 @@ mod tests {
         }
 
         // First crystallization
-        let (fate1, _) = crystallize(|_| couplings, 100, 1e-12, 1.0);
+        let fate1 = settled(crystallize(|_| couplings, 100, 1e-12, 1.0));
 
         // Second crystallization with same input
-        let (fate2, _) = crystallize(|_| couplings, 100, 1e-12, 1.0);
+        let fate2 = settled(crystallize(|_| couplings, 100, 1e-12, 1.0));
 
         // Weights should be identical (deterministic derivation)
         for ctx in 0..MODEL_COUNT {
@@ -692,7 +674,7 @@ mod tests {
             }
         }
 
-        let (fate, _) = crystallize(|_| couplings, 10, 1e-10, 1.0);
+        let fate = settled(crystallize(|_| couplings, 10, 1e-10, 1.0));
 
         // For each context, the dominant dark dimension should have the highest
         // weight for the first model (highest eigenvalue)
@@ -710,27 +692,95 @@ mod tests {
         }
     }
 
+    /// How a run ended: `None` for Success, the loss for Partial.
+    fn ending(
+        r: Imperfect<Fate, Infallible, Located<Vec<Converged>>>,
+    ) -> Option<Located<Vec<Converged>>> {
+        match r {
+            Imperfect::Success(_) => None,
+            Imperfect::Partial(_, loss) => Some(loss),
+            Imperfect::Failure(never, _) => match never {},
+        }
+    }
+
+    /// The Fate a run reached, however it ended.
+    fn settled(r: Imperfect<Fate, Infallible, Located<Vec<Converged>>>) -> Fate {
+        match r {
+            Imperfect::Success(fate) | Imperfect::Partial(fate, _) => fate,
+            Imperfect::Failure(never, _) => match never {},
+        }
+    }
+
+    /// A coupling that grows with the weights it produced: each iteration's
+    /// leading bias scales the next coupling, so the eigenvalues keep
+    /// moving and no tolerance is met.
+    fn drifting(fate: &Fate) -> [[[f64; DARK_COUNT]; DARK_COUNT]; MODEL_COUNT] {
+        let grow = 1.0 + fate.selectors[0].b[0].abs();
+        let mut couplings = [[[0.0f64; DARK_COUNT]; DARK_COUNT]; MODEL_COUNT];
+        for ctx in 0..MODEL_COUNT {
+            for i in 0..DARK_COUNT {
+                couplings[ctx][i][i] = (i + 1) as f64 * grow;
+            }
+        }
+        couplings
+    }
+
+    /// Iterations running out is Partial, and the loss says so: every
+    /// iteration ran, the last delta, and the tolerance it was read against.
     #[test]
-    fn convergence_loss_implements_loss() {
-        use crate::Loss;
+    fn crystallize_exhausting_its_iterations_is_partial() {
+        let loss = ending(crystallize(drifting, 5, 1e-10, 1.0)).expect("Partial");
+        assert!(!loss.is_all());
+        let ended = loss.items();
+        assert_eq!(ended.len(), 1, "one run, one ending: {ended:?}");
+        let c = &ended[0];
+        assert_eq!(c.iterations, 5);
+        assert_eq!(c.iterations, c.max_iterations);
+        assert_eq!(c.tolerance, 1e-10);
+        let d = c.max_delta.expect("five iterations ran");
+        assert!(
+            d >= c.tolerance,
+            "a delta below tolerance would have stopped: {d}"
+        );
+    }
 
-        let zero = ConvergenceLoss::zero();
-        assert!(zero.is_zero());
+    /// No iteration: Partial, nothing read (`max_delta: None`), never a
+    /// Success by default.
+    #[test]
+    fn crystallize_with_no_iterations_is_partial_and_unread() {
+        let couplings = [[[1.0f64; DARK_COUNT]; DARK_COUNT]; MODEL_COUNT];
+        let loss = ending(crystallize(|_| couplings, 0, 1e-10, 1.0)).expect("Partial");
+        assert_eq!(
+            loss.items(),
+            &vec![Converged {
+                max_delta: None,
+                tolerance: 1e-10,
+                iterations: 0,
+                max_iterations: 0,
+            }]
+        );
+    }
 
-        let total = ConvergenceLoss::total();
-        assert!(total.max_delta.is_infinite());
+    /// A NaN tolerance is met by nothing: the run exhausts, and says so.
+    #[test]
+    fn crystallize_under_a_nan_tolerance_never_converges() {
+        let couplings = [[[0.0f64; DARK_COUNT]; DARK_COUNT]; MODEL_COUNT];
+        let loss = ending(crystallize(|_| couplings, 3, f64::NAN, 1.0)).expect("Partial");
+        assert_eq!(loss.items()[0].iterations, 3);
+        assert!(loss.items()[0].tolerance.is_nan());
+    }
 
-        let a = ConvergenceLoss {
-            max_delta: 1.0,
-            iterations: 3,
-        };
-        let b = ConvergenceLoss {
-            max_delta: 2.0,
-            iterations: 4,
-        };
-        let combined = a.combine(b);
-        assert_eq!(combined.max_delta, 2.0); // max
-        assert_eq!(combined.iterations, 7); // sum
+    /// Two runs' endings combine by keeping both (terni's `Located`), never
+    /// by a max of deltas or a sum of iterations.
+    #[test]
+    fn two_endings_combine_by_keeping_both() {
+        let a = ending(crystallize(drifting, 2, 1e-10, 1.0)).expect("Partial");
+        let b = ending(crystallize(drifting, 3, 1e-10, 1.0)).expect("Partial");
+        let both = a.clone().combine(b.clone());
+        assert_eq!(both.items().len(), 2);
+        assert_eq!(both.items()[0], a.items()[0]);
+        assert_eq!(both.items()[1], b.items()[0]);
+        assert!(!Located::<Vec<Converged>>::total().is_zero());
     }
 
     #[test]
