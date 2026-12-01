@@ -341,8 +341,14 @@ pub fn crystallize(
 ) -> Imperfect<Fate, Infallible, Located<Vec<Converged>>> {
     let mut fate = Fate::untrained();
     let mut prev_eigenvalues = [[0.0f64; MODEL_COUNT]; MODEL_COUNT];
+    let mut ended = Converged {
+        max_delta: None,
+        tolerance,
+        iterations: 0,
+        max_iterations,
+    };
 
-    for _ in 0..max_iterations {
+    for iter in 0..max_iterations {
         let couplings = compile_fn(&fate);
         let mut max_delta = 0.0f64;
 
@@ -372,12 +378,14 @@ pub fn crystallize(
             }
         }
 
+        ended.max_delta = Some(max_delta);
+        ended.iterations = iter + 1;
         if max_delta < tolerance {
-            break;
+            return Imperfect::Success(fate);
         }
     }
 
-    Imperfect::Success(fate)
+    Imperfect::Partial(fate, Located::new(vec![ended]))
 }
 
 // ---------------------------------------------------------------------------
