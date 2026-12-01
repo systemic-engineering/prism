@@ -10,7 +10,7 @@
         "status": "success",
         "value": 2
       },
-      "loss": "count",
+      "loss": "readings",
       "op": "map"
     },
     {
@@ -23,17 +23,20 @@
         "status": "success",
         "value": 2
       },
-      "loss": "count",
+      "loss": "readings",
       "op": "map_err"
     },
     {
       "args": {},
-      "expected": 0,
+      "expected": {
+        "all": false,
+        "readings": []
+      },
       "input": {
         "status": "success",
         "value": 2
       },
-      "loss": "count",
+      "loss": "readings",
       "op": "loss"
     },
     {
@@ -43,7 +46,7 @@
         "status": "success",
         "value": 2
       },
-      "loss": "count",
+      "loss": "readings",
       "op": "ok"
     },
     {
@@ -53,7 +56,7 @@
         "status": "success",
         "value": 2
       },
-      "loss": "count",
+      "loss": "readings",
       "op": "err"
     },
     {
@@ -65,7 +68,7 @@
         "status": "success",
         "value": 2
       },
-      "loss": "count",
+      "loss": "readings",
       "op": "into_result"
     },
     {
@@ -80,7 +83,7 @@
         "status": "success",
         "value": 2
       },
-      "loss": "count",
+      "loss": "readings",
       "op": "unwrap_or"
     },
     {
@@ -98,7 +101,7 @@
         "status": "success",
         "value": 2
       },
-      "loss": "count",
+      "loss": "readings",
       "op": "eh"
     },
     {
@@ -116,7 +119,7 @@
         "status": "success",
         "value": 2
       },
-      "loss": "count",
+      "loss": "readings",
       "op": "recover"
     },
     {
@@ -134,19 +137,35 @@
         "status": "success",
         "value": 2
       },
-      "loss": "count",
+      "loss": "readings",
       "op": "compose"
     },
     {
       "args": {
         "next": {
-          "loss": 3,
+          "loss": {
+            "all": false,
+            "readings": [
+              [
+                3,
+                "lines skipped"
+              ]
+            ]
+          },
           "status": "partial",
           "value": 10
         }
       },
       "expected": {
-        "loss": 3,
+        "loss": {
+          "all": false,
+          "readings": [
+            [
+              3,
+              "lines skipped"
+            ]
+          ]
+        },
         "status": "partial",
         "value": 12
       },
@@ -154,13 +173,21 @@
         "status": "success",
         "value": 2
       },
-      "loss": "count",
+      "loss": "readings",
       "op": "eh"
     },
     {
       "args": {
         "next": {
-          "loss": 3,
+          "loss": {
+            "all": false,
+            "readings": [
+              [
+                3,
+                "lines skipped"
+              ]
+            ]
+          },
           "status": "partial",
           "value": 10
         }
@@ -173,19 +200,35 @@
         "status": "success",
         "value": 2
       },
-      "loss": "count",
+      "loss": "readings",
       "op": "recover"
     },
     {
       "args": {
         "next": {
-          "loss": 3,
+          "loss": {
+            "all": false,
+            "readings": [
+              [
+                3,
+                "lines skipped"
+              ]
+            ]
+          },
           "status": "partial",
           "value": 10
         }
       },
       "expected": {
-        "loss": 3,
+        "loss": {
+          "all": false,
+          "readings": [
+            [
+              3,
+              "lines skipped"
+            ]
+          ]
+        },
         "status": "partial",
         "value": 10
       },
@@ -193,19 +236,25 @@
         "status": "success",
         "value": 2
       },
-      "loss": "count",
+      "loss": "readings",
       "op": "compose"
     },
     {
       "args": {
         "next": {
-          "loss": 0,
+          "loss": {
+            "all": false,
+            "readings": []
+          },
           "status": "partial",
           "value": 10
         }
       },
       "expected": {
-        "loss": 0,
+        "loss": {
+          "all": false,
+          "readings": []
+        },
         "status": "partial",
         "value": 12
       },
@@ -213,13 +262,16 @@
         "status": "success",
         "value": 2
       },
-      "loss": "count",
+      "loss": "readings",
       "op": "eh"
     },
     {
       "args": {
         "next": {
-          "loss": 0,
+          "loss": {
+            "all": false,
+            "readings": []
+          },
           "status": "partial",
           "value": 10
         }
@@ -232,19 +284,25 @@
         "status": "success",
         "value": 2
       },
-      "loss": "count",
+      "loss": "readings",
       "op": "recover"
     },
     {
       "args": {
         "next": {
-          "loss": 0,
+          "loss": {
+            "all": false,
+            "readings": []
+          },
           "status": "partial",
           "value": 10
         }
       },
       "expected": {
-        "loss": 0,
+        "loss": {
+          "all": false,
+          "readings": []
+        },
         "status": "partial",
         "value": 10
       },
@@ -252,34 +310,58 @@
         "status": "success",
         "value": 2
       },
-      "loss": "count",
+      "loss": "readings",
       "op": "compose"
     },
     {
       "args": {
         "next": {
           "error": "bad",
-          "loss": 3,
+          "loss": {
+            "all": false,
+            "readings": [
+              [
+                3,
+                "lines skipped"
+              ]
+            ]
+          },
           "status": "failure"
         }
       },
       "expected": {
         "error": "bad",
-        "loss": 3,
+        "loss": {
+          "all": false,
+          "readings": [
+            [
+              3,
+              "lines skipped"
+            ]
+          ]
+        },
         "status": "failure"
       },
       "input": {
         "status": "success",
         "value": 2
       },
-      "loss": "count",
+      "loss": "readings",
       "op": "eh"
     },
     {
       "args": {
         "next": {
           "error": "bad",
-          "loss": 3,
+          "loss": {
+            "all": false,
+            "readings": [
+              [
+                3,
+                "lines skipped"
+              ]
+            ]
+          },
           "status": "failure"
         }
       },
@@ -291,90 +373,170 @@
         "status": "success",
         "value": 2
       },
-      "loss": "count",
+      "loss": "readings",
       "op": "recover"
     },
     {
       "args": {
         "next": {
           "error": "bad",
-          "loss": 3,
+          "loss": {
+            "all": false,
+            "readings": [
+              [
+                3,
+                "lines skipped"
+              ]
+            ]
+          },
           "status": "failure"
         }
       },
       "expected": {
         "error": "bad",
-        "loss": 3,
+        "loss": {
+          "all": false,
+          "readings": [
+            [
+              3,
+              "lines skipped"
+            ]
+          ]
+        },
         "status": "failure"
       },
       "input": {
         "status": "success",
         "value": 2
       },
-      "loss": "count",
+      "loss": "readings",
       "op": "compose"
     },
     {
       "args": {},
       "expected": {
-        "loss": 1,
+        "loss": {
+          "all": false,
+          "readings": [
+            [
+              1,
+              "lines skipped"
+            ]
+          ]
+        },
         "status": "partial",
         "value": 3
       },
       "input": {
-        "loss": 1,
+        "loss": {
+          "all": false,
+          "readings": [
+            [
+              1,
+              "lines skipped"
+            ]
+          ]
+        },
         "status": "partial",
         "value": 2
       },
-      "loss": "count",
+      "loss": "readings",
       "op": "map"
     },
     {
       "args": {},
       "expected": {
-        "loss": 1,
+        "loss": {
+          "all": false,
+          "readings": [
+            [
+              1,
+              "lines skipped"
+            ]
+          ]
+        },
         "status": "partial",
         "value": 2
       },
       "input": {
-        "loss": 1,
+        "loss": {
+          "all": false,
+          "readings": [
+            [
+              1,
+              "lines skipped"
+            ]
+          ]
+        },
         "status": "partial",
         "value": 2
       },
-      "loss": "count",
+      "loss": "readings",
       "op": "map_err"
     },
     {
       "args": {},
-      "expected": 1,
+      "expected": {
+        "all": false,
+        "readings": [
+          [
+            1,
+            "lines skipped"
+          ]
+        ]
+      },
       "input": {
-        "loss": 1,
+        "loss": {
+          "all": false,
+          "readings": [
+            [
+              1,
+              "lines skipped"
+            ]
+          ]
+        },
         "status": "partial",
         "value": 2
       },
-      "loss": "count",
+      "loss": "readings",
       "op": "loss"
     },
     {
       "args": {},
       "expected": 2,
       "input": {
-        "loss": 1,
+        "loss": {
+          "all": false,
+          "readings": [
+            [
+              1,
+              "lines skipped"
+            ]
+          ]
+        },
         "status": "partial",
         "value": 2
       },
-      "loss": "count",
+      "loss": "readings",
       "op": "ok"
     },
     {
       "args": {},
       "expected": null,
       "input": {
-        "loss": 1,
+        "loss": {
+          "all": false,
+          "readings": [
+            [
+              1,
+              "lines skipped"
+            ]
+          ]
+        },
         "status": "partial",
         "value": 2
       },
-      "loss": "count",
+      "loss": "readings",
       "op": "err"
     },
     {
@@ -383,11 +545,19 @@
         "ok": 2
       },
       "input": {
-        "loss": 1,
+        "loss": {
+          "all": false,
+          "readings": [
+            [
+              1,
+              "lines skipped"
+            ]
+          ]
+        },
         "status": "partial",
         "value": 2
       },
-      "loss": "count",
+      "loss": "readings",
       "op": "into_result"
     },
     {
@@ -395,16 +565,32 @@
         "default": 7
       },
       "expected": {
-        "loss": 1,
+        "loss": {
+          "all": false,
+          "readings": [
+            [
+              1,
+              "lines skipped"
+            ]
+          ]
+        },
         "status": "partial",
         "value": 2
       },
       "input": {
-        "loss": 1,
+        "loss": {
+          "all": false,
+          "readings": [
+            [
+              1,
+              "lines skipped"
+            ]
+          ]
+        },
         "status": "partial",
         "value": 2
       },
-      "loss": "count",
+      "loss": "readings",
       "op": "unwrap_or"
     },
     {
@@ -415,16 +601,32 @@
         }
       },
       "expected": {
-        "loss": 1,
+        "loss": {
+          "all": false,
+          "readings": [
+            [
+              1,
+              "lines skipped"
+            ]
+          ]
+        },
         "status": "partial",
         "value": 12
       },
       "input": {
-        "loss": 1,
+        "loss": {
+          "all": false,
+          "readings": [
+            [
+              1,
+              "lines skipped"
+            ]
+          ]
+        },
         "status": "partial",
         "value": 2
       },
-      "loss": "count",
+      "loss": "readings",
       "op": "eh"
     },
     {
@@ -435,16 +637,32 @@
         }
       },
       "expected": {
-        "loss": 1,
+        "loss": {
+          "all": false,
+          "readings": [
+            [
+              1,
+              "lines skipped"
+            ]
+          ]
+        },
         "status": "partial",
         "value": 2
       },
       "input": {
-        "loss": 1,
+        "loss": {
+          "all": false,
+          "readings": [
+            [
+              1,
+              "lines skipped"
+            ]
+          ]
+        },
         "status": "partial",
         "value": 2
       },
-      "loss": "count",
+      "loss": "readings",
       "op": "recover"
     },
     {
@@ -455,268 +673,525 @@
         }
       },
       "expected": {
-        "loss": 1,
+        "loss": {
+          "all": false,
+          "readings": [
+            [
+              1,
+              "lines skipped"
+            ]
+          ]
+        },
         "status": "partial",
         "value": 10
       },
       "input": {
-        "loss": 1,
+        "loss": {
+          "all": false,
+          "readings": [
+            [
+              1,
+              "lines skipped"
+            ]
+          ]
+        },
         "status": "partial",
         "value": 2
       },
-      "loss": "count",
+      "loss": "readings",
       "op": "compose"
     },
     {
       "args": {
         "next": {
-          "loss": 3,
+          "loss": {
+            "all": false,
+            "readings": [
+              [
+                3,
+                "lines skipped"
+              ]
+            ]
+          },
           "status": "partial",
           "value": 10
         }
       },
       "expected": {
-        "loss": 4,
+        "loss": {
+          "all": false,
+          "readings": [
+            [
+              1,
+              "lines skipped"
+            ],
+            [
+              3,
+              "lines skipped"
+            ]
+          ]
+        },
         "status": "partial",
         "value": 12
       },
       "input": {
-        "loss": 1,
+        "loss": {
+          "all": false,
+          "readings": [
+            [
+              1,
+              "lines skipped"
+            ]
+          ]
+        },
         "status": "partial",
         "value": 2
       },
-      "loss": "count",
+      "loss": "readings",
       "op": "eh"
     },
     {
       "args": {
         "next": {
-          "loss": 3,
+          "loss": {
+            "all": false,
+            "readings": [
+              [
+                3,
+                "lines skipped"
+              ]
+            ]
+          },
           "status": "partial",
           "value": 10
         }
       },
       "expected": {
-        "loss": 1,
+        "loss": {
+          "all": false,
+          "readings": [
+            [
+              1,
+              "lines skipped"
+            ]
+          ]
+        },
         "status": "partial",
         "value": 2
       },
       "input": {
-        "loss": 1,
+        "loss": {
+          "all": false,
+          "readings": [
+            [
+              1,
+              "lines skipped"
+            ]
+          ]
+        },
         "status": "partial",
         "value": 2
       },
-      "loss": "count",
+      "loss": "readings",
       "op": "recover"
     },
     {
       "args": {
         "next": {
-          "loss": 3,
+          "loss": {
+            "all": false,
+            "readings": [
+              [
+                3,
+                "lines skipped"
+              ]
+            ]
+          },
           "status": "partial",
           "value": 10
         }
       },
       "expected": {
-        "loss": 4,
+        "loss": {
+          "all": false,
+          "readings": [
+            [
+              1,
+              "lines skipped"
+            ],
+            [
+              3,
+              "lines skipped"
+            ]
+          ]
+        },
         "status": "partial",
         "value": 10
       },
       "input": {
-        "loss": 1,
+        "loss": {
+          "all": false,
+          "readings": [
+            [
+              1,
+              "lines skipped"
+            ]
+          ]
+        },
         "status": "partial",
         "value": 2
       },
-      "loss": "count",
+      "loss": "readings",
       "op": "compose"
     },
     {
       "args": {
         "next": {
-          "loss": 0,
+          "loss": {
+            "all": false,
+            "readings": []
+          },
           "status": "partial",
           "value": 10
         }
       },
       "expected": {
-        "loss": 1,
+        "loss": {
+          "all": false,
+          "readings": [
+            [
+              1,
+              "lines skipped"
+            ]
+          ]
+        },
         "status": "partial",
         "value": 12
       },
       "input": {
-        "loss": 1,
+        "loss": {
+          "all": false,
+          "readings": [
+            [
+              1,
+              "lines skipped"
+            ]
+          ]
+        },
         "status": "partial",
         "value": 2
       },
-      "loss": "count",
+      "loss": "readings",
       "op": "eh"
     },
     {
       "args": {
         "next": {
-          "loss": 0,
+          "loss": {
+            "all": false,
+            "readings": []
+          },
           "status": "partial",
           "value": 10
         }
       },
       "expected": {
-        "loss": 1,
+        "loss": {
+          "all": false,
+          "readings": [
+            [
+              1,
+              "lines skipped"
+            ]
+          ]
+        },
         "status": "partial",
         "value": 2
       },
       "input": {
-        "loss": 1,
+        "loss": {
+          "all": false,
+          "readings": [
+            [
+              1,
+              "lines skipped"
+            ]
+          ]
+        },
         "status": "partial",
         "value": 2
       },
-      "loss": "count",
+      "loss": "readings",
       "op": "recover"
     },
     {
       "args": {
         "next": {
-          "loss": 0,
+          "loss": {
+            "all": false,
+            "readings": []
+          },
           "status": "partial",
           "value": 10
         }
       },
       "expected": {
-        "loss": 1,
+        "loss": {
+          "all": false,
+          "readings": [
+            [
+              1,
+              "lines skipped"
+            ]
+          ]
+        },
         "status": "partial",
         "value": 10
       },
       "input": {
-        "loss": 1,
+        "loss": {
+          "all": false,
+          "readings": [
+            [
+              1,
+              "lines skipped"
+            ]
+          ]
+        },
         "status": "partial",
         "value": 2
       },
-      "loss": "count",
+      "loss": "readings",
       "op": "compose"
     },
     {
       "args": {
         "next": {
           "error": "bad",
-          "loss": 3,
+          "loss": {
+            "all": false,
+            "readings": [
+              [
+                3,
+                "lines skipped"
+              ]
+            ]
+          },
           "status": "failure"
         }
       },
       "expected": {
         "error": "bad",
-        "loss": 4,
+        "loss": {
+          "all": false,
+          "readings": [
+            [
+              1,
+              "lines skipped"
+            ],
+            [
+              3,
+              "lines skipped"
+            ]
+          ]
+        },
         "status": "failure"
       },
       "input": {
-        "loss": 1,
+        "loss": {
+          "all": false,
+          "readings": [
+            [
+              1,
+              "lines skipped"
+            ]
+          ]
+        },
         "status": "partial",
         "value": 2
       },
-      "loss": "count",
+      "loss": "readings",
       "op": "eh"
     },
     {
       "args": {
         "next": {
           "error": "bad",
-          "loss": 3,
+          "loss": {
+            "all": false,
+            "readings": [
+              [
+                3,
+                "lines skipped"
+              ]
+            ]
+          },
           "status": "failure"
         }
       },
       "expected": {
-        "loss": 1,
+        "loss": {
+          "all": false,
+          "readings": [
+            [
+              1,
+              "lines skipped"
+            ]
+          ]
+        },
         "status": "partial",
         "value": 2
       },
       "input": {
-        "loss": 1,
+        "loss": {
+          "all": false,
+          "readings": [
+            [
+              1,
+              "lines skipped"
+            ]
+          ]
+        },
         "status": "partial",
         "value": 2
       },
-      "loss": "count",
+      "loss": "readings",
       "op": "recover"
     },
     {
       "args": {
         "next": {
           "error": "bad",
-          "loss": 3,
+          "loss": {
+            "all": false,
+            "readings": [
+              [
+                3,
+                "lines skipped"
+              ]
+            ]
+          },
           "status": "failure"
         }
       },
       "expected": {
         "error": "bad",
-        "loss": 4,
+        "loss": {
+          "all": false,
+          "readings": [
+            [
+              1,
+              "lines skipped"
+            ],
+            [
+              3,
+              "lines skipped"
+            ]
+          ]
+        },
         "status": "failure"
       },
       "input": {
-        "loss": 1,
+        "loss": {
+          "all": false,
+          "readings": [
+            [
+              1,
+              "lines skipped"
+            ]
+          ]
+        },
         "status": "partial",
         "value": 2
       },
-      "loss": "count",
+      "loss": "readings",
       "op": "compose"
     },
     {
       "args": {},
       "expected": {
-        "loss": 0,
+        "loss": {
+          "all": false,
+          "readings": []
+        },
         "status": "partial",
         "value": 3
       },
       "input": {
-        "loss": 0,
+        "loss": {
+          "all": false,
+          "readings": []
+        },
         "status": "partial",
         "value": 2
       },
-      "loss": "count",
+      "loss": "readings",
       "op": "map"
     },
     {
       "args": {},
       "expected": {
-        "loss": 0,
+        "loss": {
+          "all": false,
+          "readings": []
+        },
         "status": "partial",
         "value": 2
       },
       "input": {
-        "loss": 0,
+        "loss": {
+          "all": false,
+          "readings": []
+        },
         "status": "partial",
         "value": 2
       },
-      "loss": "count",
+      "loss": "readings",
       "op": "map_err"
     },
     {
       "args": {},
-      "expected": 0,
+      "expected": {
+        "all": false,
+        "readings": []
+      },
       "input": {
-        "loss": 0,
+        "loss": {
+          "all": false,
+          "readings": []
+        },
         "status": "partial",
         "value": 2
       },
-      "loss": "count",
+      "loss": "readings",
       "op": "loss"
     },
     {
       "args": {},
       "expected": 2,
       "input": {
-        "loss": 0,
+        "loss": {
+          "all": false,
+          "readings": []
+        },
         "status": "partial",
         "value": 2
       },
-      "loss": "count",
+      "loss": "readings",
       "op": "ok"
     },
     {
       "args": {},
       "expected": null,
       "input": {
-        "loss": 0,
+        "loss": {
+          "all": false,
+          "readings": []
+        },
         "status": "partial",
         "value": 2
       },
-      "loss": "count",
+      "loss": "readings",
       "op": "err"
     },
     {
@@ -725,11 +1200,14 @@
         "ok": 2
       },
       "input": {
-        "loss": 0,
+        "loss": {
+          "all": false,
+          "readings": []
+        },
         "status": "partial",
         "value": 2
       },
-      "loss": "count",
+      "loss": "readings",
       "op": "into_result"
     },
     {
@@ -737,16 +1215,22 @@
         "default": 7
       },
       "expected": {
-        "loss": 0,
+        "loss": {
+          "all": false,
+          "readings": []
+        },
         "status": "partial",
         "value": 2
       },
       "input": {
-        "loss": 0,
+        "loss": {
+          "all": false,
+          "readings": []
+        },
         "status": "partial",
         "value": 2
       },
-      "loss": "count",
+      "loss": "readings",
       "op": "unwrap_or"
     },
     {
@@ -757,16 +1241,22 @@
         }
       },
       "expected": {
-        "loss": 0,
+        "loss": {
+          "all": false,
+          "readings": []
+        },
         "status": "partial",
         "value": 12
       },
       "input": {
-        "loss": 0,
+        "loss": {
+          "all": false,
+          "readings": []
+        },
         "status": "partial",
         "value": 2
       },
-      "loss": "count",
+      "loss": "readings",
       "op": "eh"
     },
     {
@@ -777,16 +1267,22 @@
         }
       },
       "expected": {
-        "loss": 0,
+        "loss": {
+          "all": false,
+          "readings": []
+        },
         "status": "partial",
         "value": 2
       },
       "input": {
-        "loss": 0,
+        "loss": {
+          "all": false,
+          "readings": []
+        },
         "status": "partial",
         "value": 2
       },
-      "loss": "count",
+      "loss": "readings",
       "op": "recover"
     },
     {
@@ -797,246 +1293,431 @@
         }
       },
       "expected": {
-        "loss": 0,
+        "loss": {
+          "all": false,
+          "readings": []
+        },
         "status": "partial",
         "value": 10
       },
       "input": {
-        "loss": 0,
+        "loss": {
+          "all": false,
+          "readings": []
+        },
         "status": "partial",
         "value": 2
       },
-      "loss": "count",
+      "loss": "readings",
       "op": "compose"
     },
     {
       "args": {
         "next": {
-          "loss": 3,
+          "loss": {
+            "all": false,
+            "readings": [
+              [
+                3,
+                "lines skipped"
+              ]
+            ]
+          },
           "status": "partial",
           "value": 10
         }
       },
       "expected": {
-        "loss": 3,
+        "loss": {
+          "all": false,
+          "readings": [
+            [
+              3,
+              "lines skipped"
+            ]
+          ]
+        },
         "status": "partial",
         "value": 12
       },
       "input": {
-        "loss": 0,
+        "loss": {
+          "all": false,
+          "readings": []
+        },
         "status": "partial",
         "value": 2
       },
-      "loss": "count",
+      "loss": "readings",
       "op": "eh"
     },
     {
       "args": {
         "next": {
-          "loss": 3,
+          "loss": {
+            "all": false,
+            "readings": [
+              [
+                3,
+                "lines skipped"
+              ]
+            ]
+          },
           "status": "partial",
           "value": 10
         }
       },
       "expected": {
-        "loss": 0,
+        "loss": {
+          "all": false,
+          "readings": []
+        },
         "status": "partial",
         "value": 2
       },
       "input": {
-        "loss": 0,
+        "loss": {
+          "all": false,
+          "readings": []
+        },
         "status": "partial",
         "value": 2
       },
-      "loss": "count",
+      "loss": "readings",
       "op": "recover"
     },
     {
       "args": {
         "next": {
-          "loss": 3,
+          "loss": {
+            "all": false,
+            "readings": [
+              [
+                3,
+                "lines skipped"
+              ]
+            ]
+          },
           "status": "partial",
           "value": 10
         }
       },
       "expected": {
-        "loss": 3,
+        "loss": {
+          "all": false,
+          "readings": [
+            [
+              3,
+              "lines skipped"
+            ]
+          ]
+        },
         "status": "partial",
         "value": 10
       },
       "input": {
-        "loss": 0,
+        "loss": {
+          "all": false,
+          "readings": []
+        },
         "status": "partial",
         "value": 2
       },
-      "loss": "count",
+      "loss": "readings",
       "op": "compose"
     },
     {
       "args": {
         "next": {
-          "loss": 0,
+          "loss": {
+            "all": false,
+            "readings": []
+          },
           "status": "partial",
           "value": 10
         }
       },
       "expected": {
-        "loss": 0,
+        "loss": {
+          "all": false,
+          "readings": []
+        },
         "status": "partial",
         "value": 12
       },
       "input": {
-        "loss": 0,
+        "loss": {
+          "all": false,
+          "readings": []
+        },
         "status": "partial",
         "value": 2
       },
-      "loss": "count",
+      "loss": "readings",
       "op": "eh"
     },
     {
       "args": {
         "next": {
-          "loss": 0,
+          "loss": {
+            "all": false,
+            "readings": []
+          },
           "status": "partial",
           "value": 10
         }
       },
       "expected": {
-        "loss": 0,
+        "loss": {
+          "all": false,
+          "readings": []
+        },
         "status": "partial",
         "value": 2
       },
       "input": {
-        "loss": 0,
+        "loss": {
+          "all": false,
+          "readings": []
+        },
         "status": "partial",
         "value": 2
       },
-      "loss": "count",
+      "loss": "readings",
       "op": "recover"
     },
     {
       "args": {
         "next": {
-          "loss": 0,
+          "loss": {
+            "all": false,
+            "readings": []
+          },
           "status": "partial",
           "value": 10
         }
       },
       "expected": {
-        "loss": 0,
+        "loss": {
+          "all": false,
+          "readings": []
+        },
         "status": "partial",
         "value": 10
       },
       "input": {
-        "loss": 0,
+        "loss": {
+          "all": false,
+          "readings": []
+        },
         "status": "partial",
         "value": 2
       },
-      "loss": "count",
+      "loss": "readings",
       "op": "compose"
     },
     {
       "args": {
         "next": {
           "error": "bad",
-          "loss": 3,
+          "loss": {
+            "all": false,
+            "readings": [
+              [
+                3,
+                "lines skipped"
+              ]
+            ]
+          },
           "status": "failure"
         }
       },
       "expected": {
         "error": "bad",
-        "loss": 3,
+        "loss": {
+          "all": false,
+          "readings": [
+            [
+              3,
+              "lines skipped"
+            ]
+          ]
+        },
         "status": "failure"
       },
       "input": {
-        "loss": 0,
+        "loss": {
+          "all": false,
+          "readings": []
+        },
         "status": "partial",
         "value": 2
       },
-      "loss": "count",
+      "loss": "readings",
       "op": "eh"
     },
     {
       "args": {
         "next": {
           "error": "bad",
-          "loss": 3,
+          "loss": {
+            "all": false,
+            "readings": [
+              [
+                3,
+                "lines skipped"
+              ]
+            ]
+          },
           "status": "failure"
         }
       },
       "expected": {
-        "loss": 0,
+        "loss": {
+          "all": false,
+          "readings": []
+        },
         "status": "partial",
         "value": 2
       },
       "input": {
-        "loss": 0,
+        "loss": {
+          "all": false,
+          "readings": []
+        },
         "status": "partial",
         "value": 2
       },
-      "loss": "count",
+      "loss": "readings",
       "op": "recover"
     },
     {
       "args": {
         "next": {
           "error": "bad",
-          "loss": 3,
+          "loss": {
+            "all": false,
+            "readings": [
+              [
+                3,
+                "lines skipped"
+              ]
+            ]
+          },
           "status": "failure"
         }
       },
       "expected": {
         "error": "bad",
-        "loss": 3,
+        "loss": {
+          "all": false,
+          "readings": [
+            [
+              3,
+              "lines skipped"
+            ]
+          ]
+        },
         "status": "failure"
       },
       "input": {
-        "loss": 0,
+        "loss": {
+          "all": false,
+          "readings": []
+        },
         "status": "partial",
         "value": 2
       },
-      "loss": "count",
+      "loss": "readings",
       "op": "compose"
     },
     {
       "args": {},
       "expected": {
         "error": "boom",
-        "loss": 1,
+        "loss": {
+          "all": false,
+          "readings": [
+            [
+              1,
+              "lines skipped"
+            ]
+          ]
+        },
         "status": "failure"
       },
       "input": {
         "error": "boom",
-        "loss": 1,
+        "loss": {
+          "all": false,
+          "readings": [
+            [
+              1,
+              "lines skipped"
+            ]
+          ]
+        },
         "status": "failure"
       },
-      "loss": "count",
+      "loss": "readings",
       "op": "map"
     },
     {
       "args": {},
       "expected": {
         "error": "boom!",
-        "loss": 1,
+        "loss": {
+          "all": false,
+          "readings": [
+            [
+              1,
+              "lines skipped"
+            ]
+          ]
+        },
         "status": "failure"
       },
       "input": {
         "error": "boom",
-        "loss": 1,
+        "loss": {
+          "all": false,
+          "readings": [
+            [
+              1,
+              "lines skipped"
+            ]
+          ]
+        },
         "status": "failure"
       },
-      "loss": "count",
+      "loss": "readings",
       "op": "map_err"
     },
     {
       "args": {},
-      "expected": 1,
+      "expected": {
+        "all": false,
+        "readings": [
+          [
+            1,
+            "lines skipped"
+          ]
+        ]
+      },
       "input": {
         "error": "boom",
-        "loss": 1,
+        "loss": {
+          "all": false,
+          "readings": [
+            [
+              1,
+              "lines skipped"
+            ]
+          ]
+        },
         "status": "failure"
       },
-      "loss": "count",
+      "loss": "readings",
       "op": "loss"
     },
     {
@@ -1044,10 +1725,18 @@
       "expected": null,
       "input": {
         "error": "boom",
-        "loss": 1,
+        "loss": {
+          "all": false,
+          "readings": [
+            [
+              1,
+              "lines skipped"
+            ]
+          ]
+        },
         "status": "failure"
       },
-      "loss": "count",
+      "loss": "readings",
       "op": "ok"
     },
     {
@@ -1055,10 +1744,18 @@
       "expected": "boom",
       "input": {
         "error": "boom",
-        "loss": 1,
+        "loss": {
+          "all": false,
+          "readings": [
+            [
+              1,
+              "lines skipped"
+            ]
+          ]
+        },
         "status": "failure"
       },
-      "loss": "count",
+      "loss": "readings",
       "op": "err"
     },
     {
@@ -1068,10 +1765,18 @@
       },
       "input": {
         "error": "boom",
-        "loss": 1,
+        "loss": {
+          "all": false,
+          "readings": [
+            [
+              1,
+              "lines skipped"
+            ]
+          ]
+        },
         "status": "failure"
       },
-      "loss": "count",
+      "loss": "readings",
       "op": "into_result"
     },
     {
@@ -1079,16 +1784,32 @@
         "default": 7
       },
       "expected": {
-        "loss": 1,
+        "loss": {
+          "all": false,
+          "readings": [
+            [
+              1,
+              "lines skipped"
+            ]
+          ]
+        },
         "status": "partial",
         "value": 7
       },
       "input": {
         "error": "boom",
-        "loss": 1,
+        "loss": {
+          "all": false,
+          "readings": [
+            [
+              1,
+              "lines skipped"
+            ]
+          ]
+        },
         "status": "failure"
       },
-      "loss": "count",
+      "loss": "readings",
       "op": "unwrap_or"
     },
     {
@@ -1100,15 +1821,31 @@
       },
       "expected": {
         "error": "boom",
-        "loss": 1,
+        "loss": {
+          "all": false,
+          "readings": [
+            [
+              1,
+              "lines skipped"
+            ]
+          ]
+        },
         "status": "failure"
       },
       "input": {
         "error": "boom",
-        "loss": 1,
+        "loss": {
+          "all": false,
+          "readings": [
+            [
+              1,
+              "lines skipped"
+            ]
+          ]
+        },
         "status": "failure"
       },
-      "loss": "count",
+      "loss": "readings",
       "op": "eh"
     },
     {
@@ -1119,16 +1856,32 @@
         }
       },
       "expected": {
-        "loss": 1,
+        "loss": {
+          "all": false,
+          "readings": [
+            [
+              1,
+              "lines skipped"
+            ]
+          ]
+        },
         "status": "partial",
         "value": 10
       },
       "input": {
         "error": "boom",
-        "loss": 1,
+        "loss": {
+          "all": false,
+          "readings": [
+            [
+              1,
+              "lines skipped"
+            ]
+          ]
+        },
         "status": "failure"
       },
-      "loss": "count",
+      "loss": "readings",
       "op": "recover"
     },
     {
@@ -1140,204 +1893,429 @@
       },
       "expected": {
         "error": "boom",
-        "loss": 1,
+        "loss": {
+          "all": false,
+          "readings": [
+            [
+              1,
+              "lines skipped"
+            ]
+          ]
+        },
         "status": "failure"
       },
       "input": {
         "error": "boom",
-        "loss": 1,
+        "loss": {
+          "all": false,
+          "readings": [
+            [
+              1,
+              "lines skipped"
+            ]
+          ]
+        },
         "status": "failure"
       },
-      "loss": "count",
+      "loss": "readings",
       "op": "compose"
     },
     {
       "args": {
         "next": {
-          "loss": 3,
+          "loss": {
+            "all": false,
+            "readings": [
+              [
+                3,
+                "lines skipped"
+              ]
+            ]
+          },
           "status": "partial",
           "value": 10
         }
       },
       "expected": {
         "error": "boom",
-        "loss": 1,
+        "loss": {
+          "all": false,
+          "readings": [
+            [
+              1,
+              "lines skipped"
+            ]
+          ]
+        },
         "status": "failure"
       },
       "input": {
         "error": "boom",
-        "loss": 1,
+        "loss": {
+          "all": false,
+          "readings": [
+            [
+              1,
+              "lines skipped"
+            ]
+          ]
+        },
         "status": "failure"
       },
-      "loss": "count",
+      "loss": "readings",
       "op": "eh"
     },
     {
       "args": {
         "next": {
-          "loss": 3,
+          "loss": {
+            "all": false,
+            "readings": [
+              [
+                3,
+                "lines skipped"
+              ]
+            ]
+          },
           "status": "partial",
           "value": 10
         }
       },
       "expected": {
-        "loss": 4,
+        "loss": {
+          "all": false,
+          "readings": [
+            [
+              1,
+              "lines skipped"
+            ],
+            [
+              3,
+              "lines skipped"
+            ]
+          ]
+        },
         "status": "partial",
         "value": 10
       },
       "input": {
         "error": "boom",
-        "loss": 1,
+        "loss": {
+          "all": false,
+          "readings": [
+            [
+              1,
+              "lines skipped"
+            ]
+          ]
+        },
         "status": "failure"
       },
-      "loss": "count",
+      "loss": "readings",
       "op": "recover"
     },
     {
       "args": {
         "next": {
-          "loss": 3,
+          "loss": {
+            "all": false,
+            "readings": [
+              [
+                3,
+                "lines skipped"
+              ]
+            ]
+          },
           "status": "partial",
           "value": 10
         }
       },
       "expected": {
         "error": "boom",
-        "loss": 1,
+        "loss": {
+          "all": false,
+          "readings": [
+            [
+              1,
+              "lines skipped"
+            ]
+          ]
+        },
         "status": "failure"
       },
       "input": {
         "error": "boom",
-        "loss": 1,
+        "loss": {
+          "all": false,
+          "readings": [
+            [
+              1,
+              "lines skipped"
+            ]
+          ]
+        },
         "status": "failure"
       },
-      "loss": "count",
+      "loss": "readings",
       "op": "compose"
     },
     {
       "args": {
         "next": {
-          "loss": 0,
+          "loss": {
+            "all": false,
+            "readings": []
+          },
           "status": "partial",
           "value": 10
         }
       },
       "expected": {
         "error": "boom",
-        "loss": 1,
+        "loss": {
+          "all": false,
+          "readings": [
+            [
+              1,
+              "lines skipped"
+            ]
+          ]
+        },
         "status": "failure"
       },
       "input": {
         "error": "boom",
-        "loss": 1,
+        "loss": {
+          "all": false,
+          "readings": [
+            [
+              1,
+              "lines skipped"
+            ]
+          ]
+        },
         "status": "failure"
       },
-      "loss": "count",
+      "loss": "readings",
       "op": "eh"
     },
     {
       "args": {
         "next": {
-          "loss": 0,
+          "loss": {
+            "all": false,
+            "readings": []
+          },
           "status": "partial",
           "value": 10
         }
       },
       "expected": {
-        "loss": 1,
+        "loss": {
+          "all": false,
+          "readings": [
+            [
+              1,
+              "lines skipped"
+            ]
+          ]
+        },
         "status": "partial",
         "value": 10
       },
       "input": {
         "error": "boom",
-        "loss": 1,
+        "loss": {
+          "all": false,
+          "readings": [
+            [
+              1,
+              "lines skipped"
+            ]
+          ]
+        },
         "status": "failure"
       },
-      "loss": "count",
+      "loss": "readings",
       "op": "recover"
     },
     {
       "args": {
         "next": {
-          "loss": 0,
+          "loss": {
+            "all": false,
+            "readings": []
+          },
           "status": "partial",
           "value": 10
         }
       },
       "expected": {
         "error": "boom",
-        "loss": 1,
+        "loss": {
+          "all": false,
+          "readings": [
+            [
+              1,
+              "lines skipped"
+            ]
+          ]
+        },
         "status": "failure"
       },
       "input": {
         "error": "boom",
-        "loss": 1,
+        "loss": {
+          "all": false,
+          "readings": [
+            [
+              1,
+              "lines skipped"
+            ]
+          ]
+        },
         "status": "failure"
       },
-      "loss": "count",
+      "loss": "readings",
       "op": "compose"
     },
     {
       "args": {
         "next": {
           "error": "bad",
-          "loss": 3,
+          "loss": {
+            "all": false,
+            "readings": [
+              [
+                3,
+                "lines skipped"
+              ]
+            ]
+          },
           "status": "failure"
         }
       },
       "expected": {
         "error": "boom",
-        "loss": 1,
+        "loss": {
+          "all": false,
+          "readings": [
+            [
+              1,
+              "lines skipped"
+            ]
+          ]
+        },
         "status": "failure"
       },
       "input": {
         "error": "boom",
-        "loss": 1,
+        "loss": {
+          "all": false,
+          "readings": [
+            [
+              1,
+              "lines skipped"
+            ]
+          ]
+        },
         "status": "failure"
       },
-      "loss": "count",
+      "loss": "readings",
       "op": "eh"
     },
     {
       "args": {
         "next": {
           "error": "bad",
-          "loss": 3,
+          "loss": {
+            "all": false,
+            "readings": [
+              [
+                3,
+                "lines skipped"
+              ]
+            ]
+          },
           "status": "failure"
         }
       },
       "expected": {
         "error": "bad",
-        "loss": 4,
+        "loss": {
+          "all": false,
+          "readings": [
+            [
+              1,
+              "lines skipped"
+            ],
+            [
+              3,
+              "lines skipped"
+            ]
+          ]
+        },
         "status": "failure"
       },
       "input": {
         "error": "boom",
-        "loss": 1,
+        "loss": {
+          "all": false,
+          "readings": [
+            [
+              1,
+              "lines skipped"
+            ]
+          ]
+        },
         "status": "failure"
       },
-      "loss": "count",
+      "loss": "readings",
       "op": "recover"
     },
     {
       "args": {
         "next": {
           "error": "bad",
-          "loss": 3,
+          "loss": {
+            "all": false,
+            "readings": [
+              [
+                3,
+                "lines skipped"
+              ]
+            ]
+          },
           "status": "failure"
         }
       },
       "expected": {
         "error": "boom",
-        "loss": 1,
+        "loss": {
+          "all": false,
+          "readings": [
+            [
+              1,
+              "lines skipped"
+            ]
+          ]
+        },
         "status": "failure"
       },
       "input": {
         "error": "boom",
-        "loss": 1,
+        "loss": {
+          "all": false,
+          "readings": [
+            [
+              1,
+              "lines skipped"
+            ]
+          ]
+        },
         "status": "failure"
       },
-      "loss": "count",
+      "loss": "readings",
       "op": "compose"
     },
     {
@@ -1349,20 +2327,23 @@
       "input": {
         "ok": 5
       },
-      "loss": "count",
+      "loss": "readings",
       "op": "from_result"
     },
     {
       "args": {},
       "expected": {
         "error": "nope",
-        "loss": 0,
+        "loss": {
+          "all": false,
+          "readings": []
+        },
         "status": "failure"
       },
       "input": {
         "err": "nope"
       },
-      "loss": "count",
+      "loss": "readings",
       "op": "from_result"
     },
     {
@@ -1372,18 +2353,21 @@
         "value": 5
       },
       "input": 5,
-      "loss": "count",
+      "loss": "readings",
       "op": "from_option"
     },
     {
       "args": {},
       "expected": {
         "error": null,
-        "loss": 0,
+        "loss": {
+          "all": false,
+          "readings": []
+        },
         "status": "failure"
       },
       "input": null,
-      "loss": "count",
+      "loss": "readings",
       "op": "from_option"
     },
     {
@@ -1396,7 +2380,7 @@
         "value": 1
       },
       "input": null,
-      "loss": "count",
+      "loss": "readings",
       "op": "eh_context"
     },
     {
@@ -1414,7 +2398,7 @@
         "value": 1
       },
       "input": null,
-      "loss": "count",
+      "loss": "readings",
       "op": "eh_context"
     },
     {
@@ -1422,19 +2406,35 @@
         "finish": 1,
         "steps": [
           {
-            "loss": 1,
+            "loss": {
+              "all": false,
+              "readings": [
+                [
+                  1,
+                  "lines skipped"
+                ]
+              ]
+            },
             "status": "partial",
             "value": 1
           }
         ]
       },
       "expected": {
-        "loss": 1,
+        "loss": {
+          "all": false,
+          "readings": [
+            [
+              1,
+              "lines skipped"
+            ]
+          ]
+        },
         "status": "partial",
         "value": 1
       },
       "input": null,
-      "loss": "count",
+      "loss": "readings",
       "op": "eh_context"
     },
     {
@@ -1442,19 +2442,25 @@
         "finish": 1,
         "steps": [
           {
-            "loss": 0,
+            "loss": {
+              "all": false,
+              "readings": []
+            },
             "status": "partial",
             "value": 1
           }
         ]
       },
       "expected": {
-        "loss": 0,
+        "loss": {
+          "all": false,
+          "readings": []
+        },
         "status": "partial",
         "value": 1
       },
       "input": null,
-      "loss": "count",
+      "loss": "readings",
       "op": "eh_context"
     },
     {
@@ -1462,7 +2468,15 @@
         "finish": 1,
         "steps": [
           {
-            "loss": 1,
+            "loss": {
+              "all": false,
+              "readings": [
+                [
+                  1,
+                  "lines skipped"
+                ]
+              ]
+            },
             "status": "partial",
             "value": 1
           },
@@ -1471,134 +2485,321 @@
             "value": 1
           },
           {
-            "loss": 3,
+            "loss": {
+              "all": false,
+              "readings": [
+                [
+                  3,
+                  "lines skipped"
+                ]
+              ]
+            },
             "status": "partial",
             "value": 1
           }
         ]
       },
       "expected": {
-        "loss": 4,
+        "loss": {
+          "all": false,
+          "readings": [
+            [
+              1,
+              "lines skipped"
+            ],
+            [
+              3,
+              "lines skipped"
+            ]
+          ]
+        },
         "status": "partial",
         "value": 1
       },
       "input": null,
-      "loss": "count",
+      "loss": "readings",
       "op": "eh_context"
     },
     {
       "args": {
         "steps": [
           {
-            "loss": 1,
+            "loss": {
+              "all": false,
+              "readings": [
+                [
+                  1,
+                  "lines skipped"
+                ]
+              ]
+            },
             "status": "partial",
             "value": 1
           },
           {
             "error": "stop",
-            "loss": 3,
+            "loss": {
+              "all": false,
+              "readings": [
+                [
+                  3,
+                  "lines skipped"
+                ]
+              ]
+            },
             "status": "failure"
           }
         ]
       },
       "expected": {
-        "accumulated": 4,
+        "accumulated": {
+          "all": false,
+          "readings": [
+            [
+              1,
+              "lines skipped"
+            ],
+            [
+              3,
+              "lines skipped"
+            ]
+          ]
+        },
         "error": "stop"
       },
       "input": null,
-      "loss": "count",
+      "loss": "readings",
       "op": "eh_context_failure"
     },
     {
       "args": {
-        "a": 0,
-        "b": 1
+        "a": {
+          "all": false,
+          "readings": []
+        },
+        "b": {
+          "all": false,
+          "readings": [
+            [
+              1,
+              "lines skipped"
+            ]
+          ]
+        }
       },
-      "expected": 1,
+      "expected": {
+        "all": false,
+        "readings": [
+          [
+            1,
+            "lines skipped"
+          ]
+        ]
+      },
       "input": null,
-      "loss": "count",
+      "loss": "readings",
       "op": "combine"
     },
     {
       "args": {
-        "a": 1,
-        "b": 0
+        "a": {
+          "all": false,
+          "readings": [
+            [
+              1,
+              "lines skipped"
+            ]
+          ]
+        },
+        "b": {
+          "all": false,
+          "readings": []
+        }
       },
-      "expected": 1,
+      "expected": {
+        "all": false,
+        "readings": [
+          [
+            1,
+            "lines skipped"
+          ]
+        ]
+      },
       "input": null,
-      "loss": "count",
+      "loss": "readings",
       "op": "combine"
     },
     {
       "args": {
-        "a": 1,
-        "b": 3
+        "a": {
+          "all": false,
+          "readings": [
+            [
+              1,
+              "lines skipped"
+            ]
+          ]
+        },
+        "b": {
+          "all": false,
+          "readings": [
+            [
+              3,
+              "lines skipped"
+            ]
+          ]
+        }
       },
-      "expected": 4,
+      "expected": {
+        "all": false,
+        "readings": [
+          [
+            1,
+            "lines skipped"
+          ],
+          [
+            3,
+            "lines skipped"
+          ]
+        ]
+      },
       "input": null,
-      "loss": "count",
+      "loss": "readings",
       "op": "combine"
     },
     {
       "args": {
-        "a": 3,
-        "b": 1
+        "a": {
+          "all": false,
+          "readings": [
+            [
+              3,
+              "lines skipped"
+            ]
+          ]
+        },
+        "b": {
+          "all": false,
+          "readings": [
+            [
+              1,
+              "lines skipped"
+            ]
+          ]
+        }
       },
-      "expected": 4,
+      "expected": {
+        "all": false,
+        "readings": [
+          [
+            3,
+            "lines skipped"
+          ],
+          [
+            1,
+            "lines skipped"
+          ]
+        ]
+      },
       "input": null,
-      "loss": "count",
+      "loss": "readings",
       "op": "combine"
     },
     {
       "args": {
-        "a": 18446744073709551615,
-        "b": 1
+        "a": {
+          "all": true,
+          "readings": []
+        },
+        "b": {
+          "all": false,
+          "readings": [
+            [
+              1,
+              "lines skipped"
+            ]
+          ]
+        }
       },
-      "expected": 18446744073709551615,
+      "expected": {
+        "all": true,
+        "readings": []
+      },
       "input": null,
-      "loss": "count",
+      "loss": "readings",
       "op": "combine"
     },
     {
       "args": {
-        "a": 1,
-        "b": 18446744073709551615
+        "a": {
+          "all": false,
+          "readings": [
+            [
+              1,
+              "lines skipped"
+            ]
+          ]
+        },
+        "b": {
+          "all": true,
+          "readings": []
+        }
       },
-      "expected": 18446744073709551615,
+      "expected": {
+        "all": true,
+        "readings": []
+      },
       "input": null,
-      "loss": "count",
+      "loss": "readings",
       "op": "combine"
     },
     {
       "args": {},
-      "expected": 0,
+      "expected": {
+        "all": false,
+        "readings": []
+      },
       "input": null,
-      "loss": "count",
+      "loss": "readings",
       "op": "zero"
     },
     {
       "args": {},
-      "expected": 18446744073709551615,
+      "expected": {
+        "all": true,
+        "readings": []
+      },
       "input": null,
-      "loss": "count",
+      "loss": "readings",
       "op": "total"
     },
     {
       "args": {
-        "loss": 0
+        "loss": {
+          "all": false,
+          "readings": []
+        }
       },
       "expected": true,
       "input": null,
-      "loss": "count",
+      "loss": "readings",
       "op": "is_zero"
     },
     {
       "args": {
-        "loss": 1
+        "loss": {
+          "all": false,
+          "readings": [
+            [
+              1,
+              "lines skipped"
+            ]
+          ]
+        }
       },
       "expected": false,
       "input": null,
-      "loss": "count",
+      "loss": "readings",
       "op": "is_zero"
     },
     {
@@ -1611,7 +2812,7 @@
         "status": "success",
         "value": 2
       },
-      "loss": "list",
+      "loss": "located",
       "op": "map"
     },
     {
@@ -1624,17 +2825,20 @@
         "status": "success",
         "value": 2
       },
-      "loss": "list",
+      "loss": "located",
       "op": "map_err"
     },
     {
       "args": {},
-      "expected": [],
+      "expected": {
+        "all": false,
+        "items": []
+      },
       "input": {
         "status": "success",
         "value": 2
       },
-      "loss": "list",
+      "loss": "located",
       "op": "loss"
     },
     {
@@ -1644,7 +2848,7 @@
         "status": "success",
         "value": 2
       },
-      "loss": "list",
+      "loss": "located",
       "op": "ok"
     },
     {
@@ -1654,7 +2858,7 @@
         "status": "success",
         "value": 2
       },
-      "loss": "list",
+      "loss": "located",
       "op": "err"
     },
     {
@@ -1666,7 +2870,7 @@
         "status": "success",
         "value": 2
       },
-      "loss": "list",
+      "loss": "located",
       "op": "into_result"
     },
     {
@@ -1681,7 +2885,7 @@
         "status": "success",
         "value": 2
       },
-      "loss": "list",
+      "loss": "located",
       "op": "unwrap_or"
     },
     {
@@ -1699,7 +2903,7 @@
         "status": "success",
         "value": 2
       },
-      "loss": "list",
+      "loss": "located",
       "op": "eh"
     },
     {
@@ -1717,7 +2921,7 @@
         "status": "success",
         "value": 2
       },
-      "loss": "list",
+      "loss": "located",
       "op": "recover"
     },
     {
@@ -1735,23 +2939,29 @@
         "status": "success",
         "value": 2
       },
-      "loss": "list",
+      "loss": "located",
       "op": "compose"
     },
     {
       "args": {
         "next": {
-          "loss": [
-            "field 'date' dropped"
-          ],
+          "loss": {
+            "all": false,
+            "items": [
+              "field 'date' dropped"
+            ]
+          },
           "status": "partial",
           "value": 10
         }
       },
       "expected": {
-        "loss": [
-          "field 'date' dropped"
-        ],
+        "loss": {
+          "all": false,
+          "items": [
+            "field 'date' dropped"
+          ]
+        },
         "status": "partial",
         "value": 12
       },
@@ -1759,15 +2969,18 @@
         "status": "success",
         "value": 2
       },
-      "loss": "list",
+      "loss": "located",
       "op": "eh"
     },
     {
       "args": {
         "next": {
-          "loss": [
-            "field 'date' dropped"
-          ],
+          "loss": {
+            "all": false,
+            "items": [
+              "field 'date' dropped"
+            ]
+          },
           "status": "partial",
           "value": 10
         }
@@ -1780,23 +2993,29 @@
         "status": "success",
         "value": 2
       },
-      "loss": "list",
+      "loss": "located",
       "op": "recover"
     },
     {
       "args": {
         "next": {
-          "loss": [
-            "field 'date' dropped"
-          ],
+          "loss": {
+            "all": false,
+            "items": [
+              "field 'date' dropped"
+            ]
+          },
           "status": "partial",
           "value": 10
         }
       },
       "expected": {
-        "loss": [
-          "field 'date' dropped"
-        ],
+        "loss": {
+          "all": false,
+          "items": [
+            "field 'date' dropped"
+          ]
+        },
         "status": "partial",
         "value": 10
       },
@@ -1804,19 +3023,25 @@
         "status": "success",
         "value": 2
       },
-      "loss": "list",
+      "loss": "located",
       "op": "compose"
     },
     {
       "args": {
         "next": {
-          "loss": [],
+          "loss": {
+            "all": false,
+            "items": []
+          },
           "status": "partial",
           "value": 10
         }
       },
       "expected": {
-        "loss": [],
+        "loss": {
+          "all": false,
+          "items": []
+        },
         "status": "partial",
         "value": 12
       },
@@ -1824,13 +3049,16 @@
         "status": "success",
         "value": 2
       },
-      "loss": "list",
+      "loss": "located",
       "op": "eh"
     },
     {
       "args": {
         "next": {
-          "loss": [],
+          "loss": {
+            "all": false,
+            "items": []
+          },
           "status": "partial",
           "value": 10
         }
@@ -1843,19 +3071,25 @@
         "status": "success",
         "value": 2
       },
-      "loss": "list",
+      "loss": "located",
       "op": "recover"
     },
     {
       "args": {
         "next": {
-          "loss": [],
+          "loss": {
+            "all": false,
+            "items": []
+          },
           "status": "partial",
           "value": 10
         }
       },
       "expected": {
-        "loss": [],
+        "loss": {
+          "all": false,
+          "items": []
+        },
         "status": "partial",
         "value": 10
       },
@@ -1863,40 +3097,49 @@
         "status": "success",
         "value": 2
       },
-      "loss": "list",
+      "loss": "located",
       "op": "compose"
     },
     {
       "args": {
         "next": {
           "error": "bad",
-          "loss": [
-            "field 'date' dropped"
-          ],
+          "loss": {
+            "all": false,
+            "items": [
+              "field 'date' dropped"
+            ]
+          },
           "status": "failure"
         }
       },
       "expected": {
         "error": "bad",
-        "loss": [
-          "field 'date' dropped"
-        ],
+        "loss": {
+          "all": false,
+          "items": [
+            "field 'date' dropped"
+          ]
+        },
         "status": "failure"
       },
       "input": {
         "status": "success",
         "value": 2
       },
-      "loss": "list",
+      "loss": "located",
       "op": "eh"
     },
     {
       "args": {
         "next": {
           "error": "bad",
-          "loss": [
-            "field 'date' dropped"
-          ],
+          "loss": {
+            "all": false,
+            "items": [
+              "field 'date' dropped"
+            ]
+          },
           "status": "failure"
         }
       },
@@ -1908,110 +3151,140 @@
         "status": "success",
         "value": 2
       },
-      "loss": "list",
+      "loss": "located",
       "op": "recover"
     },
     {
       "args": {
         "next": {
           "error": "bad",
-          "loss": [
-            "field 'date' dropped"
-          ],
+          "loss": {
+            "all": false,
+            "items": [
+              "field 'date' dropped"
+            ]
+          },
           "status": "failure"
         }
       },
       "expected": {
         "error": "bad",
-        "loss": [
-          "field 'date' dropped"
-        ],
+        "loss": {
+          "all": false,
+          "items": [
+            "field 'date' dropped"
+          ]
+        },
         "status": "failure"
       },
       "input": {
         "status": "success",
         "value": 2
       },
-      "loss": "list",
+      "loss": "located",
       "op": "compose"
     },
     {
       "args": {},
       "expected": {
-        "loss": [
-          "line 4 not parsed"
-        ],
+        "loss": {
+          "all": false,
+          "items": [
+            "line 4 not parsed"
+          ]
+        },
         "status": "partial",
         "value": 3
       },
       "input": {
-        "loss": [
-          "line 4 not parsed"
-        ],
+        "loss": {
+          "all": false,
+          "items": [
+            "line 4 not parsed"
+          ]
+        },
         "status": "partial",
         "value": 2
       },
-      "loss": "list",
+      "loss": "located",
       "op": "map"
     },
     {
       "args": {},
       "expected": {
-        "loss": [
-          "line 4 not parsed"
-        ],
+        "loss": {
+          "all": false,
+          "items": [
+            "line 4 not parsed"
+          ]
+        },
         "status": "partial",
         "value": 2
       },
       "input": {
-        "loss": [
-          "line 4 not parsed"
-        ],
+        "loss": {
+          "all": false,
+          "items": [
+            "line 4 not parsed"
+          ]
+        },
         "status": "partial",
         "value": 2
       },
-      "loss": "list",
+      "loss": "located",
       "op": "map_err"
     },
     {
       "args": {},
-      "expected": [
-        "line 4 not parsed"
-      ],
-      "input": {
-        "loss": [
+      "expected": {
+        "all": false,
+        "items": [
           "line 4 not parsed"
-        ],
+        ]
+      },
+      "input": {
+        "loss": {
+          "all": false,
+          "items": [
+            "line 4 not parsed"
+          ]
+        },
         "status": "partial",
         "value": 2
       },
-      "loss": "list",
+      "loss": "located",
       "op": "loss"
     },
     {
       "args": {},
       "expected": 2,
       "input": {
-        "loss": [
-          "line 4 not parsed"
-        ],
+        "loss": {
+          "all": false,
+          "items": [
+            "line 4 not parsed"
+          ]
+        },
         "status": "partial",
         "value": 2
       },
-      "loss": "list",
+      "loss": "located",
       "op": "ok"
     },
     {
       "args": {},
       "expected": null,
       "input": {
-        "loss": [
-          "line 4 not parsed"
-        ],
+        "loss": {
+          "all": false,
+          "items": [
+            "line 4 not parsed"
+          ]
+        },
         "status": "partial",
         "value": 2
       },
-      "loss": "list",
+      "loss": "located",
       "op": "err"
     },
     {
@@ -2020,13 +3293,16 @@
         "ok": 2
       },
       "input": {
-        "loss": [
-          "line 4 not parsed"
-        ],
+        "loss": {
+          "all": false,
+          "items": [
+            "line 4 not parsed"
+          ]
+        },
         "status": "partial",
         "value": 2
       },
-      "loss": "list",
+      "loss": "located",
       "op": "into_result"
     },
     {
@@ -2034,20 +3310,26 @@
         "default": 7
       },
       "expected": {
-        "loss": [
-          "line 4 not parsed"
-        ],
+        "loss": {
+          "all": false,
+          "items": [
+            "line 4 not parsed"
+          ]
+        },
         "status": "partial",
         "value": 2
       },
       "input": {
-        "loss": [
-          "line 4 not parsed"
-        ],
+        "loss": {
+          "all": false,
+          "items": [
+            "line 4 not parsed"
+          ]
+        },
         "status": "partial",
         "value": 2
       },
-      "loss": "list",
+      "loss": "located",
       "op": "unwrap_or"
     },
     {
@@ -2058,20 +3340,26 @@
         }
       },
       "expected": {
-        "loss": [
-          "line 4 not parsed"
-        ],
+        "loss": {
+          "all": false,
+          "items": [
+            "line 4 not parsed"
+          ]
+        },
         "status": "partial",
         "value": 12
       },
       "input": {
-        "loss": [
-          "line 4 not parsed"
-        ],
+        "loss": {
+          "all": false,
+          "items": [
+            "line 4 not parsed"
+          ]
+        },
         "status": "partial",
         "value": 2
       },
-      "loss": "list",
+      "loss": "located",
       "op": "eh"
     },
     {
@@ -2082,20 +3370,26 @@
         }
       },
       "expected": {
-        "loss": [
-          "line 4 not parsed"
-        ],
+        "loss": {
+          "all": false,
+          "items": [
+            "line 4 not parsed"
+          ]
+        },
         "status": "partial",
         "value": 2
       },
       "input": {
-        "loss": [
-          "line 4 not parsed"
-        ],
+        "loss": {
+          "all": false,
+          "items": [
+            "line 4 not parsed"
+          ]
+        },
         "status": "partial",
         "value": 2
       },
-      "loss": "list",
+      "loss": "located",
       "op": "recover"
     },
     {
@@ -2106,324 +3400,435 @@
         }
       },
       "expected": {
-        "loss": [
-          "line 4 not parsed"
-        ],
+        "loss": {
+          "all": false,
+          "items": [
+            "line 4 not parsed"
+          ]
+        },
         "status": "partial",
         "value": 10
       },
       "input": {
-        "loss": [
-          "line 4 not parsed"
-        ],
+        "loss": {
+          "all": false,
+          "items": [
+            "line 4 not parsed"
+          ]
+        },
         "status": "partial",
         "value": 2
       },
-      "loss": "list",
+      "loss": "located",
       "op": "compose"
     },
     {
       "args": {
         "next": {
-          "loss": [
-            "field 'date' dropped"
-          ],
+          "loss": {
+            "all": false,
+            "items": [
+              "field 'date' dropped"
+            ]
+          },
           "status": "partial",
           "value": 10
         }
       },
       "expected": {
-        "loss": [
-          "line 4 not parsed",
-          "field 'date' dropped"
-        ],
+        "loss": {
+          "all": false,
+          "items": [
+            "line 4 not parsed",
+            "field 'date' dropped"
+          ]
+        },
         "status": "partial",
         "value": 12
       },
       "input": {
-        "loss": [
-          "line 4 not parsed"
-        ],
+        "loss": {
+          "all": false,
+          "items": [
+            "line 4 not parsed"
+          ]
+        },
         "status": "partial",
         "value": 2
       },
-      "loss": "list",
+      "loss": "located",
       "op": "eh"
     },
     {
       "args": {
         "next": {
-          "loss": [
-            "field 'date' dropped"
-          ],
+          "loss": {
+            "all": false,
+            "items": [
+              "field 'date' dropped"
+            ]
+          },
           "status": "partial",
           "value": 10
         }
       },
       "expected": {
-        "loss": [
-          "line 4 not parsed"
-        ],
+        "loss": {
+          "all": false,
+          "items": [
+            "line 4 not parsed"
+          ]
+        },
         "status": "partial",
         "value": 2
       },
       "input": {
-        "loss": [
-          "line 4 not parsed"
-        ],
+        "loss": {
+          "all": false,
+          "items": [
+            "line 4 not parsed"
+          ]
+        },
         "status": "partial",
         "value": 2
       },
-      "loss": "list",
+      "loss": "located",
       "op": "recover"
     },
     {
       "args": {
         "next": {
-          "loss": [
-            "field 'date' dropped"
-          ],
+          "loss": {
+            "all": false,
+            "items": [
+              "field 'date' dropped"
+            ]
+          },
           "status": "partial",
           "value": 10
         }
       },
       "expected": {
-        "loss": [
-          "line 4 not parsed",
-          "field 'date' dropped"
-        ],
+        "loss": {
+          "all": false,
+          "items": [
+            "line 4 not parsed",
+            "field 'date' dropped"
+          ]
+        },
         "status": "partial",
         "value": 10
       },
       "input": {
-        "loss": [
-          "line 4 not parsed"
-        ],
+        "loss": {
+          "all": false,
+          "items": [
+            "line 4 not parsed"
+          ]
+        },
         "status": "partial",
         "value": 2
       },
-      "loss": "list",
+      "loss": "located",
       "op": "compose"
     },
     {
       "args": {
         "next": {
-          "loss": [],
+          "loss": {
+            "all": false,
+            "items": []
+          },
           "status": "partial",
           "value": 10
         }
       },
       "expected": {
-        "loss": [
-          "line 4 not parsed"
-        ],
+        "loss": {
+          "all": false,
+          "items": [
+            "line 4 not parsed"
+          ]
+        },
         "status": "partial",
         "value": 12
       },
       "input": {
-        "loss": [
-          "line 4 not parsed"
-        ],
+        "loss": {
+          "all": false,
+          "items": [
+            "line 4 not parsed"
+          ]
+        },
         "status": "partial",
         "value": 2
       },
-      "loss": "list",
+      "loss": "located",
       "op": "eh"
     },
     {
       "args": {
         "next": {
-          "loss": [],
+          "loss": {
+            "all": false,
+            "items": []
+          },
           "status": "partial",
           "value": 10
         }
       },
       "expected": {
-        "loss": [
-          "line 4 not parsed"
-        ],
+        "loss": {
+          "all": false,
+          "items": [
+            "line 4 not parsed"
+          ]
+        },
         "status": "partial",
         "value": 2
       },
       "input": {
-        "loss": [
-          "line 4 not parsed"
-        ],
+        "loss": {
+          "all": false,
+          "items": [
+            "line 4 not parsed"
+          ]
+        },
         "status": "partial",
         "value": 2
       },
-      "loss": "list",
+      "loss": "located",
       "op": "recover"
     },
     {
       "args": {
         "next": {
-          "loss": [],
+          "loss": {
+            "all": false,
+            "items": []
+          },
           "status": "partial",
           "value": 10
         }
       },
       "expected": {
-        "loss": [
-          "line 4 not parsed"
-        ],
+        "loss": {
+          "all": false,
+          "items": [
+            "line 4 not parsed"
+          ]
+        },
         "status": "partial",
         "value": 10
       },
       "input": {
-        "loss": [
-          "line 4 not parsed"
-        ],
+        "loss": {
+          "all": false,
+          "items": [
+            "line 4 not parsed"
+          ]
+        },
         "status": "partial",
         "value": 2
       },
-      "loss": "list",
+      "loss": "located",
       "op": "compose"
     },
     {
       "args": {
         "next": {
           "error": "bad",
-          "loss": [
-            "field 'date' dropped"
-          ],
+          "loss": {
+            "all": false,
+            "items": [
+              "field 'date' dropped"
+            ]
+          },
           "status": "failure"
         }
       },
       "expected": {
         "error": "bad",
-        "loss": [
-          "line 4 not parsed",
-          "field 'date' dropped"
-        ],
+        "loss": {
+          "all": false,
+          "items": [
+            "line 4 not parsed",
+            "field 'date' dropped"
+          ]
+        },
         "status": "failure"
       },
       "input": {
-        "loss": [
-          "line 4 not parsed"
-        ],
+        "loss": {
+          "all": false,
+          "items": [
+            "line 4 not parsed"
+          ]
+        },
         "status": "partial",
         "value": 2
       },
-      "loss": "list",
+      "loss": "located",
       "op": "eh"
     },
     {
       "args": {
         "next": {
           "error": "bad",
-          "loss": [
-            "field 'date' dropped"
-          ],
+          "loss": {
+            "all": false,
+            "items": [
+              "field 'date' dropped"
+            ]
+          },
           "status": "failure"
         }
       },
       "expected": {
-        "loss": [
-          "line 4 not parsed"
-        ],
+        "loss": {
+          "all": false,
+          "items": [
+            "line 4 not parsed"
+          ]
+        },
         "status": "partial",
         "value": 2
       },
       "input": {
-        "loss": [
-          "line 4 not parsed"
-        ],
+        "loss": {
+          "all": false,
+          "items": [
+            "line 4 not parsed"
+          ]
+        },
         "status": "partial",
         "value": 2
       },
-      "loss": "list",
+      "loss": "located",
       "op": "recover"
     },
     {
       "args": {
         "next": {
           "error": "bad",
-          "loss": [
-            "field 'date' dropped"
-          ],
+          "loss": {
+            "all": false,
+            "items": [
+              "field 'date' dropped"
+            ]
+          },
           "status": "failure"
         }
       },
       "expected": {
         "error": "bad",
-        "loss": [
-          "line 4 not parsed",
-          "field 'date' dropped"
-        ],
+        "loss": {
+          "all": false,
+          "items": [
+            "line 4 not parsed",
+            "field 'date' dropped"
+          ]
+        },
         "status": "failure"
       },
       "input": {
-        "loss": [
-          "line 4 not parsed"
-        ],
+        "loss": {
+          "all": false,
+          "items": [
+            "line 4 not parsed"
+          ]
+        },
         "status": "partial",
         "value": 2
       },
-      "loss": "list",
+      "loss": "located",
       "op": "compose"
     },
     {
       "args": {},
       "expected": {
-        "loss": [],
+        "loss": {
+          "all": false,
+          "items": []
+        },
         "status": "partial",
         "value": 3
       },
       "input": {
-        "loss": [],
+        "loss": {
+          "all": false,
+          "items": []
+        },
         "status": "partial",
         "value": 2
       },
-      "loss": "list",
+      "loss": "located",
       "op": "map"
     },
     {
       "args": {},
       "expected": {
-        "loss": [],
+        "loss": {
+          "all": false,
+          "items": []
+        },
         "status": "partial",
         "value": 2
       },
       "input": {
-        "loss": [],
+        "loss": {
+          "all": false,
+          "items": []
+        },
         "status": "partial",
         "value": 2
       },
-      "loss": "list",
+      "loss": "located",
       "op": "map_err"
     },
     {
       "args": {},
-      "expected": [],
+      "expected": {
+        "all": false,
+        "items": []
+      },
       "input": {
-        "loss": [],
+        "loss": {
+          "all": false,
+          "items": []
+        },
         "status": "partial",
         "value": 2
       },
-      "loss": "list",
+      "loss": "located",
       "op": "loss"
     },
     {
       "args": {},
       "expected": 2,
       "input": {
-        "loss": [],
+        "loss": {
+          "all": false,
+          "items": []
+        },
         "status": "partial",
         "value": 2
       },
-      "loss": "list",
+      "loss": "located",
       "op": "ok"
     },
     {
       "args": {},
       "expected": null,
       "input": {
-        "loss": [],
+        "loss": {
+          "all": false,
+          "items": []
+        },
         "status": "partial",
         "value": 2
       },
-      "loss": "list",
+      "loss": "located",
       "op": "err"
     },
     {
@@ -2432,11 +3837,14 @@
         "ok": 2
       },
       "input": {
-        "loss": [],
+        "loss": {
+          "all": false,
+          "items": []
+        },
         "status": "partial",
         "value": 2
       },
-      "loss": "list",
+      "loss": "located",
       "op": "into_result"
     },
     {
@@ -2444,16 +3852,22 @@
         "default": 7
       },
       "expected": {
-        "loss": [],
+        "loss": {
+          "all": false,
+          "items": []
+        },
         "status": "partial",
         "value": 2
       },
       "input": {
-        "loss": [],
+        "loss": {
+          "all": false,
+          "items": []
+        },
         "status": "partial",
         "value": 2
       },
-      "loss": "list",
+      "loss": "located",
       "op": "unwrap_or"
     },
     {
@@ -2464,16 +3878,22 @@
         }
       },
       "expected": {
-        "loss": [],
+        "loss": {
+          "all": false,
+          "items": []
+        },
         "status": "partial",
         "value": 12
       },
       "input": {
-        "loss": [],
+        "loss": {
+          "all": false,
+          "items": []
+        },
         "status": "partial",
         "value": 2
       },
-      "loss": "list",
+      "loss": "located",
       "op": "eh"
     },
     {
@@ -2484,16 +3904,22 @@
         }
       },
       "expected": {
-        "loss": [],
+        "loss": {
+          "all": false,
+          "items": []
+        },
         "status": "partial",
         "value": 2
       },
       "input": {
-        "loss": [],
+        "loss": {
+          "all": false,
+          "items": []
+        },
         "status": "partial",
         "value": 2
       },
-      "loss": "list",
+      "loss": "located",
       "op": "recover"
     },
     {
@@ -2504,278 +3930,383 @@
         }
       },
       "expected": {
-        "loss": [],
+        "loss": {
+          "all": false,
+          "items": []
+        },
         "status": "partial",
         "value": 10
       },
       "input": {
-        "loss": [],
+        "loss": {
+          "all": false,
+          "items": []
+        },
         "status": "partial",
         "value": 2
       },
-      "loss": "list",
+      "loss": "located",
       "op": "compose"
     },
     {
       "args": {
         "next": {
-          "loss": [
-            "field 'date' dropped"
-          ],
+          "loss": {
+            "all": false,
+            "items": [
+              "field 'date' dropped"
+            ]
+          },
           "status": "partial",
           "value": 10
         }
       },
       "expected": {
-        "loss": [
-          "field 'date' dropped"
-        ],
+        "loss": {
+          "all": false,
+          "items": [
+            "field 'date' dropped"
+          ]
+        },
         "status": "partial",
         "value": 12
       },
       "input": {
-        "loss": [],
+        "loss": {
+          "all": false,
+          "items": []
+        },
         "status": "partial",
         "value": 2
       },
-      "loss": "list",
+      "loss": "located",
       "op": "eh"
     },
     {
       "args": {
         "next": {
-          "loss": [
-            "field 'date' dropped"
-          ],
+          "loss": {
+            "all": false,
+            "items": [
+              "field 'date' dropped"
+            ]
+          },
           "status": "partial",
           "value": 10
         }
       },
       "expected": {
-        "loss": [],
+        "loss": {
+          "all": false,
+          "items": []
+        },
         "status": "partial",
         "value": 2
       },
       "input": {
-        "loss": [],
+        "loss": {
+          "all": false,
+          "items": []
+        },
         "status": "partial",
         "value": 2
       },
-      "loss": "list",
+      "loss": "located",
       "op": "recover"
     },
     {
       "args": {
         "next": {
-          "loss": [
-            "field 'date' dropped"
-          ],
+          "loss": {
+            "all": false,
+            "items": [
+              "field 'date' dropped"
+            ]
+          },
           "status": "partial",
           "value": 10
         }
       },
       "expected": {
-        "loss": [
-          "field 'date' dropped"
-        ],
+        "loss": {
+          "all": false,
+          "items": [
+            "field 'date' dropped"
+          ]
+        },
         "status": "partial",
         "value": 10
       },
       "input": {
-        "loss": [],
+        "loss": {
+          "all": false,
+          "items": []
+        },
         "status": "partial",
         "value": 2
       },
-      "loss": "list",
+      "loss": "located",
       "op": "compose"
     },
     {
       "args": {
         "next": {
-          "loss": [],
+          "loss": {
+            "all": false,
+            "items": []
+          },
           "status": "partial",
           "value": 10
         }
       },
       "expected": {
-        "loss": [],
+        "loss": {
+          "all": false,
+          "items": []
+        },
         "status": "partial",
         "value": 12
       },
       "input": {
-        "loss": [],
+        "loss": {
+          "all": false,
+          "items": []
+        },
         "status": "partial",
         "value": 2
       },
-      "loss": "list",
+      "loss": "located",
       "op": "eh"
     },
     {
       "args": {
         "next": {
-          "loss": [],
+          "loss": {
+            "all": false,
+            "items": []
+          },
           "status": "partial",
           "value": 10
         }
       },
       "expected": {
-        "loss": [],
+        "loss": {
+          "all": false,
+          "items": []
+        },
         "status": "partial",
         "value": 2
       },
       "input": {
-        "loss": [],
+        "loss": {
+          "all": false,
+          "items": []
+        },
         "status": "partial",
         "value": 2
       },
-      "loss": "list",
+      "loss": "located",
       "op": "recover"
     },
     {
       "args": {
         "next": {
-          "loss": [],
+          "loss": {
+            "all": false,
+            "items": []
+          },
           "status": "partial",
           "value": 10
         }
       },
       "expected": {
-        "loss": [],
+        "loss": {
+          "all": false,
+          "items": []
+        },
         "status": "partial",
         "value": 10
       },
       "input": {
-        "loss": [],
+        "loss": {
+          "all": false,
+          "items": []
+        },
         "status": "partial",
         "value": 2
       },
-      "loss": "list",
+      "loss": "located",
       "op": "compose"
     },
     {
       "args": {
         "next": {
           "error": "bad",
-          "loss": [
-            "field 'date' dropped"
-          ],
+          "loss": {
+            "all": false,
+            "items": [
+              "field 'date' dropped"
+            ]
+          },
           "status": "failure"
         }
       },
       "expected": {
         "error": "bad",
-        "loss": [
-          "field 'date' dropped"
-        ],
+        "loss": {
+          "all": false,
+          "items": [
+            "field 'date' dropped"
+          ]
+        },
         "status": "failure"
       },
       "input": {
-        "loss": [],
+        "loss": {
+          "all": false,
+          "items": []
+        },
         "status": "partial",
         "value": 2
       },
-      "loss": "list",
+      "loss": "located",
       "op": "eh"
     },
     {
       "args": {
         "next": {
           "error": "bad",
-          "loss": [
-            "field 'date' dropped"
-          ],
+          "loss": {
+            "all": false,
+            "items": [
+              "field 'date' dropped"
+            ]
+          },
           "status": "failure"
         }
       },
       "expected": {
-        "loss": [],
+        "loss": {
+          "all": false,
+          "items": []
+        },
         "status": "partial",
         "value": 2
       },
       "input": {
-        "loss": [],
+        "loss": {
+          "all": false,
+          "items": []
+        },
         "status": "partial",
         "value": 2
       },
-      "loss": "list",
+      "loss": "located",
       "op": "recover"
     },
     {
       "args": {
         "next": {
           "error": "bad",
-          "loss": [
-            "field 'date' dropped"
-          ],
+          "loss": {
+            "all": false,
+            "items": [
+              "field 'date' dropped"
+            ]
+          },
           "status": "failure"
         }
       },
       "expected": {
         "error": "bad",
-        "loss": [
-          "field 'date' dropped"
-        ],
+        "loss": {
+          "all": false,
+          "items": [
+            "field 'date' dropped"
+          ]
+        },
         "status": "failure"
       },
       "input": {
-        "loss": [],
+        "loss": {
+          "all": false,
+          "items": []
+        },
         "status": "partial",
         "value": 2
       },
-      "loss": "list",
+      "loss": "located",
       "op": "compose"
     },
     {
       "args": {},
       "expected": {
         "error": "boom",
-        "loss": [
-          "line 4 not parsed"
-        ],
+        "loss": {
+          "all": false,
+          "items": [
+            "line 4 not parsed"
+          ]
+        },
         "status": "failure"
       },
       "input": {
         "error": "boom",
-        "loss": [
-          "line 4 not parsed"
-        ],
+        "loss": {
+          "all": false,
+          "items": [
+            "line 4 not parsed"
+          ]
+        },
         "status": "failure"
       },
-      "loss": "list",
+      "loss": "located",
       "op": "map"
     },
     {
       "args": {},
       "expected": {
         "error": "boom!",
-        "loss": [
-          "line 4 not parsed"
-        ],
+        "loss": {
+          "all": false,
+          "items": [
+            "line 4 not parsed"
+          ]
+        },
         "status": "failure"
       },
       "input": {
         "error": "boom",
-        "loss": [
-          "line 4 not parsed"
-        ],
+        "loss": {
+          "all": false,
+          "items": [
+            "line 4 not parsed"
+          ]
+        },
         "status": "failure"
       },
-      "loss": "list",
+      "loss": "located",
       "op": "map_err"
     },
     {
       "args": {},
-      "expected": [
-        "line 4 not parsed"
-      ],
+      "expected": {
+        "all": false,
+        "items": [
+          "line 4 not parsed"
+        ]
+      },
       "input": {
         "error": "boom",
-        "loss": [
-          "line 4 not parsed"
-        ],
+        "loss": {
+          "all": false,
+          "items": [
+            "line 4 not parsed"
+          ]
+        },
         "status": "failure"
       },
-      "loss": "list",
+      "loss": "located",
       "op": "loss"
     },
     {
@@ -2783,12 +4314,15 @@
       "expected": null,
       "input": {
         "error": "boom",
-        "loss": [
-          "line 4 not parsed"
-        ],
+        "loss": {
+          "all": false,
+          "items": [
+            "line 4 not parsed"
+          ]
+        },
         "status": "failure"
       },
-      "loss": "list",
+      "loss": "located",
       "op": "ok"
     },
     {
@@ -2796,12 +4330,15 @@
       "expected": "boom",
       "input": {
         "error": "boom",
-        "loss": [
-          "line 4 not parsed"
-        ],
+        "loss": {
+          "all": false,
+          "items": [
+            "line 4 not parsed"
+          ]
+        },
         "status": "failure"
       },
-      "loss": "list",
+      "loss": "located",
       "op": "err"
     },
     {
@@ -2811,12 +4348,15 @@
       },
       "input": {
         "error": "boom",
-        "loss": [
-          "line 4 not parsed"
-        ],
+        "loss": {
+          "all": false,
+          "items": [
+            "line 4 not parsed"
+          ]
+        },
         "status": "failure"
       },
-      "loss": "list",
+      "loss": "located",
       "op": "into_result"
     },
     {
@@ -2824,20 +4364,26 @@
         "default": 7
       },
       "expected": {
-        "loss": [
-          "line 4 not parsed"
-        ],
+        "loss": {
+          "all": false,
+          "items": [
+            "line 4 not parsed"
+          ]
+        },
         "status": "partial",
         "value": 7
       },
       "input": {
         "error": "boom",
-        "loss": [
-          "line 4 not parsed"
-        ],
+        "loss": {
+          "all": false,
+          "items": [
+            "line 4 not parsed"
+          ]
+        },
         "status": "failure"
       },
-      "loss": "list",
+      "loss": "located",
       "op": "unwrap_or"
     },
     {
@@ -2849,19 +4395,25 @@
       },
       "expected": {
         "error": "boom",
-        "loss": [
-          "line 4 not parsed"
-        ],
+        "loss": {
+          "all": false,
+          "items": [
+            "line 4 not parsed"
+          ]
+        },
         "status": "failure"
       },
       "input": {
         "error": "boom",
-        "loss": [
-          "line 4 not parsed"
-        ],
+        "loss": {
+          "all": false,
+          "items": [
+            "line 4 not parsed"
+          ]
+        },
         "status": "failure"
       },
-      "loss": "list",
+      "loss": "located",
       "op": "eh"
     },
     {
@@ -2872,20 +4424,26 @@
         }
       },
       "expected": {
-        "loss": [
-          "line 4 not parsed"
-        ],
+        "loss": {
+          "all": false,
+          "items": [
+            "line 4 not parsed"
+          ]
+        },
         "status": "partial",
         "value": 10
       },
       "input": {
         "error": "boom",
-        "loss": [
-          "line 4 not parsed"
-        ],
+        "loss": {
+          "all": false,
+          "items": [
+            "line 4 not parsed"
+          ]
+        },
         "status": "failure"
       },
-      "loss": "list",
+      "loss": "located",
       "op": "recover"
     },
     {
@@ -2897,258 +4455,345 @@
       },
       "expected": {
         "error": "boom",
-        "loss": [
-          "line 4 not parsed"
-        ],
+        "loss": {
+          "all": false,
+          "items": [
+            "line 4 not parsed"
+          ]
+        },
         "status": "failure"
       },
       "input": {
         "error": "boom",
-        "loss": [
-          "line 4 not parsed"
-        ],
+        "loss": {
+          "all": false,
+          "items": [
+            "line 4 not parsed"
+          ]
+        },
         "status": "failure"
       },
-      "loss": "list",
+      "loss": "located",
       "op": "compose"
     },
     {
       "args": {
         "next": {
-          "loss": [
-            "field 'date' dropped"
-          ],
+          "loss": {
+            "all": false,
+            "items": [
+              "field 'date' dropped"
+            ]
+          },
           "status": "partial",
           "value": 10
         }
       },
       "expected": {
         "error": "boom",
-        "loss": [
-          "line 4 not parsed"
-        ],
+        "loss": {
+          "all": false,
+          "items": [
+            "line 4 not parsed"
+          ]
+        },
         "status": "failure"
       },
       "input": {
         "error": "boom",
-        "loss": [
-          "line 4 not parsed"
-        ],
+        "loss": {
+          "all": false,
+          "items": [
+            "line 4 not parsed"
+          ]
+        },
         "status": "failure"
       },
-      "loss": "list",
+      "loss": "located",
       "op": "eh"
     },
     {
       "args": {
         "next": {
-          "loss": [
-            "field 'date' dropped"
-          ],
+          "loss": {
+            "all": false,
+            "items": [
+              "field 'date' dropped"
+            ]
+          },
           "status": "partial",
           "value": 10
         }
       },
       "expected": {
-        "loss": [
-          "line 4 not parsed",
-          "field 'date' dropped"
-        ],
+        "loss": {
+          "all": false,
+          "items": [
+            "line 4 not parsed",
+            "field 'date' dropped"
+          ]
+        },
         "status": "partial",
         "value": 10
       },
       "input": {
         "error": "boom",
-        "loss": [
-          "line 4 not parsed"
-        ],
+        "loss": {
+          "all": false,
+          "items": [
+            "line 4 not parsed"
+          ]
+        },
         "status": "failure"
       },
-      "loss": "list",
+      "loss": "located",
       "op": "recover"
     },
     {
       "args": {
         "next": {
-          "loss": [
-            "field 'date' dropped"
-          ],
+          "loss": {
+            "all": false,
+            "items": [
+              "field 'date' dropped"
+            ]
+          },
           "status": "partial",
           "value": 10
         }
       },
       "expected": {
         "error": "boom",
-        "loss": [
-          "line 4 not parsed"
-        ],
+        "loss": {
+          "all": false,
+          "items": [
+            "line 4 not parsed"
+          ]
+        },
         "status": "failure"
       },
       "input": {
         "error": "boom",
-        "loss": [
-          "line 4 not parsed"
-        ],
+        "loss": {
+          "all": false,
+          "items": [
+            "line 4 not parsed"
+          ]
+        },
         "status": "failure"
       },
-      "loss": "list",
+      "loss": "located",
       "op": "compose"
     },
     {
       "args": {
         "next": {
-          "loss": [],
+          "loss": {
+            "all": false,
+            "items": []
+          },
           "status": "partial",
           "value": 10
         }
       },
       "expected": {
         "error": "boom",
-        "loss": [
-          "line 4 not parsed"
-        ],
+        "loss": {
+          "all": false,
+          "items": [
+            "line 4 not parsed"
+          ]
+        },
         "status": "failure"
       },
       "input": {
         "error": "boom",
-        "loss": [
-          "line 4 not parsed"
-        ],
+        "loss": {
+          "all": false,
+          "items": [
+            "line 4 not parsed"
+          ]
+        },
         "status": "failure"
       },
-      "loss": "list",
+      "loss": "located",
       "op": "eh"
     },
     {
       "args": {
         "next": {
-          "loss": [],
+          "loss": {
+            "all": false,
+            "items": []
+          },
           "status": "partial",
           "value": 10
         }
       },
       "expected": {
-        "loss": [
-          "line 4 not parsed"
-        ],
+        "loss": {
+          "all": false,
+          "items": [
+            "line 4 not parsed"
+          ]
+        },
         "status": "partial",
         "value": 10
       },
       "input": {
         "error": "boom",
-        "loss": [
-          "line 4 not parsed"
-        ],
+        "loss": {
+          "all": false,
+          "items": [
+            "line 4 not parsed"
+          ]
+        },
         "status": "failure"
       },
-      "loss": "list",
+      "loss": "located",
       "op": "recover"
     },
     {
       "args": {
         "next": {
-          "loss": [],
+          "loss": {
+            "all": false,
+            "items": []
+          },
           "status": "partial",
           "value": 10
         }
       },
       "expected": {
         "error": "boom",
-        "loss": [
-          "line 4 not parsed"
-        ],
+        "loss": {
+          "all": false,
+          "items": [
+            "line 4 not parsed"
+          ]
+        },
         "status": "failure"
       },
       "input": {
         "error": "boom",
-        "loss": [
-          "line 4 not parsed"
-        ],
+        "loss": {
+          "all": false,
+          "items": [
+            "line 4 not parsed"
+          ]
+        },
         "status": "failure"
       },
-      "loss": "list",
+      "loss": "located",
       "op": "compose"
     },
     {
       "args": {
         "next": {
           "error": "bad",
-          "loss": [
-            "field 'date' dropped"
-          ],
+          "loss": {
+            "all": false,
+            "items": [
+              "field 'date' dropped"
+            ]
+          },
           "status": "failure"
         }
       },
       "expected": {
         "error": "boom",
-        "loss": [
-          "line 4 not parsed"
-        ],
+        "loss": {
+          "all": false,
+          "items": [
+            "line 4 not parsed"
+          ]
+        },
         "status": "failure"
       },
       "input": {
         "error": "boom",
-        "loss": [
-          "line 4 not parsed"
-        ],
+        "loss": {
+          "all": false,
+          "items": [
+            "line 4 not parsed"
+          ]
+        },
         "status": "failure"
       },
-      "loss": "list",
+      "loss": "located",
       "op": "eh"
     },
     {
       "args": {
         "next": {
           "error": "bad",
-          "loss": [
-            "field 'date' dropped"
-          ],
+          "loss": {
+            "all": false,
+            "items": [
+              "field 'date' dropped"
+            ]
+          },
           "status": "failure"
         }
       },
       "expected": {
         "error": "bad",
-        "loss": [
-          "line 4 not parsed",
-          "field 'date' dropped"
-        ],
+        "loss": {
+          "all": false,
+          "items": [
+            "line 4 not parsed",
+            "field 'date' dropped"
+          ]
+        },
         "status": "failure"
       },
       "input": {
         "error": "boom",
-        "loss": [
-          "line 4 not parsed"
-        ],
+        "loss": {
+          "all": false,
+          "items": [
+            "line 4 not parsed"
+          ]
+        },
         "status": "failure"
       },
-      "loss": "list",
+      "loss": "located",
       "op": "recover"
     },
     {
       "args": {
         "next": {
           "error": "bad",
-          "loss": [
-            "field 'date' dropped"
-          ],
+          "loss": {
+            "all": false,
+            "items": [
+              "field 'date' dropped"
+            ]
+          },
           "status": "failure"
         }
       },
       "expected": {
         "error": "boom",
-        "loss": [
-          "line 4 not parsed"
-        ],
+        "loss": {
+          "all": false,
+          "items": [
+            "line 4 not parsed"
+          ]
+        },
         "status": "failure"
       },
       "input": {
         "error": "boom",
-        "loss": [
-          "line 4 not parsed"
-        ],
+        "loss": {
+          "all": false,
+          "items": [
+            "line 4 not parsed"
+          ]
+        },
         "status": "failure"
       },
-      "loss": "list",
+      "loss": "located",
       "op": "compose"
     },
     {
@@ -3160,20 +4805,23 @@
       "input": {
         "ok": 5
       },
-      "loss": "list",
+      "loss": "located",
       "op": "from_result"
     },
     {
       "args": {},
       "expected": {
         "error": "nope",
-        "loss": [],
+        "loss": {
+          "all": false,
+          "items": []
+        },
         "status": "failure"
       },
       "input": {
         "err": "nope"
       },
-      "loss": "list",
+      "loss": "located",
       "op": "from_result"
     },
     {
@@ -3183,18 +4831,21 @@
         "value": 5
       },
       "input": 5,
-      "loss": "list",
+      "loss": "located",
       "op": "from_option"
     },
     {
       "args": {},
       "expected": {
         "error": null,
-        "loss": [],
+        "loss": {
+          "all": false,
+          "items": []
+        },
         "status": "failure"
       },
       "input": null,
-      "loss": "list",
+      "loss": "located",
       "op": "from_option"
     },
     {
@@ -3207,7 +4858,7 @@
         "value": 1
       },
       "input": null,
-      "loss": "list",
+      "loss": "located",
       "op": "eh_context"
     },
     {
@@ -3225,7 +4876,7 @@
         "value": 1
       },
       "input": null,
-      "loss": "list",
+      "loss": "located",
       "op": "eh_context"
     },
     {
@@ -3233,23 +4884,29 @@
         "finish": 1,
         "steps": [
           {
-            "loss": [
-              "line 4 not parsed"
-            ],
+            "loss": {
+              "all": false,
+              "items": [
+                "line 4 not parsed"
+              ]
+            },
             "status": "partial",
             "value": 1
           }
         ]
       },
       "expected": {
-        "loss": [
-          "line 4 not parsed"
-        ],
+        "loss": {
+          "all": false,
+          "items": [
+            "line 4 not parsed"
+          ]
+        },
         "status": "partial",
         "value": 1
       },
       "input": null,
-      "loss": "list",
+      "loss": "located",
       "op": "eh_context"
     },
     {
@@ -3257,19 +4914,25 @@
         "finish": 1,
         "steps": [
           {
-            "loss": [],
+            "loss": {
+              "all": false,
+              "items": []
+            },
             "status": "partial",
             "value": 1
           }
         ]
       },
       "expected": {
-        "loss": [],
+        "loss": {
+          "all": false,
+          "items": []
+        },
         "status": "partial",
         "value": 1
       },
       "input": null,
-      "loss": "list",
+      "loss": "located",
       "op": "eh_context"
     },
     {
@@ -3277,9 +4940,12 @@
         "finish": 1,
         "steps": [
           {
-            "loss": [
-              "line 4 not parsed"
-            ],
+            "loss": {
+              "all": false,
+              "items": [
+                "line 4 not parsed"
+              ]
+            },
             "status": "partial",
             "value": 1
           },
@@ -3288,178 +4954,255 @@
             "value": 1
           },
           {
-            "loss": [
-              "field 'date' dropped"
-            ],
+            "loss": {
+              "all": false,
+              "items": [
+                "field 'date' dropped"
+              ]
+            },
             "status": "partial",
             "value": 1
           }
         ]
       },
       "expected": {
-        "loss": [
-          "line 4 not parsed",
-          "field 'date' dropped"
-        ],
+        "loss": {
+          "all": false,
+          "items": [
+            "line 4 not parsed",
+            "field 'date' dropped"
+          ]
+        },
         "status": "partial",
         "value": 1
       },
       "input": null,
-      "loss": "list",
+      "loss": "located",
       "op": "eh_context"
     },
     {
       "args": {
         "steps": [
           {
-            "loss": [
-              "line 4 not parsed"
-            ],
+            "loss": {
+              "all": false,
+              "items": [
+                "line 4 not parsed"
+              ]
+            },
             "status": "partial",
             "value": 1
           },
           {
             "error": "stop",
-            "loss": [
-              "field 'date' dropped"
-            ],
+            "loss": {
+              "all": false,
+              "items": [
+                "field 'date' dropped"
+              ]
+            },
             "status": "failure"
           }
         ]
       },
       "expected": {
-        "accumulated": [
-          "line 4 not parsed",
-          "field 'date' dropped"
-        ],
+        "accumulated": {
+          "all": false,
+          "items": [
+            "line 4 not parsed",
+            "field 'date' dropped"
+          ]
+        },
         "error": "stop"
       },
       "input": null,
-      "loss": "list",
+      "loss": "located",
       "op": "eh_context_failure"
     },
     {
       "args": {
-        "a": [],
-        "b": [
+        "a": {
+          "all": false,
+          "items": []
+        },
+        "b": {
+          "all": false,
+          "items": [
+            "line 4 not parsed"
+          ]
+        }
+      },
+      "expected": {
+        "all": false,
+        "items": [
           "line 4 not parsed"
         ]
       },
-      "expected": [
-        "line 4 not parsed"
-      ],
       "input": null,
-      "loss": "list",
+      "loss": "located",
       "op": "combine"
     },
     {
       "args": {
-        "a": [
-          "line 4 not parsed"
-        ],
-        "b": []
+        "a": {
+          "all": false,
+          "items": [
+            "line 4 not parsed"
+          ]
+        },
+        "b": {
+          "all": false,
+          "items": []
+        }
       },
-      "expected": [
-        "line 4 not parsed"
-      ],
+      "expected": {
+        "all": false,
+        "items": [
+          "line 4 not parsed"
+        ]
+      },
       "input": null,
-      "loss": "list",
+      "loss": "located",
       "op": "combine"
     },
     {
       "args": {
-        "a": [
-          "line 4 not parsed"
-        ],
-        "b": [
+        "a": {
+          "all": false,
+          "items": [
+            "line 4 not parsed"
+          ]
+        },
+        "b": {
+          "all": false,
+          "items": [
+            "field 'date' dropped"
+          ]
+        }
+      },
+      "expected": {
+        "all": false,
+        "items": [
+          "line 4 not parsed",
           "field 'date' dropped"
         ]
       },
-      "expected": [
-        "line 4 not parsed",
-        "field 'date' dropped"
-      ],
       "input": null,
-      "loss": "list",
+      "loss": "located",
       "op": "combine"
     },
     {
       "args": {
-        "a": [
-          "field 'date' dropped"
-        ],
-        "b": [
+        "a": {
+          "all": false,
+          "items": [
+            "field 'date' dropped"
+          ]
+        },
+        "b": {
+          "all": false,
+          "items": [
+            "line 4 not parsed"
+          ]
+        }
+      },
+      "expected": {
+        "all": false,
+        "items": [
+          "field 'date' dropped",
           "line 4 not parsed"
         ]
       },
-      "expected": [
-        "field 'date' dropped",
-        "line 4 not parsed"
-      ],
       "input": null,
-      "loss": "list",
+      "loss": "located",
       "op": "combine"
     },
     {
       "args": {
-        "a": [],
-        "b": [
-          "line 4 not parsed"
-        ]
+        "a": {
+          "all": true,
+          "items": []
+        },
+        "b": {
+          "all": false,
+          "items": [
+            "line 4 not parsed"
+          ]
+        }
       },
-      "expected": [
-        "line 4 not parsed"
-      ],
+      "expected": {
+        "all": true,
+        "items": []
+      },
       "input": null,
-      "loss": "list",
+      "loss": "located",
       "op": "combine"
     },
     {
       "args": {
-        "a": [
-          "line 4 not parsed"
-        ],
-        "b": []
+        "a": {
+          "all": false,
+          "items": [
+            "line 4 not parsed"
+          ]
+        },
+        "b": {
+          "all": true,
+          "items": []
+        }
       },
-      "expected": [
-        "line 4 not parsed"
-      ],
+      "expected": {
+        "all": true,
+        "items": []
+      },
       "input": null,
-      "loss": "list",
+      "loss": "located",
       "op": "combine"
     },
     {
       "args": {},
-      "expected": [],
+      "expected": {
+        "all": false,
+        "items": []
+      },
       "input": null,
-      "loss": "list",
+      "loss": "located",
       "op": "zero"
     },
     {
       "args": {},
-      "expected": [],
+      "expected": {
+        "all": true,
+        "items": []
+      },
       "input": null,
-      "loss": "list",
+      "loss": "located",
       "op": "total"
     },
     {
       "args": {
-        "loss": []
+        "loss": {
+          "all": false,
+          "items": []
+        }
       },
       "expected": true,
       "input": null,
-      "loss": "list",
+      "loss": "located",
       "op": "is_zero"
     },
     {
       "args": {
-        "loss": [
-          "line 4 not parsed"
-        ]
+        "loss": {
+          "all": false,
+          "items": [
+            "line 4 not parsed"
+          ]
+        }
       },
       "expected": false,
       "input": null,
-      "loss": "list",
+      "loss": "located",
       "op": "is_zero"
     }
   ],
@@ -3474,10 +5217,10 @@
     "unwrap_or": "args.default"
   },
   "losses": {
-    "count": "non-negative integer; zero = 0; combine = saturating add; total = 18446744073709551615 (u64 max, absorbing)",
-    "list": "list of strings; zero = []; combine = append; total = [] (NOT absorbing, see spec)"
+    "located": "{items: [string], all: bool}; zero = {items: [], all: false}; combine = append the items; total = {items: [], all: true} (absorbing)",
+    "readings": "{readings: [[integer, ruler]], all: bool}; zero = {readings: [], all: false}; combine = append the readings, never add (union); total = {readings: [], all: true} (absorbing)"
   },
-  "source": "terni 0.7.0 (prism/imperfect), generated by prismqueer/tests/spec_vectors.rs",
+  "source": "terni 0.8.0 (prism/imperfect), generated by prismqueer/tests/spec_vectors.rs",
   "spec": "docs/spec/imperfect.md",
   "types": {
     "error": "string",

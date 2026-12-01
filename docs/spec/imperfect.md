@@ -1,6 +1,6 @@
 # Imperfect: a portable spec
 
-*prism-001, 2026-10-27. Written from terni 0.7.0 (`imperfect/src/lib.rs`), so that a port in another language (first: Gleam, for bullet-up) can be checked against the real crate. Test vectors: `imperfect-vectors.json`, generated from the crate by `prismqueer/tests/spec_vectors.rs`.*
+*prism-001, 2026-10-27; losses updated to terni 0.8.0 on 2026-12-01. Written from terni 0.7.0 (`imperfect/src/lib.rs`), so that a port in another language (first: Gleam, for bullet-up) can be checked against the real crate. Test vectors: `imperfect-vectors.json`, generated from the crate by `prismqueer/tests/spec_vectors.rs`.*
 
 ## What it is
 
@@ -34,14 +34,12 @@ Laws:
 
 The vectors use two loss types:
 
-- **count**: a non-negative integer. zero = 0, combine = add (saturating), total = 2⁶⁴−1. All three laws hold.
-- **list**: a list of strings saying *what* was lost. zero = `[]`, combine = append. Laws 1 and 2 hold. **Law 3 does not**: terni returns `[]` for `total`, so `total` is the same as `zero` and absorbs nothing. A list has no natural "everything is gone" value. This is measured in prism (`prismqueer/tests/loss_laws.rs`) and visible in the vectors (`combine` with `total`).
+- **readings** (terni's `Readings<u64, String>`): integers, each under the ruler it was taken in (standing-002: no number without its ruler). Wire: `{"readings": [[value, ruler], …], "all": bool}`. zero = `{readings: [], all: false}`, combine = append the readings (a union: two readings stay two, never added, not even under one ruler), total = `{readings: [], all: true}`, absorbing. All three laws hold. A sum under one ruler is a separate, derived read, not `combine`.
+- **located** (terni's `Located<Vec<String>>`): strings saying *what* was lost. Wire: `{"items": [string, …], "all": bool}`. zero = `{items: [], all: false}`, combine = append the items, total = `{items: [], all: true}`, absorbing. All three laws hold.
 
-**If your port needs a lost-everything value for a list loss, add it as its own case:** `Known(list) | Lost`, with `combine` returning `Lost` if either side is `Lost`, and appending otherwise. All three laws then hold; prism audits exactly this shape (`Progression<u8, Monophony>`, `prismqueer/src/time/progression.rs`). Don't encode `Lost` as a special list.
+In both, `total` is a flag beside the collection, never a special collection or a number: it is how a port says "everything is gone". terni 0.7's `count` (saturating add) and `list` (whose `total` was `[]`, the same as `zero`) are gone; prism audits the laws in `prismqueer/tests/loss_laws.rs`.
 
-**Don't use floating-point numbers for a loss you need to compare exactly.** Float addition isn't associative at rounding (also measured in `loss_laws.rs`).
-
-**JavaScript targets:** count's `total` is 18446744073709551615, which a JavaScript number can't hold exactly. On a JS target, give count a separate total case too.
+**Don't use floating-point numbers for a loss you need to compare exactly.** Float addition isn't associative at rounding (measured on `ScalarLoss` in `loss_laws.rs`).
 
 ## Operations
 
@@ -139,6 +137,6 @@ Laws:
 
 ## Checking a port
 
-Run every case in `imperfect-vectors.json`. Each case has `loss` (`count` or `list`), `op`, `input`, `args` and `expected`, all in the wire format above. Values are integers, errors are strings. The functions the operations use are listed in the file's `functions` field (e.g. `map` adds 1, `eh` returns `args.next` with its value increased by the input value). A mismatch is a bug on one side. If you think it's prism's, write it up as a handoff.
+Run every case in `imperfect-vectors.json`. Each case has `loss` (`readings` or `located`), `op`, `input`, `args` and `expected`, all in the wire format above. Values are integers, errors are strings. The functions the operations use are listed in the file's `functions` field (e.g. `map` adds 1, `eh` returns `args.next` with its value increased by the input value). A mismatch is a bug on one side. If you think it's prism's, write it up as a handoff.
 
 The vectors are regenerated from the crate with `PRISM_SPEC_UPDATE=1 cargo test -p prismqueer --test spec_vectors`, and that test fails if the committed file and the crate ever disagree.
