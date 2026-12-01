@@ -72,7 +72,21 @@ impl Decision {
     /// (mirror-031 item 7). The first is [`Decision::model`]; a wrong order
     /// costs time, never a verdict.
     pub fn order(&self) -> [Model; 5] {
-        MODELS
+        // Selection by strict `>`, so the first pick is `argmax5`'s and a
+        // tie (or a NaN) keeps declaration order. No sort: a NaN would make
+        // a comparator inconsistent.
+        let mut rest: Vec<usize> = (0..5).collect();
+        let mut out = MODELS;
+        for slot in out.iter_mut() {
+            let mut at = 0;
+            for k in 1..rest.len() {
+                if self.distribution[rest[k]] > self.distribution[rest[at]] {
+                    at = k;
+                }
+            }
+            *slot = MODELS[rest.remove(at)];
+        }
+        out
     }
 
     /// Highest-probability non-Fate model.
@@ -103,7 +117,6 @@ pub struct FateOutput {
     pub decision: Decision,
     pub kernel_spec: crate::KernelSpec,
     pub loss: ManifoldLoss,
-    pub health: feature::HolonomyHealth,
     /// The candidates ranked, first is `model` ([`Decision::order`]).
     pub order: [Model; 5],
     /// The step's holonomy, read beside it under its declared ruler.
@@ -442,7 +455,6 @@ impl Fate {
             decision,
             kernel_spec: self.kernel_spec.clone(),
             loss: loss.clone(),
-            health: feature::holonomy_health(loss.total()),
             holonomy_reading: feature::read_holonomy(loss, feature::HOLONOMY_RULER),
         }
     }
@@ -1405,20 +1417,12 @@ mod tests {
         );
     }
 
-    #[test]
-    fn tick_health_is_healthy_for_normal_input() {
-        let fate = Fate::untrained();
-        let features = [1.0; FEATURE_DIM];
-        let output = fate.tick(&features);
-        // 10 dark dims zeroed, each with |1.0| = total ~sqrt(10) ≈ 3.16
-        // Berry phase = 0.847, ratio ≈ 3.7 → Healthy range (0.1 to 10.0)
-        assert_eq!(output.health, feature::HolonomyHealth::Healthy);
-    }
-
     /// The tick's holonomy is a reading under the declared ruler: the band,
     /// the magnitude it was read from, the located delta, the ruler.
     #[test]
     fn tick_reads_its_holonomy_under_the_declared_ruler() {
+        // 10 dark dims zeroed, each |1.0|: magnitude ~√10 ≈ 3.16, ratio to
+        // 0.847 ≈ 3.7, between the cuts 0.1 and 10.
         let output = Fate::untrained().tick(&[1.0; FEATURE_DIM]);
         let r = &output.holonomy_reading;
         assert_eq!(r.ruler, feature::HOLONOMY_RULER);

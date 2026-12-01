@@ -115,22 +115,12 @@ pub fn casimir_penalty(before: &[f64; FEATURE_DIM], after: &[f64; FEATURE_DIM]) 
 }
 
 // ---------------------------------------------------------------------------
-// Holonomy health
+// Holonomy reading
 // ---------------------------------------------------------------------------
 
-/// Berry phase constant for the 6-active-dim fiber bundle.
+/// Berry phase constant for the 6-active-dim fiber bundle: the divisor of
+/// [`HOLONOMY_RULER`], unsigned, chooser not recorded.
 pub const BERRY_PHASE: f64 = 0.847;
-
-/// Classification of a training step's holonomy relative to BERRY_PHASE.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum HolonomyHealth {
-    /// loss / BERRY_PHASE < 0.1 — step barely moved the manifold.
-    TooShallow,
-    /// 0.1 ≤ loss / BERRY_PHASE ≤ 10.0 — clean, well-sized step.
-    Healthy,
-    /// loss / BERRY_PHASE > 10.0 — step over-cut; geometric distortion.
-    OverCutting,
-}
 
 /// A declared ruler for a holonomy reading (standing-002, rule 1): the
 /// divisor and the two cuts a magnitude is read against, named, with who
@@ -204,18 +194,6 @@ pub fn read_holonomy(delta: ManifoldLoss, ruler: HolonomyRuler) -> HolonomyReadi
         magnitude,
         band,
         ruler,
-    }
-}
-
-/// Classify holonomy health from a training loss value.
-pub fn holonomy_health(loss: f64) -> HolonomyHealth {
-    let ratio = loss / BERRY_PHASE;
-    if ratio < 0.1 {
-        HolonomyHealth::TooShallow
-    } else if ratio > 10.0 {
-        HolonomyHealth::OverCutting
-    } else {
-        HolonomyHealth::Healthy
     }
 }
 
@@ -331,21 +309,6 @@ mod tests {
         );
     }
 
-    #[test]
-    fn holonomy_health_classification() {
-        assert_eq!(holonomy_health(0.0), HolonomyHealth::TooShallow);
-        assert_eq!(
-            holonomy_health(BERRY_PHASE * 0.05),
-            HolonomyHealth::TooShallow
-        );
-        assert_eq!(holonomy_health(BERRY_PHASE), HolonomyHealth::Healthy);
-        assert_eq!(holonomy_health(BERRY_PHASE * 5.0), HolonomyHealth::Healthy);
-        assert_eq!(
-            holonomy_health(BERRY_PHASE * 11.0),
-            HolonomyHealth::OverCutting
-        );
-    }
-
     /// The declared ruler: named, its values, chooser not recorded, unsigned.
     #[test]
     fn the_holonomy_ruler_is_declared_and_unsigned() {
@@ -401,7 +364,8 @@ mod tests {
     }
 
     #[test]
-    fn berry_phase_is_healthy() {
-        assert_eq!(holonomy_health(BERRY_PHASE), HolonomyHealth::Healthy);
+    fn berry_phase_reads_inside_the_cuts() {
+        let r = read_holonomy(one_entry((0, 0), BERRY_PHASE), HOLONOMY_RULER);
+        assert_eq!(r.band, HolonomyBand::Healthy);
     }
 }

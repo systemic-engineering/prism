@@ -224,43 +224,10 @@ pub mod pillar {
         PropertyVerdict::Pass
     }
 
-    /// **Pillar V (fate composition) — `HolonomyHealth` verdict marshaling.**
-    ///
-    /// Convert fate's `HolonomyHealth` classification into a
-    /// `PropertyVerdict`. The mapping:
-    ///
-    /// - `Healthy` → `Pass`
-    /// - `TooShallow` → `Partial { confidence: 0.5, .. }` — step barely
-    ///   moved the manifold; signal present but not decisive
-    /// - `OverCutting` → `Fail` — geometric distortion; loss > 10×
-    ///   `BERRY_PHASE` (`= 0.847`, the fiber-bundle constant per
-    ///   `crate::fate::feature`)
-    ///
-    /// **Substrate-honest divergence from spec §7.2:** Mara's spec
-    /// proposed a `theta_pass` parameter, but `HolonomyHealth` (per
-    /// `crate::fate::feature::holonomy_health`) is already a three-way
-    /// classification against `BERRY_PHASE`. The threshold is baked
-    /// into the fate carrier; a pillar-side theta would be redundant.
-    /// Reed adjudication: match on the enum directly; report the
-    /// divergence in the spec's next REED-INLINE cascade.
-    ///
-    /// Behind `fate` feature.
-    #[cfg(feature = "fate")]
-    pub fn of_health(health: &crate::fate::feature::HolonomyHealth) -> PropertyVerdict {
-        use crate::fate::feature::HolonomyHealth;
-        match health {
-            HolonomyHealth::Healthy => PropertyVerdict::Pass,
-            HolonomyHealth::TooShallow => PropertyVerdict::Partial {
-                confidence: 0.5,
-                diagnostics: vec![Diagnostic::new(
-                    "holonomy too shallow: step barely moved the manifold",
-                )],
-            },
-            HolonomyHealth::OverCutting => PropertyVerdict::Fail(Diagnostic::new(
-                "holonomy over-cutting: geometric distortion (loss > 10× BERRY_PHASE)",
-            )),
-        }
-    }
+    // Pillar V (fate composition) is retired: it turned Fate's holonomy
+    // band into a pass or a fail. Fate chooses order, never truth
+    // (mirror-031 item 7; standing-002 rule 3); the band is now a reading
+    // under its declared ruler, `fate::feature::HolonomyReading`.
 
     /// **Fold a sequence of verdicts into a single unified verdict.**
     ///

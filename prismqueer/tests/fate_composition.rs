@@ -1,190 +1,133 @@
-//! Fate composition witnesses — `pillar::of_health` (Arc 1 of the
-//! witnessed-property-inference arc).
+//! Fate's holonomy, read beside the step: never a verdict.
 //!
-//! Arc 1 per Mara spec `docs/specs/witnessed-property-inference-fate-
-//! drives-both.md` §9 and the composition surface §7.2. First
-//! empirical composition edge between prismqueer::liquid pillar and
-//! prismqueer::fate (source-mirrored from `/Users/alexwolf/dev/
-//! projects/fate/` per Alex 2026-07-18 Q7 leave-fate directive).
+//! Fate chooses order, never truth (mirror-031 item 7; Seam's
+//! `S_FateOrderOnly`): which `maybe` next, which edge to focus, among
+//! roll-equivalent continuations. A wrong fate costs time, never a verdict.
+//! Standing order 002, rule 3 (no number as a gate): the old
+//! `pillar::of_health` turned a bare float, read against the unsigned cuts
+//! 0.1 and 10 around `BERRY_PHASE`, into a pass or a fail. It is retired.
 //!
-//! Substrate-honest divergence from spec §7.2: `HolonomyHealth` is a
-//! three-variant enum (per `prismqueer::fate::feature`), not a scalar.
-//! The threshold discipline (`BERRY_PHASE = 0.847`, ratio bounds 0.1
-//! and 10.0) is baked into `holonomy_health(loss)` at fate altitude.
-//! `pillar::of_health` matches on the classified enum directly — no
-//! pillar-side theta parameter.
+//! What stays is a reading: `read_holonomy(delta, ruler)` keeps the
+//! per-dimension delta, its magnitude, and the band under the declared
+//! `HOLONOMY_RULER` (unsigned, chooser not recorded, rule 1). Where a test
+//! here needs a judgement, it makes it itself, under the ruler it names.
 //!
-//! Gated on `fate` feature; the composition edge only exists when
-//! prismqueer::fate compiles.
+//! Gated on `fate`.
 
 #![cfg(feature = "fate")]
 
-use prismqueer::fate::feature::{holonomy_health, HolonomyHealth, BERRY_PHASE};
-use prismqueer::flux::prelude::*;
+use prismqueer::fate::feature::{
+    read_holonomy, HolonomyBand, HolonomyRuler, BERRY_PHASE, CREATIVITY, HOLONOMY_RULER, TEMPORAL,
+};
+use prismqueer::fate::{Fate, ManifoldLoss, FEATURE_DIM};
 
-// ──────────────────────────────────────────────────────────────────
-// 1. Direct-classification verdict mapping.
-// ──────────────────────────────────────────────────────────────────
-
-#[test]
-/// `HolonomyHealth::Healthy` → `Pass`. The base case; a training step
-/// with loss in `[0.1 × BERRY_PHASE, 10 × BERRY_PHASE]` is a clean
-/// signal per `fate::feature::holonomy_health`.
-fn of_health_healthy_yields_pass() {
-    let verdict = pillar::of_health(&HolonomyHealth::Healthy);
-    assert!(
-        matches!(verdict, PropertyVerdict::Pass),
-        "Healthy → Pass; got {verdict:?}",
-    );
-}
-
-#[test]
-/// `HolonomyHealth::TooShallow` → `Partial { confidence: 0.5, .. }`.
-/// Substrate-honest: step barely moved the manifold; signal exists
-/// but not decisive. Rice-safe midpoint confidence.
-fn of_health_too_shallow_yields_partial_confidence_half() {
-    let verdict = pillar::of_health(&HolonomyHealth::TooShallow);
-    match verdict {
-        PropertyVerdict::Partial {
-            confidence,
-            diagnostics,
-        } => {
-            assert!(
-                (confidence - 0.5).abs() < 1e-9,
-                "expected confidence 0.5, got {confidence}",
-            );
-            assert_eq!(diagnostics.len(), 1);
-        }
-        other => panic!("expected Partial, got {other:?}"),
-    }
-}
-
-#[test]
-/// `HolonomyHealth::OverCutting` → `Fail`. Geometric distortion; the
-/// training step blew past the healthy ratio range (loss > 10×
-/// `BERRY_PHASE`).
-fn of_health_over_cutting_yields_fail() {
-    let verdict = pillar::of_health(&HolonomyHealth::OverCutting);
-    assert!(
-        matches!(verdict, PropertyVerdict::Fail(_)),
-        "OverCutting → Fail; got {verdict:?}",
-    );
+/// A delta that moved one coupling by `v`: magnitude `|v|`, located at `at`.
+fn moved(at: (usize, usize), v: f64) -> ManifoldLoss {
+    let mut delta = [[0.0; FEATURE_DIM]; FEATURE_DIM];
+    delta[at.0][at.1] = v;
+    ManifoldLoss { delta }
 }
 
 // ──────────────────────────────────────────────────────────────────
-// 2. End-to-end: fate::holonomy_health → pillar::of_health.
+// 1. The reading: located, its magnitude, its band, its ruler.
 // ──────────────────────────────────────────────────────────────────
 
 #[test]
-/// Compose the whole pipeline: raw training loss → `holonomy_health`
-/// classifier (fate) → `of_health` verdict marshaler (pillar). Exact
-/// BERRY_PHASE loss = Healthy = Pass.
-fn end_to_end_berry_phase_loss_yields_pass() {
-    let health = holonomy_health(BERRY_PHASE);
-    let verdict = pillar::of_health(&health);
-    assert!(matches!(verdict, PropertyVerdict::Pass), "got {verdict:?}");
+/// A step at the Berry phase reads inside the cuts, and the reading says
+/// where it moved and under which ruler.
+fn a_step_at_the_berry_phase_reads_inside_the_cuts() {
+    let r = read_holonomy(moved((CREATIVITY, TEMPORAL), BERRY_PHASE), HOLONOMY_RULER);
+    assert_eq!(r.band, HolonomyBand::Healthy);
+    assert_eq!(r.magnitude, BERRY_PHASE);
+    assert_eq!(r.delta.delta[CREATIVITY][TEMPORAL], BERRY_PHASE);
+    assert_eq!(r.ruler, HOLONOMY_RULER);
+    assert_eq!(r.ruler.chooser, None);
 }
 
 #[test]
-/// Loss = 0 → TooShallow → Partial.
-fn end_to_end_zero_loss_yields_partial() {
-    let health = holonomy_health(0.0);
-    let verdict = pillar::of_health(&health);
-    assert!(
-        matches!(verdict, PropertyVerdict::Partial { .. }),
-        "got {verdict:?}"
-    );
+/// No movement reads TooShallow: a band, not a partial pass.
+fn no_movement_reads_too_shallow() {
+    let r = read_holonomy(moved((0, 0), 0.0), HOLONOMY_RULER);
+    assert_eq!(r.band, HolonomyBand::TooShallow);
+    assert_eq!(r.magnitude, 0.0);
 }
 
 #[test]
-/// Loss = 100× BERRY_PHASE → OverCutting → Fail.
-fn end_to_end_extreme_loss_yields_fail() {
-    let health = holonomy_health(BERRY_PHASE * 100.0);
-    let verdict = pillar::of_health(&health);
-    assert!(
-        matches!(verdict, PropertyVerdict::Fail(_)),
-        "got {verdict:?}"
-    );
+/// A step of 100× the Berry phase reads OverCutting: a band, not a fail.
+fn a_large_step_reads_over_cutting() {
+    let r = read_holonomy(moved((0, 0), BERRY_PHASE * 100.0), HOLONOMY_RULER);
+    assert_eq!(r.band, HolonomyBand::OverCutting);
 }
 
 // ──────────────────────────────────────────────────────────────────
-// 3. Boundary conditions — the ratio thresholds are Rice-safe.
+// 2. The cuts, from either side.
 // ──────────────────────────────────────────────────────────────────
 
 #[test]
-/// Boundary just below TooShallow (ratio = 0.099) → Partial.
-fn boundary_just_below_shallow_threshold_yields_partial() {
-    let health = holonomy_health(BERRY_PHASE * 0.099);
-    let verdict = pillar::of_health(&health);
-    assert!(
-        matches!(verdict, PropertyVerdict::Partial { .. }),
-        "got {verdict:?}"
-    );
+fn bands_on_either_side_of_each_cut() {
+    let band = |m: f64| read_holonomy(moved((0, 0), m), HOLONOMY_RULER).band;
+    assert_eq!(band(BERRY_PHASE * 0.099), HolonomyBand::TooShallow);
+    assert_eq!(band(BERRY_PHASE * 0.11), HolonomyBand::Healthy);
+    assert_eq!(band(BERRY_PHASE * 9.9), HolonomyBand::Healthy);
+    assert_eq!(band(BERRY_PHASE * 11.0), HolonomyBand::OverCutting);
 }
 
 #[test]
-/// Boundary just above shallow threshold (ratio = 0.11) → Pass.
-fn boundary_just_above_shallow_threshold_yields_pass() {
-    let health = holonomy_health(BERRY_PHASE * 0.11);
-    let verdict = pillar::of_health(&health);
-    assert!(matches!(verdict, PropertyVerdict::Pass), "got {verdict:?}");
-}
-
-#[test]
-/// Boundary just below over-cutting threshold (ratio = 9.9) → Pass.
-fn boundary_just_below_over_cutting_yields_pass() {
-    let health = holonomy_health(BERRY_PHASE * 9.9);
-    let verdict = pillar::of_health(&health);
-    assert!(matches!(verdict, PropertyVerdict::Pass), "got {verdict:?}");
-}
-
-#[test]
-/// Boundary just above over-cutting threshold (ratio = 11.0) → Fail.
-fn boundary_just_above_over_cutting_yields_fail() {
-    let health = holonomy_health(BERRY_PHASE * 11.0);
-    let verdict = pillar::of_health(&health);
-    assert!(
-        matches!(verdict, PropertyVerdict::Fail(_)),
-        "got {verdict:?}"
-    );
+/// The band is the ruler's, not the delta's: one delta, two rulers, two
+/// bands, and each reading names the ruler it was read under.
+fn one_delta_under_two_rulers_reads_two_bands() {
+    let wide = HolonomyRuler {
+        name: "test.wide",
+        over_above: 1000.0,
+        ..HOLONOMY_RULER
+    };
+    let delta = moved((0, 0), BERRY_PHASE * 100.0);
+    let a = read_holonomy(delta.clone(), HOLONOMY_RULER);
+    let b = read_holonomy(delta, wide);
+    assert_eq!(a.band, HolonomyBand::OverCutting);
+    assert_eq!(b.band, HolonomyBand::Healthy);
+    assert_eq!(a.magnitude, b.magnitude);
+    assert_eq!(b.ruler.name, "test.wide");
 }
 
 // ──────────────────────────────────────────────────────────────────
-// 4. Composition with pillar::fold — multi-tick health folded.
+// 3. A training run: readings kept per step, judged by the caller.
 // ──────────────────────────────────────────────────────────────────
 
 #[test]
-/// K training-step losses → K HolonomyHealth classifications → K
-/// verdicts → folded unified verdict. Any OverCutting in the run
-/// forces Fail per Beer audit-channel semantics (iter 8 witnesses).
-fn folded_training_run_with_over_cutting_yields_fail() {
+/// K steps, K readings, each kept with where it fell. Fate folds nothing
+/// into a run verdict. This test's own judgement, made here under
+/// `HOLONOMY_RULER` and nowhere in Fate: which steps read OverCutting.
+fn a_run_keeps_one_reading_per_step() {
     let losses = [
-        BERRY_PHASE,        // Healthy → Pass
-        BERRY_PHASE * 2.0,  // Healthy → Pass
-        BERRY_PHASE * 15.0, // OverCutting → Fail
-        BERRY_PHASE * 1.5,  // Healthy → Pass
+        BERRY_PHASE,
+        BERRY_PHASE * 2.0,
+        BERRY_PHASE * 15.0,
+        BERRY_PHASE * 1.5,
     ];
-    let verdicts: Vec<PropertyVerdict> = losses
+    let readings: Vec<_> = losses
         .iter()
-        .map(|&loss| pillar::of_health(&holonomy_health(loss)))
+        .map(|&m| read_holonomy(moved((0, 0), m), HOLONOMY_RULER))
         .collect();
-    let unified = pillar::fold(&verdicts);
-    assert!(
-        matches!(unified, PropertyVerdict::Fail(_)),
-        "Fail must dominate; got {unified:?}",
-    );
+    assert_eq!(readings.len(), losses.len());
+    let over: Vec<usize> = readings
+        .iter()
+        .enumerate()
+        .filter(|(_, r)| r.band == HolonomyBand::OverCutting)
+        .map(|(i, _)| i)
+        .collect();
+    assert_eq!(over, vec![2]);
+    assert!(readings.iter().all(|r| r.ruler == HOLONOMY_RULER));
 }
 
 #[test]
-/// All-Healthy training run folds to Pass.
-fn folded_training_run_all_healthy_yields_pass() {
-    let losses = [BERRY_PHASE, BERRY_PHASE * 2.0, BERRY_PHASE * 5.0];
-    let verdicts: Vec<PropertyVerdict> = losses
-        .iter()
-        .map(|&loss| pillar::of_health(&holonomy_health(loss)))
-        .collect();
-    let unified = pillar::fold(&verdicts);
-    assert!(matches!(unified, PropertyVerdict::Pass), "got {unified:?}");
+/// A tick's reading is the reading of its own loss.
+fn a_tick_reads_its_own_loss() {
+    let out = Fate::untrained().tick(&[1.0; FEATURE_DIM]);
+    let again = read_holonomy(out.loss.clone(), HOLONOMY_RULER);
+    assert_eq!(out.holonomy_reading.band, again.band);
+    assert_eq!(out.holonomy_reading.magnitude, again.magnitude);
+    assert_eq!(out.holonomy_reading.ruler, HOLONOMY_RULER);
 }
 
 // ──────────────────────────────────────────────────────────────────
@@ -211,9 +154,10 @@ fn fate_sources() -> Vec<(std::path::PathBuf, String)> {
 }
 
 #[test]
-/// A source scan: nothing in `fate/` names a verdict type or a pass or
-/// fail arm, and flux holds no pillar over a Fate type. The compile_fail
-/// doctests in `fate::feature` pin the retired names.
+/// A source scan: no code in `fate/` names a verdict type or a pass or
+/// fail arm, and flux holds no pillar over a Fate type. Comments are
+/// skipped: the compile_fail doctests in `fate::feature` name the retired
+/// items to pin that they don't resolve.
 fn no_fate_surface_returns_a_verdict() {
     let banned = [
         "PropertyVerdict",
@@ -225,8 +169,9 @@ fn no_fate_surface_returns_a_verdict() {
     let sources = fate_sources();
     assert!(sources.len() >= 8, "found {} files", sources.len());
     let mut found = Vec::new();
+    let code = |line: &&str| !line.trim_start().starts_with("//");
     for (path, text) in &sources {
-        for (n, line) in text.lines().enumerate() {
+        for (n, line) in text.lines().enumerate().filter(|(_, l)| code(l)) {
             for b in banned {
                 if line.contains(b) {
                     found.push(format!("{}:{}: {b}", path.display(), n + 1));
@@ -238,7 +183,7 @@ fn no_fate_surface_returns_a_verdict() {
         std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/flux.rs"),
     )
     .expect("flux.rs");
-    for (n, line) in flux.lines().enumerate() {
+    for (n, line) in flux.lines().enumerate().filter(|(_, l)| code(l)) {
         for b in ["of_health", "crate::fate", "HolonomyHealth"] {
             if line.contains(b) {
                 found.push(format!("src/flux.rs:{}: {b}", n + 1));
