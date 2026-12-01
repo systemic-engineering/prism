@@ -35,6 +35,13 @@ A crate is the boundary: what `laws` doesn't depend on, no law can call.
 
 Everything else stays lab, in prismqueer: `discoball`, `audit`, `brain` (but `Crystal`), `dependency`, `spectral`, `band`, `ffi`, `fate`, `bundle`, `flux`, and the measured halves below.
 
+**Fate chooses order, never truth** (mirror-031 item 7; Seam's `S_FateOrderOnly`; standing-002 rules 1 and 3). Fate is lab and legacy to be transformed, not removed. It picks which candidate runs next among the ones it is given, and a wrong pick costs time, never a verdict. So no Fate surface returns a pass or a fail:
+
+- **Fate's output is an order.** `Decision::order()` ranks the five candidates by probability, ties in declaration order, led by the choice; `FateOutput.order` carries it.
+- **The holonomy is a reading beside the step.** `FateOutput.holonomy_reading` is `read_holonomy(delta, HOLONOMY_RULER)`: the located per-dimension delta, its Frobenius magnitude, and the band (`TooShallow`/`Healthy`/`OverCutting`) under the declared ruler `"fate.holonomy.berry-phase"` (Berry phase 0.847, cuts 0.1 and 10; unsigned, chooser not recorded). It was `FateOutput.health`, which `flux::pillar::of_health` turned into Pass/Partial 0.5/Fail; both are retired, pinned by compile_fail doctests in `fate::feature` and a source scan in `prismqueer/tests/fate_composition.rs`.
+- **`flux::pillar::viability`** (and `viability_of_magnitudes`) reads the last `omega` magnitudes under a declared `ViabilityRuler { name, theta, omega, chooser }`: one reading per tick, located by `from`, never summed, or `NotRun { have, omega }` when the history is short (it was a `confidence` fraction). `theta` rides with each reading; nothing in flux compares against it. A caller that wants a judgement makes it under the ruler it declared.
+- **`fate::derive::crystallize`** returns `Imperfect<Fate, Infallible, Located<Vec<Converged>>>`: `Success` when an iteration's max eigenvalue delta fell strictly below the declared tolerance, `Partial` with `Converged { max_delta, tolerance, iterations, max_iterations }` when the iterations ran out. Its old `ConvergenceLoss` netted two runs (max of deltas, sum of iterations); `Located` keeps both.
+
 **prismqueer re-exports every moved module at its old path** (`prismqueer::room`, `prismqueer::brain::Crystal`, …), under the same features as before, so its users and its tests reach the laws unchanged. Its `exact` feature keeps its meaning: the certified path, now `laws` re-exported, plus `discoball`.
 
 ## The float half under R2: the lab owns the float carrier
