@@ -186,3 +186,68 @@ fn folded_training_run_all_healthy_yields_pass() {
     let unified = pillar::fold(&verdicts);
     assert!(matches!(unified, PropertyVerdict::Pass), "got {unified:?}");
 }
+
+// ──────────────────────────────────────────────────────────────────
+// 5. Fate chooses order, never truth (mirror-031 item 7; standing-002
+//    rule 3): no Fate surface hands out a verdict.
+// ──────────────────────────────────────────────────────────────────
+
+/// Every source file under `src/fate/`, by path, with its text.
+fn fate_sources() -> Vec<(std::path::PathBuf, String)> {
+    let mut out = Vec::new();
+    let mut dirs = vec![std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/fate")];
+    while let Some(dir) = dirs.pop() {
+        for entry in std::fs::read_dir(&dir).expect("src/fate is readable") {
+            let path = entry.expect("a directory entry").path();
+            if path.is_dir() {
+                dirs.push(path);
+            } else if path.extension().is_some_and(|e| e == "rs") {
+                let text = std::fs::read_to_string(&path).expect("utf-8 source");
+                out.push((path, text));
+            }
+        }
+    }
+    out
+}
+
+#[test]
+/// A source scan: nothing in `fate/` names a verdict type or a pass or
+/// fail arm, and flux holds no pillar over a Fate type. The compile_fail
+/// doctests in `fate::feature` pin the retired names.
+fn no_fate_surface_returns_a_verdict() {
+    let banned = [
+        "PropertyVerdict",
+        "::Pass",
+        "::Fail(",
+        "HolonomyHealth",
+        "holonomy_health",
+    ];
+    let sources = fate_sources();
+    assert!(sources.len() >= 8, "found {} files", sources.len());
+    let mut found = Vec::new();
+    for (path, text) in &sources {
+        for (n, line) in text.lines().enumerate() {
+            for b in banned {
+                if line.contains(b) {
+                    found.push(format!("{}:{}: {b}", path.display(), n + 1));
+                }
+            }
+        }
+    }
+    let flux = std::fs::read_to_string(
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/flux.rs"),
+    )
+    .expect("flux.rs");
+    for (n, line) in flux.lines().enumerate() {
+        for b in ["of_health", "crate::fate", "HolonomyHealth"] {
+            if line.contains(b) {
+                found.push(format!("src/flux.rs:{}: {b}", n + 1));
+            }
+        }
+    }
+    assert!(
+        found.is_empty(),
+        "verdicts on Fate's surface:\n{}",
+        found.join("\n")
+    );
+}

@@ -68,6 +68,13 @@ pub struct Decision {
 }
 
 impl Decision {
+    /// The five candidates, ranked: fate chooses order, never truth
+    /// (mirror-031 item 7). The first is [`Decision::model`]; a wrong order
+    /// costs time, never a verdict.
+    pub fn order(&self) -> [Model; 5] {
+        MODELS
+    }
+
     /// Highest-probability non-Fate model.
     /// Zeroes out Fate's probability, renormalizes the remaining distribution,
     /// and returns the best non-Fate model.
@@ -97,6 +104,10 @@ pub struct FateOutput {
     pub kernel_spec: crate::KernelSpec,
     pub loss: ManifoldLoss,
     pub health: feature::HolonomyHealth,
+    /// The candidates ranked, first is `model` ([`Decision::order`]).
+    pub order: [Model; 5],
+    /// The step's holonomy, read beside it under its declared ruler.
+    pub holonomy_reading: feature::HolonomyReading,
 }
 
 /// The weights for one model's selector.
@@ -427,10 +438,12 @@ impl Fate {
 
         FateOutput {
             model: decision.model,
+            order: decision.order(),
             decision,
             kernel_spec: self.kernel_spec.clone(),
             loss: loss.clone(),
             health: feature::holonomy_health(loss.total()),
+            holonomy_reading: feature::read_holonomy(loss, feature::HOLONOMY_RULER),
         }
     }
 
@@ -1402,6 +1415,18 @@ mod tests {
         assert_eq!(output.health, feature::HolonomyHealth::Healthy);
     }
 
+    /// The tick's holonomy is a reading under the declared ruler: the band,
+    /// the magnitude it was read from, the located delta, the ruler.
+    #[test]
+    fn tick_reads_its_holonomy_under_the_declared_ruler() {
+        let output = Fate::untrained().tick(&[1.0; FEATURE_DIM]);
+        let r = &output.holonomy_reading;
+        assert_eq!(r.ruler, feature::HOLONOMY_RULER);
+        assert_eq!(r.band, feature::HolonomyBand::Healthy);
+        assert_eq!(r.magnitude, output.loss.total());
+        assert_eq!(r.delta.delta, output.loss.delta);
+    }
+
     #[test]
     fn two_excited_instances_from_two_seeds_differ() {
         let features = [1.0f64; FEATURE_DIM];
@@ -1453,5 +1478,51 @@ mod tests {
             "50 excited instances should explore more than one model, saw: {:?}",
             models_seen
         );
+    }
+
+    fn rank_of(m: Model) -> usize {
+        MODELS.iter().position(|&x| x == m).unwrap()
+    }
+
+    /// Fate's output is an order over the given candidates (mirror-031
+    /// item 7): every candidate once, by probability, ties in declaration
+    /// order, led by the choice.
+    #[test]
+    fn order_ranks_the_candidates_by_probability_ties_in_declaration_order() {
+        let d = Decision {
+            model: Model::Cartographer,
+            confidence: 0.4,
+            distribution: [0.1, 0.2, 0.4, 0.2, 0.1],
+        };
+        assert_eq!(
+            d.order(),
+            [
+                Model::Cartographer,
+                Model::Introject,
+                Model::Explorer,
+                Model::Abyss,
+                Model::Fate
+            ]
+        );
+    }
+
+    #[test]
+    fn tick_order_is_a_ranking_led_by_the_choice() {
+        let features = [5.0f64; FEATURE_DIM];
+        for seed in 0..50 {
+            let out = Fate::excited(seed).tick(&features);
+            let order = out.order;
+            assert_eq!(order, out.decision.order(), "seed {seed}");
+            assert_eq!(order[0], out.model, "seed {seed}: led by the choice");
+            let mut seen = [false; 5];
+            for &m in &order {
+                seen[rank_of(m)] = true;
+            }
+            assert!(seen.iter().all(|&s| s), "seed {seed}: {order:?}");
+            let p = |m: Model| out.decision.distribution[rank_of(m)];
+            for w in order.windows(2) {
+                assert!(p(w[0]) >= p(w[1]), "seed {seed}: {order:?}");
+            }
+        }
     }
 }
