@@ -1,9 +1,9 @@
 //! PropertyVerdict composition witnesses — `merge_with` semantics.
 //!
-//! Iter 4 landed `viability_of_magnitudes` so any `Loss + PartialOrd`
-//! can compose into Pillar III. (Pillar II is `algedonic::cross` and
-//! `persist` now, Mara 2739e94c A3: no `PropertyVerdict`, no
-//! confidence.) Iter 8 witnesses the LAYER ABOVE: how do multiple
+//! Pillar III (`viability`, `viability_of_magnitudes`) returns readings
+//! under a declared ruler now, never a verdict (standing-002 rule 3), and
+//! Pillar II is `algedonic::cross` and `persist` (Mara 2739e94c A3: no
+//! `PropertyVerdict`, no confidence). Iter 8 witnesses the LAYER ABOVE: how do multiple
 //! `PropertyVerdict`s combine into a single unified verdict?
 //!
 //! Per `terni/src/transparency.rs` (`PropertyVerdict::merge_with`):

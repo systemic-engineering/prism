@@ -333,15 +333,17 @@ pub mod pillar {
         have: usize,
         ruler: &ViabilityRuler<L>,
     ) -> Viability<L> {
-        let from = have.saturating_sub(ruler.omega);
-        let mut accumulated = L::zero();
-        for m in magnitudes.skip(from) {
-            accumulated = accumulated.combine(m);
+        if have < ruler.omega {
+            return Viability::NotRun {
+                have,
+                omega: ruler.omega,
+            };
         }
-        Viability::Read {
-            from,
-            readings: Readings::one(accumulated, ruler.clone()),
-        }
+        let from = have - ruler.omega;
+        let readings = magnitudes
+            .skip(from)
+            .fold(Readings::new(), |r, m| r.read(m, ruler.clone()));
+        Viability::Read { from, readings }
     }
 
     // ─────────────────────────────────────────────────────────────────
