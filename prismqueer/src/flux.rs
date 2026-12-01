@@ -56,7 +56,7 @@
 // is sufficient for the trait-solver to reach `act_on` via the supertrait chain.
 use crate::bundle::Transport;
 use sha2::{Digest, Sha256};
-use terni::{Diagnostic, Loss, Metric, PropertyVerdict};
+use terni::{Diagnostic, Loss, Metric, PropertyVerdict, Readings};
 
 // ──────────────────────────────────────────────────────────────────
 // FluxThread
@@ -241,9 +241,7 @@ pub mod pillar {
     /// Substrate-honest formalization of the fold pattern that
     /// mirror-side property tests (e.g. `rust/src/collapse.rs::
     /// prop_tests::merged_algedonic_verdicts_pass_when_all_ticks_
-    /// positive`) previously did manually. Parallel to
-    /// [`viability_of_magnitudes`] — completes the pillar composition
-    /// surface.
+    /// positive`) previously did manually.
     pub fn fold(verdicts: &[PropertyVerdict]) -> PropertyVerdict {
         let mut unified = PropertyVerdict::Pass;
         for v in verdicts {
@@ -264,92 +262,85 @@ pub mod pillar {
     ///   over distinct contexts, under a signed ruler.
     pub use crate::algedonic::{cross, persist};
 
-    /// **Pillar III — viability persistence, generalized.**
-    ///
-    /// Accumulate raw `Loss` magnitudes over a temporal window
-    /// `omega` via `Loss::combine`. Pass iff the accumulated `Loss`
-    /// exceeds `theta`.
-    ///
-    /// This is the shape of Pillar III when the magnitudes come from
-    /// *substrate-specific* measurements — e.g. byte-shrinkage per
-    /// compilation tick from `mirror/rust/src/collapse.rs`, or
-    /// `rust_loc_non_increasing` deltas from
-    /// `@epistemologic/property/ouroboros_monotone` — rather than
-    /// commutator computations. See [`viability`] for the
-    /// commutator-flavored variant that takes
-    /// `&[Commutator<'a, C>]`.
-    ///
-    /// - Pass when accumulated `> theta`.
-    /// - Partial when `history.len() < omega`
-    ///   (`confidence = history.len() / omega`).
-    /// - Fail when the window is full but accumulated `<= theta`.
-    pub fn viability_of_magnitudes<L>(history: &[L], theta: &L, omega: usize) -> PropertyVerdict
-    where
-        L: Loss + PartialOrd,
-    {
-        if history.len() < omega {
-            return PropertyVerdict::Partial {
-                confidence: history.len() as f64 / omega.max(1) as f64,
-                diagnostics: vec![Diagnostic::new("history shorter than viability window")],
-            };
-        }
-
-        let window = &history[history.len() - omega..];
-        let mut accumulated = L::zero();
-        for m in window {
-            accumulated = accumulated.combine(m.clone());
-        }
-
-        if &accumulated > theta {
-            PropertyVerdict::Pass
-        } else {
-            PropertyVerdict::Fail(Diagnostic::new(
-                "viability persistence below threshold over window",
-            ))
-        }
+    /// The declared ruler a viability window is read under (standing-002,
+    /// rule 1): the window `omega`, the threshold `theta`, a name, and who
+    /// chose them. `theta` is carried with every reading so the caller can
+    /// judge under it; [`viability`] never compares against it (rule 3).
+    #[derive(Clone, Debug, PartialEq)]
+    pub struct ViabilityRuler<L> {
+        /// The ruler's name.
+        pub name: &'static str,
+        /// The threshold a caller may judge the window's readings against.
+        pub theta: L,
+        /// The window: how many of the latest magnitudes are read.
+        pub omega: usize,
+        /// Who chose `theta` and `omega`. `None`: not recorded.
+        pub chooser: Option<&'static str>,
     }
 
-    /// **Pillar III — viability persistence.**
+    /// What a viability window read. Never a pass or a fail.
+    #[derive(Clone, Debug, PartialEq)]
+    pub enum Viability<L> {
+        /// Not run: the history holds fewer magnitudes than the window.
+        /// Nothing was read, so nothing is claimed, not even a fraction.
+        NotRun {
+            /// How many magnitudes the history holds.
+            have: usize,
+            /// The window the ruler asks for.
+            omega: usize,
+        },
+        /// The window's magnitudes, one reading per tick, in order, each
+        /// under the declared ruler. `from` is the first tick's index in
+        /// the history.
+        Read {
+            /// The history index of the first reading.
+            from: usize,
+            /// One reading per tick in the window.
+            readings: Readings<L, ViabilityRuler<L>>,
+        },
+    }
+
+    /// **Pillar III — viability persistence, generalized:** read the last
+    /// `ruler.omega` magnitudes of `history` under `ruler`.
     ///
-    /// Per Mara `3cd9a42` §5: sum the commutator magnitudes across a
-    /// temporal window `omega` (the tail of `history`) via
-    /// `Loss::combine`. Pass iff the accumulated magnitude exceeds
-    /// `theta_s3s4`.
-    ///
-    /// - Pass when accumulated `> theta_s3s4`.
-    /// - Partial when history shorter than window (insufficient data;
-    ///   `confidence = history.len() / omega`).
-    /// - Fail when window is full but accumulated below threshold.
+    /// For magnitudes from *substrate-specific* measurements (byte
+    /// shrinkage per compilation tick, `rust_loc_non_increasing` deltas)
+    /// rather than commutators; [`viability`] is the commutator variant.
+    pub fn viability_of_magnitudes<L: Loss>(
+        history: &[L],
+        ruler: &ViabilityRuler<L>,
+    ) -> Viability<L> {
+        read_window(history.iter().cloned(), history.len(), ruler)
+    }
+
+    /// **Pillar III — viability persistence** (Mara `3cd9a42` §5): read the
+    /// commutator magnitudes in the last `ruler.omega` ticks of `history`
+    /// under `ruler`.
     pub fn viability<'a, C>(
         history: &[Commutator<'a, C>],
-        theta_s3s4: &C::Holonomy,
-        omega: usize,
-    ) -> PropertyVerdict
+        ruler: &ViabilityRuler<C::Holonomy>,
+    ) -> Viability<C::Holonomy>
     where
         C: FluxThread,
-        C::Holonomy: PartialOrd,
         C::Optic: crate::Prism,
         <<C::Optic as crate::Prism>::Input as crate::Beam>::In: Sized,
     {
-        if history.len() < omega {
-            return PropertyVerdict::Partial {
-                confidence: history.len() as f64 / omega.max(1) as f64,
-                diagnostics: vec![Diagnostic::new("history shorter than viability window")],
-            };
-        }
+        read_window(history.iter().map(|c| c.magnitude()), history.len(), ruler)
+    }
 
-        let window = &history[history.len() - omega..];
-        let mut accumulated = C::Holonomy::zero();
-        for c in window {
-            accumulated = accumulated.combine(c.magnitude());
+    fn read_window<L: Loss>(
+        magnitudes: impl Iterator<Item = L>,
+        have: usize,
+        ruler: &ViabilityRuler<L>,
+    ) -> Viability<L> {
+        let from = have.saturating_sub(ruler.omega);
+        let mut accumulated = L::zero();
+        for m in magnitudes.skip(from) {
+            accumulated = accumulated.combine(m);
         }
-
-        if &accumulated > theta_s3s4 {
-            PropertyVerdict::Pass
-        } else {
-            PropertyVerdict::Fail(Diagnostic::new(
-                "viability persistence below threshold over window",
-            ))
+        Viability::Read {
+            from,
+            readings: Readings::one(accumulated, ruler.clone()),
         }
     }
 
@@ -790,12 +781,12 @@ pub mod pillar {
     ///
     /// Composes cleanly with all other pillar primitives: the
     /// per-iteration verdict `f(value)` can invoke
-    /// [`viability`](super::pillar::viability),
-    /// [`viability_of_magnitudes`](super::pillar::viability_of_magnitudes),
     /// [`dispatch_ambiguity`](super::pillar::dispatch_ambiguity), or
     /// return a `PropertyVerdict` directly — the fold contract holds. A
-    /// [`cross`](super::pillar::cross) is a `Membership`, not a verdict:
-    /// the property says what each arm means.
+    /// [`cross`](super::pillar::cross) is a `Membership` and a
+    /// [`viability`](super::pillar::viability) a set of readings, not
+    /// verdicts: the property says what each arm means, under the ruler it
+    /// names.
     ///
     /// Per Mara witnessed-property-inference spec (mirror repo)
     /// §7.3 + §9.2 Arc 2. First liquid floor board for Void's default

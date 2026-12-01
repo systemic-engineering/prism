@@ -13,9 +13,10 @@
 //! 5. Abelian vanishing — `Cyclic<N>`-gauged bundles have `‖[A, B]‖ == 0`
 //!    for any state, because cyclic groups commute.
 //!
-//! And that the pillar verdicts (`dispatch_ambiguity`, `viability`) return
-//! the correct `PropertyVerdict` for each case, and that `cross` certifies
-//! a commutator's crossing (In | Out | Undecided).
+//! And that `dispatch_ambiguity` returns the correct `PropertyVerdict`,
+//! that `viability` keeps one reading per tick under its declared ruler (or
+//! is not run), never a verdict (standing-002 rule 3), and that `cross`
+//! certifies a commutator's crossing (In | Out | Undecided).
 //!
 //! # Substrate-honesty notice
 //!
@@ -374,32 +375,71 @@ fn pillar_cross_reads_a_vanished_commutator_as_zero() {
 // 10. Pillar III — viability persistence.
 // ──────────────────────────────────────────────────────────────────
 
-#[test]
-fn pillar_viability_pass_when_accumulated_exceeds_threshold() {
-    let a = FluxConstraint::with_strategy(0);
-    let b = FluxConstraint::with_strategy(3);
-    let state = [1.0; 4];
-    // Each commutator has magnitude 3.0; three of them combine
-    // (ScalarLoss.combine = a+b) to 9.0. Threshold 8.5 → Pass, and only
-    // the whole window clears it: any two make 6.0.
-    let c1 = commutator(&a, &b, &state);
-    let c2 = commutator(&a, &b, &state);
-    let c3 = commutator(&a, &b, &state);
-    let history = vec![c1, c2, c3];
-    let theta = ScalarLoss::new(8.5);
-    let verdict = pillar::viability(&history, &theta, 3);
-    assert!(matches!(verdict, PropertyVerdict::Pass), "got {verdict:?}");
+/// The window's ruler for these fixtures: named by the test, chooser the
+/// test. `theta` rides with every reading; viability never compares to it.
+fn window(theta: f64, omega: usize) -> pillar::ViabilityRuler<ScalarLoss> {
+    pillar::ViabilityRuler {
+        name: "flux_ouroboros.window",
+        theta: ScalarLoss::new(theta),
+        omega,
+        chooser: Some("flux_ouroboros.rs"),
+    }
+}
+
+/// The values read, in order, after checking each names `ruler`.
+fn read(v: &pillar::Viability<ScalarLoss>, ruler: &pillar::ViabilityRuler<ScalarLoss>) -> Vec<f64> {
+    match v {
+        pillar::Viability::Read { readings, .. } => readings
+            .iter()
+            .map(|(m, r)| {
+                assert_eq!(r, ruler, "a reading under another ruler");
+                m.as_f64()
+            })
+            .collect(),
+        other => panic!("expected readings, got {other:?}"),
+    }
+}
+
+/// This test's own judgement, made here and nowhere in flux, under the
+/// declared ruler: the window's values summed, strictly above `theta`.
+fn judged_above(values: &[f64], ruler: &pillar::ViabilityRuler<ScalarLoss>) -> bool {
+    values.iter().sum::<f64>() > ruler.theta.as_f64()
 }
 
 #[test]
-fn pillar_viability_fail_when_accumulated_below_threshold() {
+/// Each commutator in the window is its own reading, under the ruler: three
+/// of magnitude 3, never one reading of 9.
+fn pillar_viability_reads_each_commutator_in_the_window() {
+    let a = FluxConstraint::with_strategy(0);
+    let b = FluxConstraint::with_strategy(3);
+    let state = [1.0; 4];
+    let history = vec![
+        commutator(&a, &b, &state),
+        commutator(&a, &b, &state),
+        commutator(&a, &b, &state),
+    ];
+    let ruler = window(8.5, 3);
+    let v = pillar::viability(&history, &ruler);
+    assert!(
+        matches!(v, pillar::Viability::Read { from: 0, .. }),
+        "got {v:?}"
+    );
+    let values = read(&v, &ruler);
+    assert_eq!(values, vec![3.0, 3.0, 3.0]);
+    // The judgement is the test's: only the whole window clears 8.5.
+    assert!(judged_above(&values, &ruler));
+    assert!(!judged_above(&values[1..], &ruler));
+}
+
+#[test]
+/// Only the last `omega` ticks are read, located by `from`: three loud
+/// commutators (3.0), then two quiet ones (1.0); omega = 2 reads the quiet
+/// tail from index 3.
+fn pillar_viability_reads_only_the_window_located() {
     let a = FluxConstraint::with_strategy(0);
     let b = FluxConstraint::with_strategy(1);
     let loud = FluxConstraint::with_strategy(3);
     let state = [1.0; 4];
-    // Three loud commutators (3.0 each), then two quiet ones (1.0 each).
-    // omega = 2 reads only the quiet tail: 2.0, exactly theta, and Pass is
-    // strictly above it → Fail. Reading any loud one would Pass.
     let history = vec![
         commutator(&a, &loud, &state),
         commutator(&a, &loud, &state),
@@ -407,33 +447,29 @@ fn pillar_viability_fail_when_accumulated_below_threshold() {
         commutator(&a, &b, &state),
         commutator(&a, &b, &state),
     ];
-    let theta = ScalarLoss::new(2.0);
-    let verdict = pillar::viability(&history, &theta, 2);
+    let ruler = window(2.0, 2);
+    let v = pillar::viability(&history, &ruler);
     assert!(
-        matches!(verdict, PropertyVerdict::Fail(_)),
-        "got {verdict:?}"
+        matches!(v, pillar::Viability::Read { from: 3, .. }),
+        "got {v:?}"
+    );
+    let values = read(&v, &ruler);
+    assert_eq!(values, vec![1.0, 1.0]);
+    assert!(
+        !judged_above(&values, &ruler),
+        "2.0 is not strictly above 2.0"
     );
 }
 
 #[test]
-fn pillar_viability_partial_when_history_shorter_than_window() {
+/// A history shorter than the window is not run: no reading, no fraction.
+fn pillar_viability_not_run_when_history_shorter_than_window() {
     let a = FluxConstraint::with_strategy(0);
     let b = FluxConstraint::with_strategy(3);
     let state = [1.0; 4];
-    let c1 = commutator(&a, &b, &state);
-    let history = vec![c1];
-    let theta = ScalarLoss::new(1.0);
-    // history.len() = 1 < omega = 5 → Partial with confidence 1/5.
-    let verdict = pillar::viability(&history, &theta, 5);
-    match verdict {
-        PropertyVerdict::Partial { confidence, .. } => {
-            assert!(
-                (confidence - 0.2).abs() < 1e-9,
-                "confidence = {confidence}, expected 0.2"
-            );
-        }
-        other => panic!("expected Partial, got {other:?}"),
-    }
+    let history = vec![commutator(&a, &b, &state)];
+    let v = pillar::viability(&history, &window(1.0, 5));
+    assert_eq!(v, pillar::Viability::NotRun { have: 1, omega: 5 });
 }
 
 // ──────────────────────────────────────────────────────────────────
@@ -601,49 +637,42 @@ fn perm_bundle_pillar_cross_in_on_non_commuting_pair() {
 // ──────────────────────────────────────────────────────────────────
 
 #[test]
-/// viability_of_magnitudes Pass when accumulated exceeds theta.
-fn viability_of_magnitudes_pass_above_threshold() {
+/// viability_of_magnitudes keeps one reading per magnitude in the window.
+fn viability_of_magnitudes_keeps_each_magnitude() {
     let history = vec![
         ScalarLoss::new(3.0),
         ScalarLoss::new(3.0),
         ScalarLoss::new(3.0),
     ];
-    // accumulated = 9.0 (ScalarLoss::combine is addition), theta = 5.0 → Pass
-    let theta = ScalarLoss::new(5.0);
-    let verdict = pillar::viability_of_magnitudes(&history, &theta, 3);
-    assert!(matches!(verdict, PropertyVerdict::Pass), "got {verdict:?}");
+    let ruler = window(5.0, 3);
+    let v = pillar::viability_of_magnitudes(&history, &ruler);
+    let values = read(&v, &ruler);
+    assert_eq!(values, vec![3.0, 3.0, 3.0]);
+    assert!(judged_above(&values, &ruler));
 }
 
 #[test]
-/// viability_of_magnitudes Fail when accumulated below threshold.
-fn viability_of_magnitudes_fail_below_threshold() {
+/// A quiet window is read as it is; the judgement below theta is the
+/// test's.
+fn viability_of_magnitudes_reads_a_quiet_window() {
     let history = vec![
         ScalarLoss::new(1.0),
         ScalarLoss::new(1.0),
         ScalarLoss::new(1.0),
     ];
-    // accumulated = 3.0, theta = 10.0 → Fail
-    let theta = ScalarLoss::new(10.0);
-    let verdict = pillar::viability_of_magnitudes(&history, &theta, 3);
-    assert!(
-        matches!(verdict, PropertyVerdict::Fail(_)),
-        "got {verdict:?}"
-    );
+    let ruler = window(10.0, 3);
+    let values = read(&pillar::viability_of_magnitudes(&history, &ruler), &ruler);
+    assert_eq!(values, vec![1.0, 1.0, 1.0]);
+    assert!(!judged_above(&values, &ruler));
 }
 
 #[test]
-/// viability_of_magnitudes Partial when history shorter than window.
-fn viability_of_magnitudes_partial_when_short() {
+/// viability_of_magnitudes is not run when the history is shorter than the
+/// window.
+fn viability_of_magnitudes_not_run_when_short() {
     let history = vec![ScalarLoss::new(3.0), ScalarLoss::new(3.0)];
-    let theta = ScalarLoss::new(1.0);
-    // history.len() = 2 < omega = 5 → Partial with confidence 2/5.
-    let verdict = pillar::viability_of_magnitudes(&history, &theta, 5);
-    match verdict {
-        PropertyVerdict::Partial { confidence, .. } => {
-            assert!((confidence - 0.4).abs() < 1e-9, "confidence = {confidence}");
-        }
-        other => panic!("expected Partial, got {other:?}"),
-    }
+    let v = pillar::viability_of_magnitudes(&history, &window(1.0, 5));
+    assert_eq!(v, pillar::Viability::NotRun { have: 2, omega: 5 });
 }
 
 // ──────────────────────────────────────────────────────────────────
@@ -773,26 +802,24 @@ fn cross_out_below_threshold_but_nonzero() {
 // ──────────────────────────────────────────────────────────────────
 
 #[test]
-/// viability_of_magnitudes windows properly — only the last omega
-/// entries contribute to the accumulated magnitude.
+/// viability_of_magnitudes windows properly: only the last omega entries
+/// are read. Five entries, omega = 2: the window starts at 5 − 2 = 3, not
+/// 5 / 2 = 2.
 fn viability_of_magnitudes_uses_last_omega_entries() {
-    // Early tail is huge, but window is small — recent entries decide.
-    // Five entries, omega = 2: the window starts at 5 − 2 = 3, not 5 / 2 = 2.
     let history = vec![
-        ScalarLoss::new(100.0), // dropped (outside window)
-        ScalarLoss::new(100.0), // dropped
-        ScalarLoss::new(100.0), // dropped
-        ScalarLoss::new(1.0),   // window[0]
-        ScalarLoss::new(1.0),   // window[1]
+        ScalarLoss::new(100.0), // outside the window
+        ScalarLoss::new(100.0),
+        ScalarLoss::new(100.0),
+        ScalarLoss::new(1.0), // window[0]
+        ScalarLoss::new(1.0), // window[1]
     ];
-    // omega = 2, window = [1.0, 1.0], accumulated = 2.0, theta = 2.0 → Fail:
-    // Pass is strictly above theta.
-    let theta = ScalarLoss::new(2.0);
-    let verdict = pillar::viability_of_magnitudes(&history, &theta, 2);
+    let ruler = window(2.0, 2);
+    let v = pillar::viability_of_magnitudes(&history, &ruler);
     assert!(
-        matches!(verdict, PropertyVerdict::Fail(_)),
-        "windowing failed — got {verdict:?}",
+        matches!(v, pillar::Viability::Read { from: 3, .. }),
+        "got {v:?}"
     );
+    assert_eq!(read(&v, &ruler), vec![1.0, 1.0]);
 }
 
 #[test]
