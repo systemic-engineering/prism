@@ -1,72 +1,128 @@
-# coverage: the floor at 100%, every gap a reasoned skip
+# coverage: every crate at 100%, every gap a reasoned skip
 
-*prism, 2026-11-25 (the step laws.md's "Coverage" named next). Checks: `checks.laws-coverage` (the gate), `checks.coverage-skips` (the filter on its fixtures). Filter: `nix/coverage-skips.sh`. Ratchet: `nix/laws-skips-max`. Fixtures: `nix/coverage-fixtures/`.*
+*prism, 2026-11-25 (laws, the first crate); 2026-12-03, every crate (Alex: "But I wanna hit 100% with explicit skips."; standing-002 rules 3 and 5). Checks: `checks.coverage-<crate>` (the gates), `checks.coverage-skips` (the filter on its fixtures). Filter: `nix/coverage-skips.sh`; its test: `nix/coverage-skips-test.sh`. Fixtures: `nix/coverage-fixtures/`.*
 
 ## The rule
 
-`prism-laws` (`laws/src`) is covered at **100% of its lines**. A line no test reaches is either reached by a new test, made unrepresentable, or skipped by a marker in the source that says why. Leaving it uncovered is never the answer.
+Every crate prism owns is covered at **100% of its lines**. A line no test reaches is reached by a new test, made unrepresentable, or skipped by a marker in the source that says **why** and **in which category**. Leaving it uncovered is never the answer.
 
-The rest of the workspace keeps its ratchet (`coverageFloor`, 94, in `checks.coverage`). The floor is measured on its own, beside it.
+No number gates this. The gate is the list: every instrumented line either ran or is named in the crate's ledger. A percentage or a count of skips would be a scalar gate (standing-002, rule 3) and a bound to tune (rule 5), so neither exists here. The counts the checks print are labels ("by lcov DA records"), never thresholds.
+
+Until prismqueer is there too (below), the workspace keeps its old floor, `coverageFloor` 94 in `checks.coverage` and `checks.ratchet`, so main stays green. It goes when the last crate's ledger passes.
 
 ## The mechanism
 
 ### Markers, in the source
 
 ```rust
-// coverage: skip(<reason>)
+// coverage: skip(<category>: <reason>)
 the_one_line_skipped();
 
-// coverage: skip-start(<reason>)
+// coverage: skip-start(<category>: <reason>)
 fn every_line_up_to_the_end_marker() {}
 // coverage: skip-end
 ```
 
-- `// coverage: skip(<reason>)` excludes the next line.
-- `// coverage: skip-start(<reason>)` … `// coverage: skip-end` excludes every line between them.
-- `<reason>` is required and non-empty: it names **why** no test reaches the code, not what the code is.
+- `<category>` is one of:
+  - `unreachable`: the types or the construction exclude it (an impossible arm, a defensive branch). Prefer making the state unrepresentable when that is a small, honest change.
+  - `environment`: only an environment the tests can't have reaches it (an FFI fault, a platform, a network).
+  - `feature`: only a feature set coverage doesn't build reaches it.
+- `<reason>` says **why** no test reaches the code, not what the code is. It is required and non-empty.
 - A marker is a comment on a line of its own. Nothing else in the source changes: no attribute, no `cfg`, no build flag.
 
-### The filter: `nix/coverage-skips.sh <lcov> <root> <prefix> <max-file>`
+A line a test can reach gets the test. There is no category for "not tested yet".
 
-It reads the lcov that `checks.coverage` writes (the whole workspace, one instrumented run; `SF:` paths are repo-relative, `nix/lcov-paths.sh`), keeps the `DA:` records under `<prefix>` (`laws/src`), reads every source under `<prefix>`, measured or not, and drops the lines inside skips. Then it fails unless:
+### The runs: `coverageRun`, one per crate
 
-1. **Every marker parses and has a reason.** `skip()`, `skip(   )`, a bare `skip`, a `skip-start()` and a marker it can't read all fail. So does a marker after code on the same line.
+Each crate's own tests run once, instrumented: `cargo llvm-cov --workspace` with every other member `--exclude-from-test`, so the run tests that crate only and the report keeps every workspace crate it compiles. prismqueer's run takes `--features lapack,fate`; the others take none (no other crate has those features). Its source is the crate, its local dependencies, its tests and the spec vectors, over crane's stubs of the rest, so an edit reruns only the runs that compile the edited crate. Its output is the run's lcov (repo-relative `SF:` paths, `nix/lcov-paths.sh`).
+
+### The ledgers: `coverageLedger`, `checks.coverage-<crate>`
+
+A crate's ledger reads the runs of every crate whose tests can reach it: its own and its dependents'. laws's own tests reach 2405 of its 5988 lines (by lcov DA records, `cargo llvm-cov -p prism-laws`); the rest is reached from prismqueer's tests, and that counts.
+
+| Check | Reads the runs of |
+|---|---|
+| `coverage-laws` | prism-laws, prism-mcp, prismqueer |
+| `coverage-chorus` | chorus, prism-mcp |
+| `coverage-echo` | echo, prism-mcp |
+| `coverage-mcp` | prism-mcp |
+| `coverage-projections` | prismqueer-projections, prismqueer (prismqueer's compile runs its derives) |
+| `coverage-prismqueer` (pending: `legacyPackages.<system>`) | prismqueer |
+
+The runs are joined with a newline between them: cargo-llvm-cov's lcov ends without one, and joined bare the next run's first `SF:` line lands on `end_of_record` and its lines on the file before it.
+
+terni (`imperfect/`) is a submodule with its own repository; its gaps are that repository's (59 lines, by the same count), and it has no ledger here.
+
+### What the split buys
+
+MEASURED, 2026-12-03, on `reed/coverage-ledger`, one uncommitted comment line appended to a crate's `src/lib.rs`, then `nix build --no-link --max-jobs 3 --cores 4` of the five passing ledgers (new) and of `checks.coverage` (old, the whole workspace in one run), each under the heavy-job lock, wall seconds (`date +%s`; the script is the builder's, not in the repo):
+
+| Edit in | New: what rebuilt | New | Old |
+|---|---|---|---|
+| prismqueer | prismqueer's run; the laws and projections ledgers | 40 s | 76 s |
+| echo | echo's and prism-mcp's runs; the echo, mcp, chorus and laws ledgers | 31 s | 77 s |
+| laws | laws's, prism-mcp's and prismqueer's runs; all five ledgers | 53 s | 79 s |
+| nothing (warm) | nothing | 5–7 s | 2–18 s |
+
+An edit to chorus or echo no longer reruns prismqueer's suite, and a prismqueer edit no longer reruns chorus's (its SLH-DSA anchor) or echo's. Until `checks.coverage` leaves the gate (with the 94), the gate builds both, so the gain lands then. One warm run of the new set exited 1 in 7 s and didn't reproduce in three reruns; its log wasn't kept.
+
+### The filter: `nix/coverage-skips.sh <lcov> <root> <prefix>`
+
+It keeps the `DA:` records under `<prefix>` (`laws/src`, `echo/src`, …), reads every source under `<prefix>`, measured or not, and drops the lines inside skips. It fails unless:
+
+1. **Every marker parses, with a category and a reason.** A missing category ("a skip without a category"), an unknown one ("unknown category 'untested'"), an empty reason, a bare `skip`, a marker it can't read and a marker after code on the same line all fail, at file:line.
 2. **Every region is well formed.** No `skip-start` or `skip` inside a region, no `skip-end` without a region, no region open at the end of a file, no `skip` followed by another marker, no `skip` on a file's last line.
-3. **Every skip has lines under it.** A skip over a comment, a blank line or a file the lcov doesn't name skips nothing: "skip with no lines under it".
-4. **No skip covers a line that ran.** A skip says no test reaches this code; an executed line inside it makes the reason a lie: "skip covers executed code". This holds for every skip, so a region that crosses a `fn` boundary into covered code is refused for the covered lines, and allowed only when every line in it is uncovered.
-5. **Every other line under `<prefix>` ran.** Lines executed / lines instrumented is 100% once the skipped lines are dropped. The uncovered ones are listed by file and line.
-6. **The skipped lines number exactly the ratchet.** `nix/laws-skips-max` holds the current count. More fails ("exceed the ratchet"); fewer fails too ("lower it to N"), so the file always holds the real number and can only go down.
+3. **No skip is stale.** A skip over a line that ran ("stale skip, covers executed code") or over no instrumented line ("stale skip, no lines under it": a comment, a blank line, a file the lcov doesn't name) fails: a skip says no test reaches this code, and either makes the reason a lie. A region that crosses into covered code is refused for the covered lines.
+4. **Every other line under `<prefix>` ran.** Each one that didn't is named, all of them: "uncovered, not skipped: `<file>:<line>`".
 
-A line counts as instrumented when the lcov has a `DA:` record for it; a skipped line counts once however many regions llvm-cov puts on it.
+A line counts as instrumented when the lcov has a `DA:` record for it; a skipped line counts once however many regions llvm-cov puts on it; the largest count across the joined runs wins.
 
 ### Its outputs
 
-`checks.laws-coverage`'s `$out` is a directory:
+`checks.coverage-<crate>`'s `$out` is a directory:
 
-- `skips.txt`: **the ledger**, one line per skip, sorted: `file:first-last`, the number of lines skipped, the reason, tab-separated. Empty when there are no skips.
-- `summary.txt`: the verdict, `laws/src: H/F lines executed (100%), S skipped in K skips (ratchet M)`.
+- `skips.txt`: **the ledger**, one line per skip, sorted: `file:first-last`, the number of lines skipped, the category, the reason, tab-separated. Empty when there are no skips.
+- `summary.txt`: the verdict, `<prefix>: every line executed or skipped (by lcov DA records: H executed, S skipped in K skips)`.
 
 ### The filter's own tests: `checks.coverage-skips`
 
-`nix/coverage-fixtures/<case>/` is a tiny lcov (`cov.lcov`), its sources (`laws/src/*.rs`), a ratchet (`max`), and `expect`: `ok`, or `refuse: <text>`, the reason the filter must give. An accepted case may carry its exact `ledger`. The check runs the filter on each: accepted cases pass with their ledger; each refused case fails, and for its own reason.
+`nix/coverage-fixtures/<case>/` is a tiny lcov (`cov.lcov`), its sources, `expect` (`ok`, or one `refuse: <text>` line per reason the filter must give), and optionally `prefix` (default `laws/src`) and the exact `ledger`. `nix/coverage-skips-test.sh` runs the filter on each: accepted cases pass with their ledger; each refused case fails, and its stderr holds every reason.
 
-- Accepted: no skips (`ok-none`), one line (`ok-skip`), a region with a blank line inside (`ok-region`); each beside an uncovered line in `prismqueer/src`, outside the prefix.
-- Refused, a reason missing or unreadable: `empty-reason`, `blank-reason`, `bare`, `empty-region-reason`, `unparsed`, `trailing`.
-- Refused, a dishonest skip: `covered` (one executed line), `region-covered` (a region over two `fn`s, one of them run), `nothing-under` (a blank line), `unmeasured-file` (a file the lcov doesn't name).
+- Accepted: no skips (`ok-none`), one line (`ok-skip`), a region with a blank line inside (`ok-region`), one skip of each category under `echo/src` (`ok-categories`); each beside an uncovered line outside the prefix.
+- Refused, a reason or category missing or unreadable: `empty-reason`, `blank-reason`, `bare`, `empty-region-reason`, `unparsed`, `trailing`, `no-category`, `bad-category`, `empty-category-reason`.
+- Refused, a stale skip: `covered` (one executed line), `region-covered` (a region over two `fn`s, one of them run), `nothing-under` (a blank line), `unmeasured-file` (a file the lcov doesn't name).
 - Refused, shape: `unclosed`, `stray-end`, `nested`, `doubled`, `at-eof`.
-- Refused, the gate: `uncovered`, `ok-skip-partial` (a one-line skip leaves the rest of its `fn` uncovered), `over-ratchet`, `under-ratchet`, `bad-max`, `no-data` (no records under the prefix), `missing-source` (the lcov names a file that isn't there).
+- Refused, the gate: `uncovered` and `ok-skip-partial` (each uncovered line named), `no-data` (no records under the prefix), `missing-source` (the lcov names a file that isn't there).
 
 ## The policy: a test, then a refactor, then a skip
 
 1. **Ordinary code and accessors: a test.** Code that can simply be exercised is exercised. No skips here.
 2. **Unreached branches and error paths:** construct the input and test it; or, when the branch can't happen by construction, **make the state unrepresentable** (Alex's rule) so the branch is gone. A skip only when neither is possible, and its reason names *why*.
 3. **`Debug` and `Display`: a test that pins the text.** A stable printing is part of the interface; never skipped.
+4. **A binary's `main`: run the binary.** Its exit codes and its failures (a write to a closed pipe, a read from a directory) are tested by spawning it.
 
-## The ledger
+## Where each crate stands (2026-12-03, `reed/coverage-ledger`)
 
-**None.** `nix/laws-skips-max` is 0: every line of `laws/src` is reached by a test.
+Counts by lcov DA records, from the check named (MEASURED, `nix build .#checks.aarch64-darwin.coverage-<crate>`).
 
-At `f98de6d` the floor stood at 98.95% (5725/5786; 61 lines uncovered). The 61, and what answered each:
+| Crate | Executed | Skipped | Skips, by category |
+|---|---|---|---|
+| laws | 5988 | 0 | none |
+| chorus | 677 | 1 | unreachable 1 |
+| echo | 2546 | 5 | unreachable 2 (5 lines) |
+| prism-mcp | 1312 | 9 | unreachable 5 (9 lines) |
+| prismqueer-projections | 771 | 9 | unreachable 5 (5 lines), feature 1 (4 lines) |
+| prismqueer | 10743 | 0 | **pending: 475 lines neither executed nor skipped** |
+
+The ledgers themselves (`skips.txt`) are each check's output; every skip's reason is in the source beside its lines.
+
+prismqueer's 475 (MEASURED, `nix build .#legacyPackages.aarch64-darwin.coverage-prismqueer`), by file: fate/mod.rs 54, bundle.rs 32, spectral/tension.rs 31, spectral/settle.rs 27, spectral/rotation.rs 26, ffi.rs 26, fate/strategy.rs 25, discoball.rs 23, spectral_dimension.rs 22, spectral/join.rs 19, merkle.rs 18, beam.rs 17, spectral_uuid.rs 16, fate/manifold.rs 13, brain.rs 13, flux.rs 12, optics/optic_prism.rs 11, coincidence.rs 11, room/reading.rs 9, fate/runtime.rs 9, band.rs 8, spectral/spectrum.rs 6, fate/derive.rs 6, crystal.rs 6, spectral/commutator.rs 4, and 22 more across 14 files of 1 to 3 lines each. Most are accessors, `Default` and `Display` impls, whole functions no test calls, and refusal branches: testable. ESTIMATE, by pattern over the lines' text, not by reading each: about 394 testable, 31 unreachable (`unreachable!()` and the `_ => panic!` arms of tests), 50 behind an FFI fault.
+
+Not in any lcov, so not in any ledger: code behind features coverage doesn't build. In prismqueer, the modules `fate::metal_runtime` (fate-metal), `fate::train` (fate-training), `lambda` and `pq`, 11 files, 2522 source lines (`wc -l`). A ledger can't name a line no build instruments; closing that needs a run with those features.
+
+## History: laws, 2026-11-25
+
+At `f98de6d` laws stood at 98.95% (5725/5786; 61 lines uncovered). The 61, and what answered each:
 
 - **Accessors, tested:** `algedonic::Enclosure::hi`, `Evidence::site`, `Evidence::oids`; `hypothesis::LoopId::oid`, `Curvature::frames`; `measured::Measured::frame`, `Measured::method`; `metrix::Form::dim`, `RelativeSpectrum::unresolved`; `room::Q`'s `Coefficient::ring` and `Coefficient::times`.
 - **`Debug` and `Display`, pinned:** `crystal::Crystal`'s `Debug`, `kleinos::Label`'s `Display`.
@@ -75,8 +131,12 @@ At `f98de6d` the floor stood at 98.95% (5725/5786; 61 lines uncovered). The 61, 
   - `gl`'s echelon form asked a nonzero pivot for its inverse and carried an `if let` for a nonzero rational with none. The pivot search now finds the row whose entry *has* an inverse (`find_map` over `Q::recip`), which is exactly the nonzero test, so there is no second branch.
   - `metrix::relative_spectrum` factored the square-free part of its charpoly and kept an `Err` arm for `NotSquareFree`. The charpoly is monic, so nonzero, and the square-free part of a nonzero polynomial is square-free: the arm is the invariant `room::quietest` already states for the same call, `expect`ed with that reason.
 
-After: 5815/5815 lines of `laws/src` (100%, 0 skipped; ratchet 0). The mutations, each caught: a marker with an empty reason ("a coverage marker without a reason"), a region over the `Debug` of `Crystal` while its test runs ("skip covers executed code"), that test deleted ("3 neither executed nor skipped", `crystal.rs:48-50`), and then those three lines honestly skipped under a ratchet of 0 ("3 skipped lines exceed the ratchet of 0").
+The skip-count ratchet that laws carried then (`nix/laws-skips-max`, exactly the number of skipped lines) is struck: a count is a scalar gate, and the ledger already names every skip.
 
 ## Why not `#[coverage(off)]`
 
-The attribute would say the same thing on the item itself, and llvm-cov would honour it. But it is unstable: rustc 1.94 (the pinned toolchain) rejects it with E0658, and `#![feature(coverage_attribute)]` would put the floor on nightly. A `cfg_attr` behind a coverage-only cfg still needs the feature gate on the build that sets it, so the instrumented build would be nightly and the measured code would not be the code the gate builds. Markers in comments change nothing the compiler sees, so the code measured is the code shipped, and the filter can hold them to rules the attribute has no way to: a reason, honesty against the lcov, and a ratchet on their number.
+The attribute would say the same thing on the item itself, and llvm-cov would honour it. But it is unstable: rustc 1.94 (the pinned toolchain) rejects it with E0658, and `#![feature(coverage_attribute)]` would put the floor on nightly. A `cfg_attr` behind a coverage-only cfg still needs the feature gate on the build that sets it, so the instrumented build would be nightly and the measured code would not be the code the gate builds. Markers in comments change nothing the compiler sees, so the code measured is the code shipped, and the filter can hold them to rules the attribute has no way to: a category, a reason, and honesty against the lcov.
+
+## CI
+
+prism's CI calls `systemic-engineering/ci`'s `rust-nix-check.yml` with `coverage_threshold: '94'`; that workflow runs `cargo llvm-cov --workspace --fail-under-lines <threshold>` (default `'99'`), then `nix flake check`, which builds every `coverage-<crate>` check. The threshold is a scalar gate the ledgers replace. Striking it needs an input in the ci repo that skips the Coverage step (for instance `coverage: false`, default `true`, with `if: ${{ inputs.coverage }}` on the step); then prism passes `coverage: false` and drops `coverage_threshold`. Dropping it without that input would fall back to the default 99.

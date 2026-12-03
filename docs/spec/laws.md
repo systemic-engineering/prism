@@ -105,7 +105,7 @@ The dependencies are blake3 (`=1.8.7`), num-bigint, num-rational, num-integer, n
 
 ## Coverage
 
-`laws/src` is measured on its own, as a number beside the workspace's. The lab's uncovered lines no longer hide the floor's. The floor is held at 100% of its lines, every gap an explicit, reasoned skip (docs/spec/coverage.md): `checks.laws-coverage` reads `checks.coverage`'s lcov through `nix/coverage-skips.sh`, with the skipped lines ratcheted by `nix/laws-skips-max`.
+`laws/src` is measured on its own, as a number beside the workspace's. The lab's uncovered lines no longer hide the floor's. The floor is held at 100% of its lines, every gap an explicit, reasoned skip (docs/spec/coverage.md): `checks.coverage-laws` reads the instrumented runs of prism-laws, prism-mcp and prismqueer through `nix/coverage-skips.sh`. No count of skips gates it; the ledger names each one.
 
 ## Relation to `prism.spec` and mirror
 
