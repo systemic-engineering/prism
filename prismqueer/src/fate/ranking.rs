@@ -199,7 +199,11 @@ pub enum Refused {
     /// it twice, and dropping one is a silent drop, so neither happens.
     /// `at` is the earliest repeat, the first index whose signal already
     /// appeared; `first` is where that signal appeared before it.
-    DuplicateSignal { signal: Oid, first: usize, at: usize },
+    DuplicateSignal {
+        signal: Oid,
+        first: usize,
+        at: usize,
+    },
 }
 
 /// A permutation of [`order`]'s input, with the ruler it was taken under.
@@ -650,7 +654,11 @@ mod tests {
             // The earliest repeat: the first index whose signal appeared
             // before it, and where.
             let (at, first) = (1..n)
-                .find_map(|i| (0..i).find(|&p| cs[p].signal == cs[i].signal).map(|p| (i, p)))
+                .find_map(|i| {
+                    (0..i)
+                        .find(|&p| cs[p].signal == cs[i].signal)
+                        .map(|p| (i, p))
+                })
                 .expect("a copied signal repeats");
             assert_eq!(
                 order(&cs),
