@@ -661,12 +661,8 @@ mod tests {
     fn bare_prism_emits_unit_struct_with_derive_and_oid() {
         let input = quote! { prism @parse };
         let emitted = expand(input);
-        let parsed: syn::Result<syn::Item> = syn::parse2(emitted);
-        let item = parsed.expect("emission must be a valid Rust item");
-        let s = match item {
-            syn::Item::Struct(s) => s,
-            _ => panic!("prism-shaped substrate must emit a struct item"),
-        };
+        let s: syn::ItemStruct =
+            syn::parse2(emitted).expect("prism-shaped substrate must emit a struct item");
         assert_eq!(s.ident.to_string(), "Parse");
         assert!(matches!(s.fields, syn::Fields::Unit));
 
@@ -690,12 +686,8 @@ mod tests {
             }
         };
         let emitted = expand(input);
-        let parsed: syn::Result<syn::Item> = syn::parse2(emitted);
-        let item = parsed.expect("emission must be a valid Rust item");
-        let s = match item {
-            syn::Item::Struct(s) => s,
-            _ => panic!("prism-shaped substrate must emit a struct item"),
-        };
+        let s: syn::ItemStruct =
+            syn::parse2(emitted).expect("prism-shaped substrate must emit a struct item");
         assert_eq!(s.ident.to_string(), "Kernel");
         assert!(matches!(s.fields, syn::Fields::Unit));
     }
@@ -739,36 +731,27 @@ mod tests {
     fn record_emission_round_trips_through_syn() {
         let input = quote! { type point { x: u32, y: u32 } };
         let emitted = expand(input);
-        let parsed: syn::Result<syn::Item> = syn::parse2(emitted);
-        let item = parsed.expect("emission must be a valid Rust item");
-        let s = match item {
-            syn::Item::Struct(s) => s,
-            _ => panic!("record-shaped substrate type must emit a struct item"),
-        };
+        let s: syn::ItemStruct =
+            syn::parse2(emitted).expect("record-shaped substrate type must emit a struct item");
         assert_eq!(s.ident.to_string(), "Point");
-        match s.fields {
-            syn::Fields::Named(named) => {
-                let names: Vec<String> = named
-                    .named
-                    .iter()
-                    .map(|f| f.ident.as_ref().unwrap().to_string())
-                    .collect();
-                assert_eq!(names, vec!["x", "y"]);
-            }
-            _ => panic!("record must emit named-fields struct"),
-        }
+        assert!(
+            matches!(s.fields, syn::Fields::Named(_)),
+            "record must emit named-fields struct"
+        );
+        let names: Vec<String> = s
+            .fields
+            .iter()
+            .map(|f| f.ident.as_ref().unwrap().to_string())
+            .collect();
+        assert_eq!(names, vec!["x", "y"]);
     }
 
     #[test]
     fn sum_emission_round_trips_through_syn() {
         let input = quote! { type color = red | green | blue };
         let emitted = expand(input);
-        let parsed: syn::Result<syn::Item> = syn::parse2(emitted);
-        let item = parsed.expect("emission must be a valid Rust item");
-        let e = match item {
-            syn::Item::Enum(e) => e,
-            _ => panic!("sum-shaped substrate type must emit an enum item"),
-        };
+        let e: syn::ItemEnum =
+            syn::parse2(emitted).expect("sum-shaped substrate type must emit an enum item");
         assert_eq!(e.ident.to_string(), "Color");
         let names: Vec<String> = e.variants.iter().map(|v| v.ident.to_string()).collect();
         assert_eq!(names, vec!["Red", "Green", "Blue"]);
@@ -778,12 +761,8 @@ mod tests {
     fn parametric_sum_emits_tuple_variants() {
         let input = quote! { type maybe_int = some(u32) | none };
         let emitted = expand(input);
-        let parsed: syn::Result<syn::Item> = syn::parse2(emitted);
-        let item = parsed.expect("emission must be a valid Rust item");
-        let e = match item {
-            syn::Item::Enum(e) => e,
-            _ => panic!("sum-shaped substrate type must emit an enum item"),
-        };
+        let e: syn::ItemEnum =
+            syn::parse2(emitted).expect("sum-shaped substrate type must emit an enum item");
         assert_eq!(e.ident.to_string(), "MaybeInt");
         let some = e.variants.iter().find(|v| v.ident == "Some").unwrap();
         assert!(matches!(some.fields, syn::Fields::Unnamed(_)));
@@ -810,12 +789,8 @@ mod tests {
     fn bare_grammar_emits_unit_struct_with_derive_and_oid() {
         let input = quote! { grammar @parse_spec { } };
         let emitted = expand(input);
-        let parsed: syn::Result<syn::Item> = syn::parse2(emitted);
-        let item = parsed.expect("emission must be a valid Rust item");
-        let s = match item {
-            syn::Item::Struct(s) => s,
-            _ => panic!("grammar-shaped substrate must emit a struct item"),
-        };
+        let s: syn::ItemStruct =
+            syn::parse2(emitted).expect("grammar-shaped substrate must emit a struct item");
         assert_eq!(s.ident.to_string(), "ParseSpec");
         assert!(matches!(s.fields, syn::Fields::Unit));
 
@@ -840,12 +815,8 @@ mod tests {
             }
         };
         let emitted = expand(input);
-        let parsed: syn::Result<syn::Item> = syn::parse2(emitted);
-        let item = parsed.expect("emission must be a valid Rust item");
-        let s = match item {
-            syn::Item::Struct(s) => s,
-            _ => panic!("grammar-shaped substrate must emit a struct item"),
-        };
+        let s: syn::ItemStruct =
+            syn::parse2(emitted).expect("grammar-shaped substrate must emit a struct item");
         assert_eq!(s.ident.to_string(), "MirrorSpec");
         assert!(matches!(s.fields, syn::Fields::Unit));
     }
@@ -863,12 +834,8 @@ mod tests {
             }
         };
         let emitted = expand(input);
-        let parsed: syn::Result<syn::Item> = syn::parse2(emitted);
-        let item = parsed.expect("emission must be a valid Rust item");
-        let s = match item {
-            syn::Item::Struct(s) => s,
-            _ => panic!("grammar-shaped substrate must emit a struct item"),
-        };
+        let s: syn::ItemStruct =
+            syn::parse2(emitted).expect("grammar-shaped substrate must emit a struct item");
         assert_eq!(s.ident.to_string(), "MirrorGrammar");
         assert!(matches!(s.fields, syn::Fields::Unit));
     }
@@ -898,5 +865,82 @@ mod tests {
         let a = expand(input.clone());
         let b = expand(input);
         assert_eq!(a.to_string(), b.to_string());
+    }
+
+    // === What the shim refuses, and the forms the tests above don't use ===
+
+    /// A refusal comes back as a `compile_error!`, its message the reason.
+    fn refused(input: TokenStream) -> String {
+        let out = expand(input).to_string();
+        assert!(out.starts_with(":: core :: compile_error !"), "{out}");
+        out
+    }
+
+    #[test]
+    fn an_unknown_declaration_kind_is_refused_by_name() {
+        let out = refused(quote! { widget @x });
+        assert!(
+            out.contains("unexpected substrate declaration kind `widget`"),
+            "{out}"
+        );
+    }
+
+    #[test]
+    fn a_declaration_that_does_not_start_with_a_kind_is_refused() {
+        let out = refused(quote! { 42 });
+        assert!(
+            out.contains(
+                "expected a substrate declaration: `type`, `prism`, `action`, or `grammar`"
+            ),
+            "{out}"
+        );
+    }
+
+    #[test]
+    fn a_type_that_is_neither_record_nor_sum_is_refused() {
+        refused(quote! { type point 5 });
+    }
+
+    /// An action's body is read and dropped: the signature is the claim.
+    #[test]
+    fn an_action_body_is_read_and_not_encoded() {
+        let with_body = expand(quote! { action step(x: u32) -> u32 { focus x } }).to_string();
+        let empty = expand(quote! { action step(x: u32) -> u32 { } }).to_string();
+        assert_eq!(with_body, empty);
+        assert!(
+            with_body.contains("pub fn step (x : u32) -> u32"),
+            "{with_body}"
+        );
+    }
+
+    /// A path of several segments is one address; the struct is named by
+    /// the last segment.
+    #[test]
+    fn a_path_of_several_segments_is_one_address() {
+        let prism: syn::ItemStruct =
+            syn::parse2(expand(quote! { prism @code/parse_tree })).expect("a struct");
+        assert_eq!(prism.ident.to_string(), "ParseTree");
+        assert!(expand(quote! { prism @code/parse_tree })
+            .to_string()
+            .contains("\"@code/parse_tree\""));
+        let grammar = expand(quote! { grammar @code/mirror("mirror") { } }).to_string();
+        assert!(grammar.contains("\"@code/mirror\""), "{grammar}");
+    }
+
+    /// A grammar without a body is the same struct as one with an empty one.
+    #[test]
+    fn a_grammar_body_is_optional() {
+        assert_eq!(
+            expand(quote! { grammar @bare }).to_string(),
+            expand(quote! { grammar @bare { } }).to_string()
+        );
+    }
+
+    #[test]
+    fn a_variant_takes_several_arguments() {
+        let e: syn::ItemEnum =
+            syn::parse2(expand(quote! { type pair = both(u32, u64) | none })).expect("an enum");
+        let both = e.variants.iter().find(|v| v.ident == "Both").unwrap();
+        assert_eq!(both.fields.len(), 2);
     }
 }

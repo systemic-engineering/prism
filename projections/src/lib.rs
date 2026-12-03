@@ -208,14 +208,21 @@ pub fn derive_prism(input: TokenStream) -> TokenStream {
 /// pub struct Parse;
 /// ```
 #[proc_macro_derive(Lambda, attributes(oid))]
+// coverage: skip-start(feature: #[derive(Lambda)] expands to prismqueer::lambda, which only prismqueer's `lambda` feature builds, and coverage builds lapack,fate; its expansion is `lambda`, tested below)
 pub fn derive_lambda(input: TokenStream) -> TokenStream {
     let input = parse_macro_input!(input as DeriveInput);
+    TokenStream::from(lambda(&input))
+}
+// coverage: skip-end
+
+/// `#[derive(Lambda)]`'s expansion.
+fn lambda(input: &DeriveInput) -> proc_macro2::TokenStream {
     let name = &input.ident;
     let (impl_generics, ty_generics, where_clause) = input.generics.split_for_impl();
 
-    let oid_name = extract_oid_name(&input, "Lambda");
+    let oid_name = extract_oid_name(input, "Lambda");
 
-    let expanded = quote! {
+    quote! {
         impl #impl_generics prismqueer::Addressable for #name #ty_generics #where_clause {
             fn oid(&self) -> prismqueer::Oid {
                 prismqueer::Oid::hash(&prismqueer::Scope::public(), #oid_name.as_bytes())
@@ -236,9 +243,7 @@ pub fn derive_lambda(input: TokenStream) -> TokenStream {
         }
 
         impl<__LambdaT: Clone + PartialEq> prismqueer::lambda::Composable<__LambdaT> for #name #ty_generics #where_clause {}
-    };
-
-    TokenStream::from(expanded)
+    }
 }
 
 fn extract_oid_name(input: &DeriveInput, derive_name: &str) -> String {
@@ -278,6 +283,7 @@ fn extract_annotated_fields(input: &DeriveInput) -> Vec<AnnotatedField> {
     for field in fields {
         let ident = match &field.ident {
             Some(id) => id.clone(),
+            // coverage: skip(unreachable: every field of Fields::Named has an ident)
             None => continue,
         };
 
@@ -336,6 +342,7 @@ fn is_option_type(ty: &Type) -> bool {
     if let Type::Path(type_path) = ty {
         if let Some(segment) = type_path.path.segments.last() {
             return segment.ident == "Option";
+            // coverage: skip(unreachable: a Type::Path syn parses has at least one segment)
         }
     }
     false
@@ -346,6 +353,7 @@ fn is_vec_type(ty: &Type) -> bool {
     if let Type::Path(type_path) = ty {
         if let Some(segment) = type_path.path.segments.last() {
             return segment.ident == "Vec";
+            // coverage: skip(unreachable: a Type::Path syn parses has at least one segment)
         }
     }
     false
@@ -360,6 +368,7 @@ fn extract_inner_type(ty: &Type) -> Option<&Type> {
                     return Some(inner);
                 }
             }
+            // coverage: skip(unreachable: a Type::Path syn parses has at least one segment)
         }
     }
     None
@@ -373,6 +382,7 @@ fn to_pascal_case(s: &str) -> String {
             let mut chars = part.chars();
             match chars.next() {
                 Some(c) => c.to_uppercase().to_string() + chars.as_str(),
+                // coverage: skip(unreachable: the filter above keeps non-empty parts only)
                 None => String::new(),
             }
         })
@@ -602,5 +612,174 @@ fn generate_optic_fields(
                 &FIELDS
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use syn::parse_quote;
+
+    fn annotated(input: &DeriveInput) -> Vec<(String, &'static str)> {
+        extract_annotated_fields(input)
+            .iter()
+            .map(|f| {
+                let kind = match f.kind {
+                    FieldKind::Lens => "lens",
+                    FieldKind::Prism => "prism",
+                    FieldKind::Traversal => "traversal",
+                    FieldKind::Iso => "iso",
+                };
+                (f.ident.to_string(), kind)
+            })
+            .collect()
+    }
+
+    fn field(name: &str, ty: Type, kind: FieldKind) -> AnnotatedField {
+        AnnotatedField {
+            ident: format_ident!("{}", name),
+            ty,
+            kind,
+        }
+    }
+
+    #[test]
+    fn lambda_expands_to_the_oid_and_the_lambda_impls() {
+        let input: DeriveInput = parse_quote! {
+            #[oid("@parse")]
+            pub struct Parse;
+        };
+        let out = lambda(&input).to_string();
+        assert!(out.contains("\"@parse\""), "{out}");
+        assert!(out.contains("prismqueer :: Addressable for Parse"), "{out}");
+        assert!(out.contains("prismqueer :: lambda :: Composable"), "{out}");
+    }
+
+    #[test]
+    #[should_panic(expected = "value must start with '@', got: \"parse\"")]
+    fn an_oid_without_its_at_is_refused() {
+        let input: DeriveInput = parse_quote! {
+            #[oid("parse")]
+            pub struct Parse;
+        };
+        extract_oid_name(&input, "Lambda");
+    }
+
+    #[test]
+    #[should_panic(expected = "#[derive(Prism)] requires #[oid(\"@name\")] attribute")]
+    fn a_missing_oid_is_refused() {
+        let input: DeriveInput = parse_quote! {
+            pub struct Parse;
+        };
+        extract_oid_name(&input, "Prism");
+    }
+
+    /// An `oid` that isn't `#[oid("…")]` names nothing, so the derive
+    /// asks for one; other attributes are passed over.
+    #[test]
+    fn an_oid_that_is_not_a_string_literal_is_missing() {
+        let found: DeriveInput = parse_quote! {
+            #[allow(dead_code)]
+            #[oid("@found")]
+            pub struct Found;
+        };
+        assert_eq!(extract_oid_name(&found, "Prism"), "@found");
+        let malformed: [DeriveInput; 3] = [
+            parse_quote! { #[oid(42)] pub struct Number; },
+            parse_quote! { #[oid(found)] pub struct Path; },
+            parse_quote! { #[oid = "@found"] pub struct NameValue; },
+        ];
+        for input in malformed {
+            let refused = std::panic::catch_unwind(|| extract_oid_name(&input, "Prism"))
+                .expect_err("refused");
+            let message = refused.downcast_ref::<String>().expect("a message");
+            assert_eq!(
+                message,
+                "#[derive(Prism)] requires #[oid(\"@name\")] attribute"
+            );
+        }
+    }
+
+    #[test]
+    #[should_panic(expected = "#[lens] on field `note`: Lens is total, but Option<T> is partial")]
+    fn a_lens_on_an_option_is_refused() {
+        validate_annotations(&[field("note", parse_quote!(Option<u8>), FieldKind::Lens)]);
+    }
+
+    /// Only named fields carry optics, and only the bare annotations name
+    /// one: `#[prism(inner)]` and `#[prism = "…"]` don't.
+    #[test]
+    fn only_named_fields_with_a_bare_annotation_are_optics() {
+        let tuple: DeriveInput = parse_quote! { struct T(#[lens] u8); };
+        assert!(annotated(&tuple).is_empty());
+        let sum: DeriveInput = parse_quote! { enum E { A } };
+        assert!(annotated(&sum).is_empty());
+        let named: DeriveInput = parse_quote! {
+            struct N {
+                #[lens] a: u8,
+                #[prism] b: Option<u8>,
+                #[prism(inner)] c: u8,
+                #[prism = "x"] d: u8,
+                #[traversal] e: Vec<u8>,
+                #[iso] f: u8,
+                g: u8,
+            }
+        };
+        assert_eq!(
+            annotated(&named),
+            [
+                ("a".to_string(), "lens"),
+                ("b".to_string(), "prism"),
+                ("e".to_string(), "traversal"),
+                ("f".to_string(), "iso"),
+            ]
+        );
+    }
+
+    #[test]
+    fn types_that_are_not_paths_are_neither_option_nor_vec() {
+        let reference: Type = parse_quote!(&u8);
+        let array: Type = parse_quote!([u8; 4]);
+        assert!(!is_option_type(&reference));
+        assert!(!is_vec_type(&array));
+        assert!(extract_inner_type(&reference).is_none());
+        let bare: Type = parse_quote!(u8);
+        assert!(extract_inner_type(&bare).is_none());
+        let lifetime: Type = parse_quote!(Cow<'static, str>);
+        assert!(extract_inner_type(&lifetime).is_none());
+    }
+
+    /// A prism on a generic type that isn't Option, a prism on a
+    /// non-generic type, and a traversal that isn't over a Vec: each
+    /// still gets its accessor, over the field as it is.
+    #[test]
+    fn accessors_for_fields_that_are_not_option_or_vec() {
+        let name = format_ident!("S");
+        let out = generate_accessors(
+            &name,
+            &[
+                field("boxed", parse_quote!(Box<u8>), FieldKind::Prism),
+                field("plain", parse_quote!(u8), FieldKind::Prism),
+                field("one", parse_quote!(u8), FieldKind::Traversal),
+            ],
+        )
+        .to_string();
+        assert!(
+            out.contains("pub fn extract (source : & S) -> Option < & Box < u8 > >"),
+            "{out}"
+        );
+        assert!(
+            out.contains("pub fn extract (source : & S) -> Option < & u8 >"),
+            "{out}"
+        );
+        assert!(
+            out.contains("pub fn traverse (source : & S) -> & u8"),
+            "{out}"
+        );
+        assert!(
+            out.contains("BoxedPrism") && out.contains("PlainPrism"),
+            "{out}"
+        );
+        assert!(out.contains("OneTraversal"), "{out}");
     }
 }
