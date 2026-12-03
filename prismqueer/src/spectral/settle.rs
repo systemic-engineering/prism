@@ -240,6 +240,7 @@ pub fn settle(
     }
     let eigen = match Eigen::of(graph) {
         Ok(e) => e,
+        // coverage: skip(environment: Eigen::of refuses only when LAPACK fails on a finite symmetric Laplacian, or when its error can't resolve the gap 1/(n(n−1)) (n past about 5·10⁴ vertices) or disagrees with the exact component count; `kernel`'s refusals are tested directly)
         Err(wall) => return Imperfect::Failure(wall, Tail::total()),
     };
     let mut psi = Vec::with_capacity(eigen.vertices.len());
@@ -300,7 +301,7 @@ fn harmonic_dimension(graph: &Graph) -> Option<usize> {
 mod tests {
     use super::*;
     use crate::spectral::join::graph_from_edges;
-    use crate::spectral::tension::{detect_tensions, TensionKind};
+    use crate::spectral::tension::{detect_tensions, Tension, TensionKind};
 
     const EPS: Noise = Noise(1e-6);
 
@@ -360,6 +361,46 @@ mod tests {
             kernel(&[0.3, 1.0], 1, 2),
             Err(Wall::Unseparated { components: 1 })
         );
+        // More components than eigenvalues: nothing to certify.
+        assert_eq!(
+            kernel(&[0.0], 2, 1),
+            Err(Wall::Unseparated { components: 2 })
+        );
+    }
+
+    /// Every eigenvalue is the kernel (no edges): no gap to clear.
+    #[test]
+    fn an_all_kernel_spectrum_is_certified() {
+        assert_eq!(kernel(&[0.0, 0.0, 0.0], 3, 3), Ok(3));
+        // Two vertices, a self-loop each: a loop has no coboundary, so L = 0.
+        let edgeless = graph_from_edges(&[(0, 0), (1, 1)]);
+        let r = settle(&edgeless, &section(&[3.0, -1.0]), Time(5.0), EPS);
+        assert!(
+            matches!(&r, Imperfect::Success(s) if close(&values(s, 2), &[3.0, -1.0])),
+            "{r:?}"
+        );
+    }
+
+    /// A time or a resolution that isn't a finite non-negative (time) or
+    /// positive (resolution) number is refused before anything is measured.
+    #[test]
+    fn a_bad_time_or_resolution_fails_closed() {
+        let g = path_centered_at_1();
+        let s = section(&[1.0, 0.0, 0.0]);
+        for (t, eps) in [
+            (f64::NAN, 1e-6),
+            (f64::INFINITY, 1e-6),
+            (-1.0, 1e-6),
+            (1.0, f64::NAN),
+            (1.0, 0.0),
+            (1.0, -1e-6),
+        ] {
+            let r = settle(&g, &s, Time(t), Noise(eps));
+            assert!(
+                matches!(&r, Imperfect::Failure(Wall::NonFinite, motion) if motion.opaque),
+                "t {t}, eps {eps}: {r:?}"
+            );
+        }
     }
 
     // --- Loop 1: where the recursion stops moving ---
@@ -367,35 +408,33 @@ mod tests {
     #[test]
     fn harmonic_start_is_success() {
         let g = path_centered_at_1();
-        match settle(&g, &section(&[2.0, 2.0, 2.0]), Time(1.0), EPS) {
-            Imperfect::Success(s) => assert!(close(&values(&s, 3), &[2.0, 2.0, 2.0])),
-            other => panic!("expected Success, got {other:?}"),
-        }
+        let r = settle(&g, &section(&[2.0, 2.0, 2.0]), Time(1.0), EPS);
+        assert!(
+            matches!(&r, Imperfect::Success(s) if close(&values(s, 3), &[2.0, 2.0, 2.0])),
+            "expected Success, got {r:?}"
+        );
     }
 
     #[test]
     fn connected_graph_settles_to_the_mean_and_reports_what_faded() {
         let g = path_centered_at_1();
-        match settle(&g, &section(&[3.0, 0.0, 0.0]), Time(100.0), EPS) {
-            Imperfect::Partial(s, motion) => {
-                assert!(motion.settled(), "nothing should still be moving");
-                assert!(!motion.faded.is_empty(), "the non-harmonic detail faded");
-                assert!(close(&values(&s, 3), &[1.0, 1.0, 1.0]));
-            }
-            other => panic!("expected Partial, got {other:?}"),
-        }
+        let r = settle(&g, &section(&[3.0, 0.0, 0.0]), Time(100.0), EPS);
+        assert!(r.is_partial(), "expected Partial, got {r:?}");
+        let motion = r.loss();
+        let s = r.ok().expect("a Partial carries its value");
+        assert!(motion.settled(), "nothing should still be moving");
+        assert!(!motion.faded.is_empty(), "the non-harmonic detail faded");
+        assert!(close(&values(&s, 3), &[1.0, 1.0, 1.0]));
     }
 
     #[test]
     fn short_flow_says_i_dont_know_yet() {
         let g = path_centered_at_1();
-        match settle(&g, &section(&[3.0, 0.0, 0.0]), Time(0.01), EPS) {
-            Imperfect::Partial(_, motion) => {
-                assert!(!motion.settled(), "the recursion is still moving");
-                assert!(!motion.moving.is_empty());
-            }
-            other => panic!("expected Partial, got {other:?}"),
-        }
+        let r = settle(&g, &section(&[3.0, 0.0, 0.0]), Time(0.01), EPS);
+        assert!(r.is_partial(), "expected Partial, got {r:?}");
+        let motion = r.loss();
+        assert!(!motion.settled(), "the recursion is still moving");
+        assert!(!motion.moving.is_empty());
     }
 
     #[test]
@@ -418,35 +457,38 @@ mod tests {
     fn settled_dimension_agrees_with_tension_components() {
         // Two instruments, one fact: dim ker L == number of components.
         let g = graph_from_edges(&[(0, 1), (2, 3), (4, 5)]);
-        let components = detect_tensions(&g)
-            .ok()
-            .expect("tension measured")
-            .into_iter()
-            .find_map(|t| match t.kind {
-                TensionKind::Disconnection { component_count } => Some(component_count),
-                _ => None,
-            })
-            .expect("disconnection reported");
-        assert_eq!(harmonic_dimension(&g), Some(components));
-        assert_eq!(components, 3);
+        let tensions = detect_tensions(&g).ok().expect("tension measured");
+        assert!(
+            matches!(
+                tensions.as_slice(),
+                [Tension {
+                    kind: TensionKind::Disconnection { component_count: 3 },
+                    ..
+                }]
+            ),
+            "disconnection reported, three components: {tensions:?}"
+        );
+        assert_eq!(harmonic_dimension(&g), Some(3));
     }
 
     #[test]
     fn non_finite_input_fails_closed() {
         let g = path_centered_at_1();
-        match settle(&g, &section(&[f64::NAN, 0.0, 0.0]), Time(1.0), EPS) {
-            Imperfect::Failure(Wall::NonFinite, motion) => assert!(motion.opaque),
-            other => panic!("expected Failure(NonFinite), got {other:?}"),
-        }
+        let r = settle(&g, &section(&[f64::NAN, 0.0, 0.0]), Time(1.0), EPS);
+        assert!(
+            matches!(&r, Imperfect::Failure(Wall::NonFinite, motion) if motion.opaque),
+            "expected Failure(NonFinite), got {r:?}"
+        );
     }
 
     #[test]
     fn missing_vertex_fails_closed() {
         let g = path_centered_at_1();
-        match settle(&g, &section(&[1.0, 0.0]), Time(1.0), EPS) {
-            Imperfect::Failure(Wall::Missing(2), motion) => assert!(motion.opaque),
-            other => panic!("expected Failure(Missing(2)), got {other:?}"),
-        }
+        let r = settle(&g, &section(&[1.0, 0.0]), Time(1.0), EPS);
+        assert!(
+            matches!(&r, Imperfect::Failure(Wall::Missing(2), motion) if motion.opaque),
+            "expected Failure(Missing(2)), got {r:?}"
+        );
     }
 
     #[test]
@@ -587,39 +629,29 @@ mod rewiring_property {
         })
     }
 
-    /// Partial((commuting, not), budget): checked `budget` pairs, universal
-    /// claim not settled by sampling. Failure: a counterexample, or the
-    /// instrument could not decide, or the sample was vacuous.
     /// The criterion the sample size counts against (terni 0.8: a count names
     /// its ruler).
     const SAMPLED: &str = "seeded rewiring pairs checked, before against after";
 
-    fn sampled(budget: usize) -> Readings<usize, &'static str> {
-        Readings::one(budget, SAMPLED)
-    }
-
-    fn check(budget: usize) -> Imperfect<(usize, usize), String, Readings<usize, &'static str>> {
+    /// (commuting, not) over `budget` seeded pairs: the universal claim is
+    /// not settled by sampling, so the count is read under its ruler. A
+    /// counterexample, an undecided instrument or a vacuous sample (no
+    /// nontrivial commuting pair, or no non-commuting one) fails the test.
+    fn check(budget: usize) -> ((usize, usize), Readings<usize, &'static str>) {
         let (mut commuting, mut not, mut nontrivial) = (0, 0, 0);
         for seed in 0..budget as u64 {
             let r = seeded(seed);
-            let by_graph = match Dissonance::of(&r.before, &r.after) {
-                Imperfect::Success(cs) => cs.spectrum.is_empty(),
-                other => {
-                    return Imperfect::Failure(
-                        format!("seed {seed}: instrument undecided: {other:?}"),
-                        sampled(budget),
-                    )
-                }
-            };
+            let verdict = Dissonance::of(&r.before, &r.after);
+            assert!(
+                matches!(verdict, Imperfect::Success(_)),
+                "seed {seed}: instrument undecided: {verdict:?}"
+            );
+            let by_graph = verdict.ok().expect("a Success").spectrum.is_empty();
             let by_execution = flows_commute(&r);
-            if by_graph != by_execution {
-                return Imperfect::Failure(
-                    format!(
-                        "seed {seed}: graph says {by_graph}, execution says {by_execution}: {r:?}"
-                    ),
-                    sampled(budget),
-                );
-            }
+            assert_eq!(
+                by_graph, by_execution,
+                "seed {seed}: the graph's verdict against execution's: {r:?}"
+            );
             if by_graph {
                 commuting += 1;
                 // Trivially commuting: two vertices (one possible graph) or identical graphs.
@@ -631,13 +663,11 @@ mod rewiring_property {
             }
         }
         eprintln!("commuting={commuting} (nontrivial={nontrivial}), not={not}");
-        if nontrivial == 0 || not == 0 {
-            return Imperfect::Failure(
-                format!("vacuous: nontrivial commuting={nontrivial}, not={not}"),
-                sampled(budget),
-            );
-        }
-        Imperfect::Partial((commuting, not), sampled(budget))
+        assert!(
+            nontrivial > 0 && not > 0,
+            "vacuous: nontrivial commuting={nontrivial}, not={not}"
+        );
+        ((commuting, not), Readings::one(budget, SAMPLED))
     }
 
     #[test]
@@ -651,16 +681,11 @@ mod rewiring_property {
 
     #[test]
     fn graph_commutator_and_execution_order_agree() {
-        match check(BUDGET) {
-            Imperfect::Partial((commuting, not), sampled) => {
-                assert_eq!(sampled.sum_under(&SAMPLED), Some(commuting + not));
-                eprintln!(
-                    "agreed on {} pairs: {commuting} commuting, {not} not",
-                    commuting + not
-                );
-            }
-            Imperfect::Failure(why, _) => panic!("falsified: {why}"),
-            Imperfect::Success(_) => unreachable!("sampling never proves a universal claim"),
-        }
+        let ((commuting, not), sampled) = check(BUDGET);
+        assert_eq!(sampled.sum_under(&SAMPLED), Some(commuting + not));
+        eprintln!(
+            "agreed on {} pairs: {commuting} commuting, {not} not",
+            commuting + not
+        );
     }
 }
