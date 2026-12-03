@@ -59,6 +59,7 @@ pub fn decode_base64(text: &str) -> Result<Vec<u8>, NoteError> {
     // that a checked property here rather than a reading of base64ct.
     let bytes = Base64::decode_vec(text).map_err(|_| NoteError::Base64)?;
     if Base64::encode_string(&bytes) != text {
+        // coverage: skip(unreachable: base64ct decodes canonical text only, so the re-encoding is the input; the round trip checks that reading of base64ct, not an input a test can build)
         return Err(NoteError::Base64);
     }
     Ok(bytes)

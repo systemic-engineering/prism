@@ -298,6 +298,39 @@ fn the_or_mutant_still_reads_the_signatures() {
     assert!(verify(&strangers, &keys()).is_err());
 }
 
+// ── Signatures of the wrong length ─────────────────────────────────────────────────
+
+#[test]
+fn an_ed25519_signature_of_the_wrong_length_is_not_a_signature() {
+    let key = keys().ed25519;
+    let message = text();
+    let signature = log_keys().0.sign(message.as_bytes());
+    assert!(key.verify(message.as_bytes(), &signature));
+    assert!(!key.verify(message.as_bytes(), &signature[..63]));
+    let mut long = signature.clone();
+    long.push(0);
+    assert!(!key.verify(message.as_bytes(), &long));
+    assert!(!key.verify(message.as_bytes(), &[]));
+}
+
+#[test]
+fn an_mldsa44_cosignature_of_the_wrong_length_is_not_a_cosignature() {
+    let key = keys().mldsa44;
+    let (size, root) = tree();
+    let cosignature = log_keys().1.cosignature(ORIGIN, size, &root, TIME);
+    assert_eq!(key.verify(&checkpoint(), &cosignature), Some(TIME));
+    assert_eq!(
+        key.verify(&checkpoint(), &cosignature[..cosignature.len() - 1]),
+        None
+    );
+    let mut long = cosignature.clone();
+    long.push(0);
+    assert_eq!(key.verify(&checkpoint(), &long), None);
+    for len in [0, 8, 8 + MLDSA44_SIGNATURE - 1] {
+        assert_eq!(key.verify(&checkpoint(), &vec![0; len]), None);
+    }
+}
+
 // ── The MCP crate's vector ─────────────────────────────────────────────────────────
 
 /// docs/spec/mcp-vectors/checkpoint.json is this file's AND checkpoint, as
