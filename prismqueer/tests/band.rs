@@ -4,7 +4,7 @@
 
 #![cfg(feature = "lapack")]
 
-use prismqueer::band::{zeros, Band, Fork, ScaleLaw, Verdict};
+use prismqueer::band::{zeros, Band, Fork, Machine, ScaleLaw, Verdict};
 use prismqueer::field::Ratio;
 
 fn tenth_power(e: u32) -> Ratio {
@@ -89,6 +89,7 @@ fn bands_compose_coarsest_within_a_law_and_fork_across_laws() {
     let a = Band::new(tenth_power(12), tenth_power(6), ScaleLaw::Absolute).unwrap();
     let b = Band::new(tenth_power(9), tenth_power(9), ScaleLaw::Absolute).unwrap();
     let c = a.coarsest(&b).expect("same law");
+    assert_eq!(b.coarsest(&a), Ok(c.clone()), "coarsest commutes");
     assert_eq!(
         c,
         Band::new(tenth_power(12), tenth_power(6), ScaleLaw::Absolute).unwrap(),
@@ -149,4 +150,17 @@ fn the_coincidence_band_is_one_epsilon() {
     assert_eq!(b.read(f64::EPSILON.next_up(), 1.0), Verdict::NonZero);
     assert_eq!(b.read(f64::EPSILON, 1e6), Verdict::Zero, "absolute");
     assert_eq!(b.read(1e-9, 1.0), Verdict::NonZero);
+}
+
+/// A machine reads back its architecture and operating system; here is the
+/// build's own.
+#[test]
+fn a_machine_reads_back_its_arch_and_os() {
+    let m = Machine::new("riscv64", "none");
+    assert_eq!((m.arch(), m.os()), ("riscv64", "none"));
+    let here = Machine::here();
+    assert_eq!(
+        (here.arch(), here.os()),
+        (std::env::consts::ARCH, std::env::consts::OS)
+    );
 }

@@ -181,3 +181,18 @@ impl<A: Kind> Modes<A> {
         (0..self.room.dim()).filter_map(move |k| self.vector(k))
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// F64's ring operations are the float's: negation, an integer
+    /// multiple, and one.
+    #[test]
+    fn f64_is_a_coefficient_and_an_entry() {
+        assert_eq!(F64(2.5).neg(), F64(-2.5));
+        assert_eq!(F64(2.5).times(&BigInt::from(-4)), F64(-10.0));
+        assert_eq!(F64::one(&()), F64(1.0));
+        assert_eq!(F64::one(&()).mul(&F64(3.0)), F64(3.0));
+    }
+}

@@ -312,6 +312,34 @@ mod tests {
         [0.0; FEATURE_DIM]
     }
 
+    /// Brainfuck ignores every byte that isn't one of its eight commands.
+    #[test]
+    fn bf_ignores_non_commands() {
+        assert_eq!(bf_execute(b"+x+ +\n.", &[]).0, vec![3]);
+        assert_eq!(bf_execute(b"+++.", &[]).0, bf_execute(b"+a+b+c.", &[]).0);
+    }
+
+    /// An output byte past the five models reads as Abyss, as does no output.
+    #[test]
+    fn decode_output_falls_back_to_abyss() {
+        assert_eq!(FateRuntime::decode_output(&[4]), Model::Fate);
+        assert_eq!(FateRuntime::decode_output(&[5]), Model::Abyss);
+        assert_eq!(FateRuntime::decode_output(&[255]), Model::Abyss);
+        assert_eq!(FateRuntime::decode_output(&[]), Model::Abyss);
+    }
+
+    /// The Defaults are the embedded program, interpreted and compiled.
+    #[test]
+    fn the_defaults_are_the_embedded_runtimes() {
+        let features = zero_features();
+        assert_eq!(FateRuntime::default().program, FateRuntime::new().program);
+        assert_eq!(
+            CompiledFateRuntime.select(Model::Explorer, &features),
+            FateRuntime::default().select(Model::Explorer, &features)
+        );
+        let _: CompiledFateRuntime = Default::default();
+    }
+
     #[test]
     fn runtime_creates_from_embedded_bf() {
         let rt = FateRuntime::new();
@@ -565,12 +593,10 @@ mod tests {
             for &model in &MODELS {
                 let i_result = interpreted.select(model, features);
                 let c_result = compiled.select(model, features);
+                let head = &features[..4];
                 assert_eq!(
-                    i_result,
-                    c_result,
-                    "compiled should match interpreted for {:?} with features {:?}",
-                    model,
-                    &features[..4]
+                    i_result, c_result,
+                    "compiled should match interpreted for {model:?} with features {head:?}"
                 );
             }
         }

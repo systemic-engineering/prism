@@ -226,11 +226,10 @@ mod tests {
         let mut delta = [[0.0f64; FEATURE_DIM]; FEATURE_DIM];
         delta[0][0] = 3.0;
         delta[0][1] = 4.0;
-        let loss = ManifoldLoss { delta };
+        let frobenius = ManifoldLoss { delta }.total();
         assert!(
-            (loss.total() - 5.0).abs() < 1e-12,
-            "Frobenius should be 5.0, got {}",
-            loss.total()
+            (frobenius - 5.0).abs() < 1e-12,
+            "Frobenius should be 5.0, got {frobenius}"
         );
     }
 
@@ -253,11 +252,41 @@ mod tests {
         for &d in ACTIVE.iter() {
             delta2[d][d] = 2.0;
         }
-        let loss2 = ManifoldLoss { delta: delta2 };
+        let trace = ManifoldLoss { delta: delta2 }.active_trace();
         assert!(
-            (loss2.active_trace() - 12.0).abs() < 1e-12,
-            "active_trace should be 12.0 (6 × 2.0), got {}",
-            loss2.active_trace()
+            (trace - 12.0).abs() < 1e-12,
+            "active_trace should be 12.0 (6 × 2.0), got {trace}"
         );
+    }
+
+    /// The dark trace counts only the dark diagonal: the mirror of the
+    /// active one.
+    #[test]
+    fn dark_trace_only_counts_dark_dims() {
+        let mut delta = [[0.0f64; FEATURE_DIM]; FEATURE_DIM];
+        for &d in ACTIVE.iter() {
+            delta[d][d] = 10.0;
+        }
+        for &d in DARK.iter() {
+            delta[d][d] = 0.5;
+        }
+        delta[ACTIVE[0]][DARK[0]] = 7.0; // off the diagonal: not a trace
+        let loss = ManifoldLoss { delta };
+        assert_eq!(loss.dark_trace(), 5.0);
+        assert_eq!(loss.active_trace(), 60.0);
+    }
+
+    /// The default loss is the zero loss; the total loss is infinite in
+    /// every entry.
+    #[test]
+    fn default_is_zero_and_total_is_infinite_everywhere() {
+        assert!(ManifoldLoss::default().is_zero());
+        assert_eq!(
+            ManifoldLoss::default().delta,
+            <ManifoldLoss as Loss>::zero().delta
+        );
+        let total = <ManifoldLoss as Loss>::total();
+        assert!(total.delta.iter().flatten().all(|&x| x == f64::INFINITY));
+        assert!(!total.is_zero());
     }
 }

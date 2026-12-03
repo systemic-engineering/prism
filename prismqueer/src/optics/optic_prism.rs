@@ -251,5 +251,12 @@ mod tests {
         let a = circle_prism();
         let b = OpticPrism::new(square_match, square_extract, square_review);
         assert_ne!(a.oid(), b.oid());
+        // and the square prism is a prism: it matches, extracts and reviews
+        // its own case, and passes the other by.
+        assert!(b.matches(&Shape::Square(2)) && !b.matches(&Shape::Circle(2)));
+        assert_eq!(b.extract(&Shape::Square(2)), Some(2));
+        assert_eq!(b.extract(&Shape::Circle(2)), None);
+        assert_eq!(square_extract(&Shape::Circle(2)), -1);
+        assert_eq!(b.review(3), Shape::Square(3));
     }
 }
