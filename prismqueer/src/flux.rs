@@ -813,7 +813,57 @@ pub mod pillar {
 
     #[cfg(test)]
     mod engine_tests {
-        use super::{mutate, Sample};
+        use super::{mutate, steer, Budget, Patience, Sample, Stop, Take};
+        use crate::oid::{Addressable, Oid, Scope};
+        use crate::time::Touches;
+
+        /// The bias seam holds the distribution it is given.
+        #[test]
+        fn set_bias_holds_the_distribution() {
+            let mut s = Sample::from_bytes(vec![1, 2, 3]);
+            assert_eq!(s.bias, None);
+            s.set_bias(&[0.1, 0.2, 0.3, 0.2, 0.2]);
+            assert_eq!(s.bias, Some([0.1, 0.2, 0.3, 0.2, 0.2]));
+        }
+
+        /// A range with nothing above its minimum draws the minimum and
+        /// consumes nothing.
+        #[test]
+        fn an_empty_or_reversed_range_draws_its_minimum_and_consumes_nothing() {
+            let mut s = Sample::from_bytes(vec![9; 8]);
+            assert_eq!(s.draw_integer(5, 5), 5);
+            assert_eq!(s.draw_integer(7, 3), 7);
+            assert_eq!(s.depth(), 0);
+        }
+
+        /// A take is the address of the bytes consumed, and touches nothing.
+        #[test]
+        fn a_take_is_its_address_and_touches_nothing() {
+            let t = Take::of(b"consumed");
+            assert_eq!(t.oid(), Oid::hash(&Scope::public(), b"consumed"));
+            assert!(t.reads().is_empty() && t.writes().is_empty());
+        }
+
+        /// Mutating an empty buffer draws a fresh byte.
+        #[test]
+        fn mutating_nothing_draws_one_byte() {
+            let mut rng = Sample::from_bytes(b"engine_tests::empty".to_vec());
+            assert_eq!(mutate(&[], &mut rng).len(), 1);
+        }
+
+        /// With no seed there is nothing to mutate: the search stops at once,
+        /// having seen nothing, a budget stop.
+        #[test]
+        fn steer_with_no_seed_stops_at_once() {
+            let at = |v: &u64| Oid::hash(&Scope::public(), &v.to_le_bytes());
+            let r = steer::<u64, u64>(Vec::new(), Budget(10), Patience(3), |v| *v, |_| true, at);
+            assert!(r.is_partial(), "{r:?}");
+            let steered = r.ok().expect("a Partial carries its value");
+            assert_eq!(
+                (steered.best, steered.best_score, steered.stop),
+                (None, None, Stop::Budget)
+            );
+        }
 
         #[test]
         fn a_mutation_flips_exactly_one_bit_and_not_only_the_low_one() {

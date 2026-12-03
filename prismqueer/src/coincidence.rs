@@ -254,9 +254,6 @@ pub struct Detector<const N: usize> {
 /// Default vector space dimension for canonical detectors.
 const DEFAULT_DIMENSION: usize = 16;
 
-/// Threshold below which agreement is considered fragile.
-const FRAGILE_THRESHOLD: f64 = 1e-6;
-
 impl<const N: usize> Detector<N> {
     /// Canonical detector: N deterministic orthogonal projections
     /// derived from SHA-256 seeds.
@@ -285,32 +282,21 @@ impl<const N: usize> Detector<N> {
         let mut eigenvalue_bytes = Vec::new();
         eigenvalue_bytes.extend_from_slice(b"coincidence:");
         eigenvalue_bytes.extend_from_slice(&(N as u64).to_le_bytes());
-        let mut min_magnitude = f64::MAX;
-
         for p in &self.projections {
             let focus_sv = match p.apply(&state) {
                 Ok(f) => f,
+                // coverage: skip(unreachable: the state is encoded in the detector's space, and every projection was derived in it, so apply never sees another space)
                 Err(_) => return DetectionResult::Zero,
             };
             if focus_sv.is_zero() {
                 return DetectionResult::Disagree;
             }
-
-            let coefficients: Vec<f64> = labels.iter().map(|l| focus_sv.get(l)).collect();
-            let norm = coefficients.iter().map(|c| c * c).sum::<f64>().sqrt();
-            if norm < min_magnitude {
-                min_magnitude = norm;
-            }
-
             eigenvalue_bytes.extend_from_slice(&focus_sv.dense_bytes(&labels));
         }
 
-        if min_magnitude.abs() < FRAGILE_THRESHOLD {
-            // Fragile but still agreed -- eigenvalue is present
-            DetectionResult::Agreed(hex::encode(&eigenvalue_bytes))
-        } else {
-            DetectionResult::Agreed(hex::encode(&eigenvalue_bytes))
-        }
+        // Agreed however small the smallest focus: a fragile agreement still
+        // carries its eigenvalue.
+        DetectionResult::Agreed(hex::encode(&eigenvalue_bytes))
     }
 }
 
@@ -508,6 +494,70 @@ impl<const N: usize> std::fmt::Display for Detector<N> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn labels(n: usize) -> Vec<String> {
+        (0..n).map(|i| format!("d{i}")).collect()
+    }
+
+    /// A vector too small to have a direction can't be normalized, and the
+    /// zero vector has no rank-1 projection.
+    #[test]
+    fn a_vanishing_vector_has_no_projection() {
+        let tiny = StateVector::from_entries("s", [("d0".to_string(), 1e-20)]);
+        assert!(!tiny.is_zero());
+        assert_eq!(tiny.normalize(), Err(CoincidenceError::ZeroVector));
+        assert!(matches!(
+            Projection::rank1(&tiny, labels(2)),
+            Err(CoincidenceError::ZeroVector)
+        ));
+        assert!(matches!(
+            Projection::rank1(&StateVector::zero("s"), labels(2)),
+            Err(CoincidenceError::ZeroVector)
+        ));
+    }
+
+    /// A rank-1 projection along d0 alone: one entry, and a label the vector
+    /// lacks contributes nothing.
+    #[test]
+    fn a_projection_along_one_label_has_one_entry() {
+        let v = StateVector::from_entries("s", [("d0".to_string(), 3.0)]);
+        let p = Projection::rank1(&v, labels(2)).expect("a direction");
+        assert_eq!(p.entries.len(), 1);
+        assert_eq!(p.entries[&("d0".to_string(), "d0".to_string())], 1.0);
+    }
+
+    /// A projection applies only in its own space.
+    #[test]
+    fn a_projection_refuses_another_space() {
+        let v = StateVector::from_entries("s", [("d0".to_string(), 1.0)]);
+        let p = Projection::rank1(&v, labels(1)).expect("a direction");
+        let elsewhere = StateVector::from_entries("t", [("d0".to_string(), 1.0)]);
+        assert_eq!(
+            p.apply(&elsewhere).map(|_| ()),
+            Err(CoincidenceError::SpaceMismatch {
+                expected: "s".to_string(),
+                got: "t".to_string(),
+            })
+        );
+    }
+
+    /// A projection whose direction the data has no part in sends it to
+    /// zero: the projections disagree, and there is no coincidence.
+    #[test]
+    fn a_projection_orthogonal_to_the_data_disagrees() {
+        let off = StateVector::from_entries("content", [("z".to_string(), 1.0)]);
+        let detector: Detector<2> = Detector {
+            projections: vec![
+                Projection::from_seed("coincidence:projection:0:2", "content", 16).expect("seeded"),
+                Projection::rank1(&off, vec!["z".to_string()]).expect("a direction"),
+            ],
+            space: "content".to_string(),
+        };
+        assert!(matches!(
+            detector.detect(b"hello"),
+            DetectionResult::Disagree
+        ));
+    }
 
     #[test]
     fn canonical_hash_deterministic() {
@@ -732,11 +782,8 @@ mod tests {
         let detector: Detector<3> = Detector::canonical("content", 16);
         let metal = detector.to_metal();
         // N=3 projections × 16 dimensions should produce a bounded program
-        assert!(
-            metal.program().len() < 1000,
-            "program should be compact: {}",
-            metal.program().len()
-        );
+        let len = metal.program().len();
+        assert!(len < 1000, "program should be compact: {len}");
     }
 
     #[test]
