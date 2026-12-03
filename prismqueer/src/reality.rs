@@ -47,18 +47,12 @@ mod tests {
     fn reality_fractured_composes_disconnected_shards() {
         let shards: Vec<Shard<&[u8]>> = vec![Shard::new(b"a"), Shard::new(b"b")];
         let reality: Reality<&[u8]> = Reality::Fractured(shards);
-        match reality {
-            Reality::Fractured(v) => assert_eq!(v.len(), 2),
-            _ => panic!("expected Fractured"),
-        }
+        assert!(matches!(&reality, Reality::Fractured(v) if v.len() == 2));
     }
 
     #[test]
     fn reality_settled_composes_crystal() {
         let reality: Reality<&[u8]> = Reality::Settled(Crystal::new(b"c"));
-        match reality {
-            Reality::Settled(_) => {}
-            _ => panic!("expected Settled"),
-        }
+        assert!(matches!(reality, Reality::Settled(_)));
     }
 }

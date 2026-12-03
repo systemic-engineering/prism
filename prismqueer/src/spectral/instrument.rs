@@ -598,19 +598,27 @@ mod certify_tests {
     #[test]
     fn a_kernel_mode_that_is_not_zero_is_partial_not_a_guess() {
         let s = 3f64.sqrt();
-        match certify(&[-s, -s, 0.0, 0.3, s, s], 2, 3, 6) {
-            Imperfect::Partial(2, ambiguous) => assert_eq!(ambiguous, Located::new(vec![0.3])),
-            other => panic!("expected Partial(2, [0.3]), got {other:?}"),
-        }
+        assert_eq!(
+            certify(&[-s, -s, 0.0, 0.3, s, s], 2, 3, 6),
+            Imperfect::Partial(2, Located::new(vec![0.3]))
+        );
     }
 
     #[test]
     fn a_mode_inside_the_proven_gap_is_partial() {
         // n = 3: every non-kernel |eigenvalue| of D is at least 1/sqrt(6).
-        match certify(&[0.0, 0.0, 0.01, 2.0], 2, 3, 4) {
-            Imperfect::Partial(2, ambiguous) => assert_eq!(ambiguous, Located::new(vec![0.01])),
-            other => panic!("expected Partial(2, [0.01]), got {other:?}"),
-        }
+        assert_eq!(
+            certify(&[0.0, 0.0, 0.01, 2.0], 2, 3, 4),
+            Imperfect::Partial(2, Located::new(vec![0.01]))
+        );
+    }
+
+    /// Under two vertices there is no proven gap (it is infinite): a lone
+    /// zero mode is certified, and so is an empty spectrum.
+    #[test]
+    fn under_two_vertices_the_kernel_is_all_there_is() {
+        assert_eq!(certify(&[0.0], 1, 1, 1), Imperfect::Success(1));
+        assert_eq!(certify(&[], 0, 0, 0), Imperfect::Success(0));
     }
 
     // The fixtures below sit on the thresholds, not far from them. Scale and

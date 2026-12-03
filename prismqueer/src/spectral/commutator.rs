@@ -143,10 +143,12 @@ mod tests {
     /// `[L_A, L_A] = L_A L_A - L_A L_A = 0`. Self-commutator vanishes.
     /// Substrate-reading: composition of A with itself is trivially commutative.
     fn measured(a: &Graph, b: &Graph) -> Dissonance {
-        match Dissonance::of(a, b) {
-            terni::Imperfect::Success(cs) => cs,
-            other => panic!("expected a clean measurement, got {other:?}"),
-        }
+        let r = Dissonance::of(a, b);
+        assert!(
+            matches!(r, terni::Imperfect::Success(_)),
+            "expected a clean measurement, got {r:?}"
+        );
+        r.ok().expect("a Success")
     }
 
     // --- Fail closed, scale-relative, honest about the ambiguous band ---
@@ -157,31 +159,30 @@ mod tests {
             routine: crate::ffi::Routine::Dgesvd,
             info: 7,
         };
-        match read(Err(fault), 1.0) {
-            terni::Imperfect::Failure(Unmeasured(f), _) if f == fault => {}
-            other => panic!("expected Failure(Unmeasured({fault:?})), got {other:?}"),
-        }
+        let r = read(Err(fault), 1.0);
+        assert!(
+            matches!(&r, terni::Imperfect::Failure(Unmeasured(f), _) if *f == fault),
+            "expected Failure(Unmeasured({fault:?})), got {r:?}"
+        );
     }
 
     #[test]
     fn numerical_zero_is_dropped_relative_to_scale() {
         // 1e-10 is noise next to a scale of 1e3 (threshold 1e-9), so it is zero.
-        match read(Ok(vec![1e-10]), 1e3) {
-            terni::Imperfect::Success(cs) => assert!(cs.spectrum.is_empty()),
-            other => panic!("expected Success(empty), got {other:?}"),
-        }
+        let r = read(Ok(vec![1e-10]), 1e3);
+        assert!(
+            matches!(&r, terni::Imperfect::Success(cs) if cs.spectrum.is_empty()),
+            "expected Success(empty), got {r:?}"
+        );
     }
 
     #[test]
     fn ambiguous_singular_values_say_dont_know_yet() {
         // Above numerical zero, below clearly nonzero: carried, not dropped.
-        match read(Ok(vec![1e-8, 2.0]), 1.0) {
-            terni::Imperfect::Partial(cs, ambiguous) => {
-                assert_eq!(cs.spectrum, vec![2.0]);
-                assert_eq!(ambiguous, Located::new(vec![1e-8]));
-            }
-            other => panic!("expected Partial, got {other:?}"),
-        }
+        let r = read(Ok(vec![1e-8, 2.0]), 1.0);
+        assert!(r.is_partial(), "expected Partial, got {r:?}");
+        assert_eq!(r.loss(), Located::new(vec![1e-8]));
+        assert_eq!(r.ok().expect("a Partial").spectrum, vec![2.0]);
     }
 
     #[test]

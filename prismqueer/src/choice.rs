@@ -54,12 +54,10 @@ mod tests {
 
         let choice = Choice::new("observe this");
         let reality = choice.into_reality();
-        match reality {
-            Reality::Fractured(shards) => {
-                assert_eq!(shards.len(), 1);
-                assert_eq!(shards[0].payload, "observe this");
-            }
-            _ => panic!("Choice.into_reality must produce Fractured (perturbed initial state)"),
-        }
+        // Fractured: the perturbed initial state.
+        assert!(
+            matches!(&reality, Reality::Fractured(shards) if shards.len() == 1 && shards[0].payload == "observe this"),
+            "Choice.into_reality must produce Fractured (perturbed initial state)"
+        );
     }
 }
