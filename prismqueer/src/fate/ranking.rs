@@ -30,6 +30,10 @@
 //! - **One cone per ranking.** Prefixes compare only inside one cone (mirror
 //!   rev 68): candidates from two cones are [`Refused::MixedCones`], never
 //!   ranked together.
+//! - **One signal, one place.** A signal twice in one cone is
+//!   [`Refused::DuplicateSignal`]: ranking both counts it twice, dropping
+//!   one is a silent drop (prism-030 item 4). When an input holds both
+//!   faults, the one at the smaller index refuses.
 //!
 //! # The ruler
 //!
@@ -109,6 +113,7 @@
 
 use super::{feature, Features};
 use crate::Oid;
+use std::collections::BTreeMap;
 
 /// Which end of the score a ranking starts from.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -122,8 +127,9 @@ pub enum Direction {
 /// How candidates with equal scores are ordered.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TieBreak {
-    /// The least `signal` (by [`Oid`]'s order) first; equal signals keep
-    /// their input positions.
+    /// The least `signal` (by [`Oid`]'s order) first, then input position.
+    /// [`order`] refuses a repeated signal, so only distinct signals reach
+    /// it.
     LeastSignal,
 }
 
@@ -242,7 +248,13 @@ impl Ranking {
 }
 
 /// Rank `candidates` under [`ORDER_RULER`]: a permutation of exactly the
-/// input, or [`Refused::MixedCones`]. An empty input is an empty ranking.
+/// input, or a refusal. An empty input is an empty ranking.
+///
+/// The input is read once, in order, and the first fault refuses:
+/// [`Refused::MixedCones`] at the first candidate outside candidate 0's
+/// cone, or [`Refused::DuplicateSignal`] at the first candidate whose signal
+/// already appeared, whichever index is smaller. At one index the cone is
+/// checked first: a signal repeats only inside one cone.
 pub fn order(candidates: &[Candidate]) -> Result<Ranking, Refused> {
     let ruler = ORDER_RULER;
     let Some(first) = candidates.first() else {
@@ -253,16 +265,25 @@ pub fn order(candidates: &[Candidate]) -> Result<Ranking, Refused> {
             ruler,
         });
     };
-    if let Some((at, c)) = candidates
-        .iter()
-        .enumerate()
-        .find(|(_, c)| c.cone != first.cone)
-    {
-        return Err(Refused::MixedCones {
-            first: first.cone.clone(),
-            other: c.cone.clone(),
-            at,
-        });
+    // One pass in input order, so the refusal is the earliest fault; at
+    // one index the cone is checked before the signal.
+    let mut seen: BTreeMap<&Oid, usize> = BTreeMap::new();
+    for (at, c) in candidates.iter().enumerate() {
+        if c.cone != first.cone {
+            return Err(Refused::MixedCones {
+                first: first.cone.clone(),
+                other: c.cone.clone(),
+                at,
+            });
+        }
+        if let Some(&earlier) = seen.get(&c.signal) {
+            return Err(Refused::DuplicateSignal {
+                signal: c.signal.clone(),
+                first: earlier,
+                at,
+            });
+        }
+        seen.insert(&c.signal, at);
     }
     let scores: Vec<f64> = candidates
         .iter()
