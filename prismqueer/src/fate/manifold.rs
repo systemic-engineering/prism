@@ -6,6 +6,26 @@
 //! ManifoldLoss is the element-wise difference between two states,
 //! measuring how much the manifold's geometry changed. It implements
 //! the `Loss` trait so it can be carried in Prism beams.
+//!
+//! # The traces are readings, never a gate
+//!
+//! `active_trace` and `dark_trace` are readings of a step's net diagonal
+//! flux. Nothing in Fate turns one into a truth value (prism-030 item 2;
+//! standing-002 rule 3): `active_trace_conserved(tolerance) -> bool` read a
+//! scalar against an undeclared line, and only its own test called it. It is
+//! gone:
+//!
+//! ```compile_fail,E0599
+//! use prismqueer::fate::ManifoldLoss;
+//! let _gone = ManifoldLoss::default().active_trace_conserved(1e-10);
+//! ```
+//!
+//! while the reading it hid stays:
+//!
+//! ```
+//! use prismqueer::fate::ManifoldLoss;
+//! assert_eq!(ManifoldLoss::default().active_trace(), 0.0);
+//! ```
 
 use super::feature::{ACTIVE, DARK};
 use super::FEATURE_DIM;

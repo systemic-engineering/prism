@@ -28,10 +28,14 @@ pub mod feature;
 pub mod manifold;
 #[cfg(feature = "fate-metal")]
 pub mod metal_runtime;
+pub mod ranking;
 pub mod runtime;
 pub mod strategy;
 pub mod weights;
 pub use manifold::{ManifoldLoss, ManifoldState};
+pub use ranking::{
+    order, Candidate, Direction, OrderRuler, Ranking, Refused, TieBreak, ORDER_RULER,
+};
 pub use strategy::Strategy;
 #[cfg(feature = "fate-training")]
 pub mod train;
