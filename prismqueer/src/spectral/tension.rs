@@ -140,6 +140,7 @@ pub fn detect_tensions(sheaf: &Graph) -> Imperfect<Vec<Tension>, Red, Convergenc
     let n = vertex_count;
     let spectrum = match laplacian_spectrum(sheaf) {
         Ok(evals) => evals,
+        // coverage: skip-start(environment: the Laplacian is symmetric and finite by construction, so only LAPACK failing to converge or prism's Fortran failing to allocate refuses its spectrum)
         Err(fault) => {
             let why = format!("LAPACK: {fault}");
             // FiedlerRise is only the label of the old join's coordinate
@@ -153,6 +154,7 @@ pub fn detect_tensions(sheaf: &Graph) -> Imperfect<Vec<Tension>, Red, Convergenc
                 ),
                 ConvergenceLoss::zero(),
             );
+            // coverage: skip-end
         }
     };
 
@@ -195,21 +197,8 @@ pub fn detect_tensions(sheaf: &Graph) -> Imperfect<Vec<Tension>, Red, Convergenc
     if component_count == 1 && spectrum.len() >= 2 {
         let fiedler = spectrum[1];
         let expected_min = 2.0 * (1.0 - (std::f64::consts::PI / (n as f64)).cos());
-        if fiedler < expected_min * 0.5 {
-            let normalized = (expected_min - fiedler).max(0.0) / expected_min.max(1e-12);
-            tensions.push(Tension {
-                kind: TensionKind::Coherence {
-                    fiedler,
-                    expected: expected_min,
-                },
-                magnitude: normalized.min(1.0),
-                diagnostic: format!(
-                    "substrate weakly connected: λ₂ = {:.6} below path-graph baseline {:.6} \
-                     (for n={} vertices); bottleneck present",
-                    fiedler, expected_min, n
-                ),
-            });
-        }
+        tensions
+            .extend((fiedler < expected_min * 0.5).then(|| coherence(fiedler, expected_min, n)));
     }
 
     // Prevent unused warnings on Loss trait import (borrow needed for zero()).
@@ -218,6 +207,25 @@ pub fn detect_tensions(sheaf: &Graph) -> Imperfect<Vec<Tension>, Red, Convergenc
 
     Imperfect::Success(tensions)
 }
+
+/// The Coherence tension: λ₂ below half the path-graph baseline.
+// coverage: skip-start(unreachable: Fiedler 1973, a connected graph on n vertices has λ₂ ≥ 2(1 − cos(π/n)), the path's, and parallel edges only raise it; so λ₂ is never below half of that and detect_tensions never calls this)
+fn coherence(fiedler: f64, expected_min: f64, n: usize) -> Tension {
+    let normalized = (expected_min - fiedler).max(0.0) / expected_min.max(1e-12);
+    Tension {
+        kind: TensionKind::Coherence {
+            fiedler,
+            expected: expected_min,
+        },
+        magnitude: normalized.min(1.0),
+        diagnostic: format!(
+            "substrate weakly connected: λ₂ = {:.6} below path-graph baseline {:.6} \
+             (for n={} vertices); bottleneck present",
+            fiedler, expected_min, n
+        ),
+    }
+}
+// coverage: skip-end
 
 // ---------------------------------------------------------------------------
 // Phase 1 minimum tests (in-module smoke)
@@ -232,9 +240,32 @@ mod tests {
     fn tension_empty_sheaf_is_green_with_no_tensions() {
         let sheaf = graph_from_edges(&[]);
         let result = detect_tensions(&sheaf);
-        match result {
-            Imperfect::Success(tensions) => assert!(tensions.is_empty()),
-            other => panic!("expected Green empty, got {:?}", other),
+        assert!(
+            matches!(&result, Imperfect::Success(t) if t.is_empty()),
+            "expected Green empty, got {result:?}"
+        );
+    }
+
+    /// One vertex: trivially connected, no cycle, nothing to observe.
+    #[test]
+    fn tension_single_vertex_is_green_with_no_tensions() {
+        let sheaf = graph_from_edges(&[(7, 7)]); // a self-loop: one vertex
+        assert_eq!(sheaf.vertices().count(), 1);
+        let result = detect_tensions(&sheaf);
+        assert!(
+            matches!(&result, Imperfect::Success(t) if t.is_empty()),
+            "expected Green empty, got {result:?}"
+        );
+    }
+
+    /// The path is the least connected connected graph (Fiedler 1973): its
+    /// λ₂ is the baseline itself, so no Coherence tension, at any length.
+    #[test]
+    fn tension_paths_sit_on_the_coherence_baseline() {
+        for n in 2..12u64 {
+            let edges: Vec<_> = (0..n - 1).map(|i| (i, i + 1)).collect();
+            let tensions = detect_tensions(&graph_from_edges(&edges)).expect("path detection");
+            assert!(tensions.is_empty(), "path of {n}: {tensions:?}");
         }
     }
 
@@ -243,19 +274,9 @@ mod tests {
         // Path 0-1-2-3 is a tree; β₁ = 0; single component; connected.
         let sheaf = graph_from_edges(&[(0, 1), (1, 2), (2, 3)]);
         let tensions = detect_tensions(&sheaf).expect("tree detection");
-        // Trees have no cycles (Cohomological), single component (no Disconnection).
-        // Coherence may or may not fire depending on path-graph baseline.
-        for t in &tensions {
-            assert!(
-                !matches!(t.kind, TensionKind::Cohomological { .. }),
-                "tree must have no Cohomological tension; got {:?}",
-                t
-            );
-            assert!(
-                !matches!(t.kind, TensionKind::Disconnection { .. }),
-                "connected graph must have no Disconnection tension"
-            );
-        }
+        // Trees have no cycles (Cohomological), single component (no
+        // Disconnection), and the path is the Coherence baseline itself.
+        assert!(tensions.is_empty(), "{tensions:?}");
     }
 
     #[test]
@@ -273,9 +294,10 @@ mod tests {
             "K_3 must have exactly one Cohomological tension (β₁ = 1); got {:?}",
             tensions
         );
-        if let TensionKind::Cohomological { betti_one } = cohomological[0].kind {
-            assert_eq!(betti_one, 1, "K_3 β₁ must be 1");
-        }
+        assert_eq!(
+            cohomological[0].kind,
+            TensionKind::Cohomological { betti_one: 1 }
+        );
     }
 
     #[test]
@@ -292,9 +314,10 @@ mod tests {
             1,
             "two disjoint edges must show Disconnection tension"
         );
-        if let TensionKind::Disconnection { component_count } = disconnection[0].kind {
-            assert_eq!(component_count, 2, "2 components expected");
-        }
+        assert_eq!(
+            disconnection[0].kind,
+            TensionKind::Disconnection { component_count: 2 }
+        );
     }
 
     #[test]
@@ -302,13 +325,15 @@ mod tests {
         // K_5 has 5 vertices, 10 edges, 1 component → β₁ = 6.
         let sheaf = graph_complete_of_order(5);
         let tensions = detect_tensions(&sheaf).expect("K_5 detection");
-        let cohomological: Vec<_> = tensions
-            .iter()
-            .filter_map(|t| match t.kind {
-                TensionKind::Cohomological { betti_one } => Some(betti_one),
-                _ => None,
-            })
-            .collect();
-        assert_eq!(cohomological, vec![6], "K_5 β₁ = 10 - 5 + 1 = 6");
+        assert!(
+            matches!(
+                tensions.as_slice(),
+                [Tension {
+                    kind: TensionKind::Cohomological { betti_one: 6 },
+                    ..
+                }]
+            ),
+            "K_5 β₁ = 10 - 5 + 1 = 6, its only tension: {tensions:?}"
+        );
     }
 }
