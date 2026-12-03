@@ -152,4 +152,16 @@ mod tests {
         assert_eq!(field.name, "status");
         assert_eq!(field.kind, OpticKind::Lens);
     }
+
+    /// The remaining pairs of the composition table: a lens and a traversal
+    /// either way is a traversal; a prism with a prism, a traversal with a
+    /// traversal, stays itself.
+    #[test]
+    fn compose_closes_the_table() {
+        use OpticKind::*;
+        assert_eq!(Lens.compose(Traversal), Traversal);
+        assert_eq!(Traversal.compose(Lens), Traversal);
+        assert_eq!(Prism.compose(Prism), Prism);
+        assert_eq!(Traversal.compose(Traversal), Traversal);
+    }
 }

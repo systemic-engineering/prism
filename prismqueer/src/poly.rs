@@ -11,3 +11,14 @@ impl From<crate::flux::pillar::Budget> for Budget {
         Budget(budget.0)
     }
 }
+
+#[cfg(all(test, feature = "bundle"))]
+mod tests {
+    use super::Budget;
+
+    /// The lab's budget converts into poly's, count for count.
+    #[test]
+    fn the_labs_budget_converts_into_polys() {
+        assert_eq!(Budget::from(crate::flux::pillar::Budget(12)), Budget(12));
+    }
+}

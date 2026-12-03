@@ -731,4 +731,18 @@ mod tests {
         assert_eq!(ORDER_RULER.tie_break, TieBreak::LeastSignal);
         assert_eq!(ORDER_RULER.chooser, None);
     }
+
+    /// NaN after every number, either way; two NaNs tie; numbers by the
+    /// direction.
+    #[test]
+    fn by_score_puts_nan_last_both_ways() {
+        use std::cmp::Ordering::{Equal, Greater, Less};
+        for d in [Direction::Ascending, Direction::Descending] {
+            assert_eq!(by_score(f64::NAN, f64::NAN, d), Equal);
+            assert_eq!(by_score(f64::NAN, 1.0, d), Greater);
+            assert_eq!(by_score(1.0, f64::NAN, d), Less);
+        }
+        assert_eq!(by_score(1.0, 2.0, Direction::Ascending), Less);
+        assert_eq!(by_score(1.0, 2.0, Direction::Descending), Greater);
+    }
 }

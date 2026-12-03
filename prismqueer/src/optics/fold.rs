@@ -184,5 +184,10 @@ mod tests {
         let a: Fold<Tree, i32> = Fold::new(tree_leaves);
         let b: Fold<Tree, i32> = Fold::new(tree_count);
         assert_ne!(a.oid(), b.oid());
+        // and the counting fold counts
+        let tree = Tree {
+            leaves: vec![4, 5, 6],
+        };
+        assert_eq!(b.to_list(&tree), vec![3]);
     }
 }

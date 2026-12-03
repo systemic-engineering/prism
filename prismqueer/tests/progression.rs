@@ -112,6 +112,7 @@ fn progression_is_a_monoid_with_an_adjoined_total() {
 fn a_lost_history_has_no_measures() {
     let lost = P::total();
     assert!(lost.is_total());
+    assert_eq!(format!("{lost:?}"), "Progression(lost)");
     assert_eq!(lost.len(), None);
     assert_eq!(lost.height(), None);
     assert!(lost.foata().is_none());

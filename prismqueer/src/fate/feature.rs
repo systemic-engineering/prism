@@ -258,11 +258,10 @@ mod tests {
         let mut features2 = [0.0; FEATURE_DIM];
         features2[TEMPORAL] = 2.0; // active dim 0
         let expected = (CASIMIR_EIGENVALUES[0] * 2.0).powi(2);
+        let got = casimir(&features2);
         assert!(
-            (casimir(&features2) - expected).abs() < 1e-12,
-            "casimir with active dim 2.0 should be {}, got {}",
-            expected,
-            casimir(&features2)
+            (got - expected).abs() < 1e-12,
+            "casimir with active dim 2.0 should be {expected}, got {got}"
         );
     }
 

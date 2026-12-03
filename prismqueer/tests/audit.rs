@@ -129,6 +129,13 @@ fn a_claim_outside_the_open_unit_interval_is_refused() {
     ] {
         assert_eq!(bounds_rate(10, &p, &c), Err(Refusal::NotAClaim));
         assert!(smallest_sample(&p, &c).is_err());
+        // and the gate refuses it, whatever the sample
+        let r = audit(100, 10, 0, &p, &c);
+        assert_eq!(
+            r.err(),
+            Some(Finding::Refused(Refusal::NotAClaim)),
+            "{p} {c}"
+        );
     }
 }
 

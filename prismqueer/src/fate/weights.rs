@@ -243,4 +243,16 @@ mod tests {
             "one byte over should return None"
         );
     }
+
+    /// The trained weights are the 425 baked bytes, and round-trip.
+    #[test]
+    fn trained_weights_are_the_baked_bytes() {
+        let w = Weights::trained();
+        let bytes = w.to_bytes();
+        assert_eq!(bytes.len(), w.param_count());
+        assert_eq!(&bytes[..8], &[0, 20, 0, 0, 0, 0, 0, 5]);
+        let back = Weights::from_bytes(&bytes).expect("valid");
+        assert_eq!(back.to_bytes(), bytes);
+        assert_ne!(bytes, Weights::default_cycle().to_bytes());
+    }
 }

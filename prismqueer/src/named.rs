@@ -394,4 +394,10 @@ mod tests {
         let r: &String = NameLens::view(&t);
         assert_eq!(r, "hello");
     }
+
+    /// into_inner hands back the wrapped value.
+    #[test]
+    fn named_hands_back_its_inner_value() {
+        assert_eq!(Named("focus", FocusOptic(3)).into_inner(), FocusOptic(3));
+    }
 }

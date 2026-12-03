@@ -89,4 +89,16 @@ mod tests {
         let dimmed = Crystal(IdPrism(42), Luminosity::Dimmed(0.5));
         assert_eq!(light.oid(), dimmed.oid());
     }
+
+    /// into_prism hands back the prism; a crystal is settled only in Light.
+    #[test]
+    fn crystal_hands_back_its_prism_and_is_settled_only_in_light() {
+        assert_eq!(
+            Crystal(IdPrism(7), Luminosity::Light).into_prism(),
+            IdPrism(7)
+        );
+        assert!(Crystal(IdPrism(7), Luminosity::Light).is_settled());
+        assert!(!Crystal(IdPrism(7), Luminosity::Dimmed(0.5)).is_settled());
+        assert!(!Crystal(IdPrism(7), Luminosity::Dark).is_settled());
+    }
 }

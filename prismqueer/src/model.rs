@@ -54,4 +54,11 @@ mod tests {
         let model = Model::new(shards);
         assert_eq!(model.shards.len(), 2);
     }
+
+    /// The default Model is the empty one.
+    #[test]
+    fn the_default_model_is_empty() {
+        let model: Model<&[u8]> = Model::default();
+        assert!(model.shards.is_empty());
+    }
 }

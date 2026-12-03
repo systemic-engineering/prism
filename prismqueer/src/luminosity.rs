@@ -73,4 +73,12 @@ mod tests {
         assert!(Luminosity::from_holonomy(0.5).is_dimmed());
         assert!(Luminosity::from_holonomy(f64::INFINITY).is_dark());
     }
+
+    /// Light's holonomy is zero; Dimmed carries its own; Dark has none.
+    #[test]
+    fn holonomy_reads_each_luminosity() {
+        assert_eq!(Luminosity::Light.holonomy(), Some(0.0));
+        assert_eq!(Luminosity::Dimmed(0.25).holonomy(), Some(0.25));
+        assert_eq!(Luminosity::Dark.holonomy(), None);
+    }
 }
