@@ -80,6 +80,11 @@ gate *checks:
 gate-test:
     nix/gate-test.sh
 
+# nix/heavy.sh's own test: the heavy recipes take the heavy-job lock, and a
+# holder that wraps them doesn't deadlock. Runs no build (a fake nix).
+heavy-test:
+    nix/heavy-test.sh
+
 # Docs, the justfile and tests stay outside the packages' sources (prism-009).
 invariance:
     nix/invariance.sh
