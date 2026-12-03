@@ -405,6 +405,13 @@
         {
           inherit toolchain craneLib pkgs packages;
 
+          # A crate's ledger that doesn't pass yet: built on demand, never by
+          # `nix flake check`, so main stays green while its gaps close
+          # (docs/spec/coverage.md, "Where each crate stands").
+          pending = {
+            coverage-prismqueer = coverageLedger ./prismqueer "prismqueer/src" [ "prismqueer" ];
+          };
+
           # Named after the justfile's gate: `just check` is fmt + clippy,
           # `just test` is test, `just test coverage` is coverage + doctest.
           checks = {
@@ -757,6 +764,9 @@
         };
 
         inherit (prism) checks;
+
+        # `nix build .#legacyPackages.<system>.coverage-prismqueer`
+        legacyPackages = prism.pending;
 
         devShells.default = prism.craneLib.devShell (
           builtins.removeAttrs (nativeEnv pkgs) [
