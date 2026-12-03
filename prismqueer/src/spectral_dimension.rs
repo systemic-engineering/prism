@@ -409,4 +409,38 @@ mod tests {
             "d_s did not collapse at large σ (d_s(500)={ds_large})",
         );
     }
+
+    /// σ and d_s are newtypes over f64 with a fixed printing.
+    #[test]
+    fn sigma_and_dimension_print_and_convert() {
+        assert_eq!(Sigma::from(0.5), Sigma::new(0.5));
+        assert_eq!(Sigma::from(0.5).to_string(), "σ=0.500000");
+        assert_eq!(SpectralDimension::new(2.0).as_f64(), 2.0);
+        assert_eq!(SpectralDimension::new(2.0).to_string(), "d_s=2.0000");
+    }
+
+    /// Every weight underflows (λσ past about 745): there is no diffusion
+    /// left to read, and the dimension reads 0, not NaN.
+    #[test]
+    fn a_spectrum_that_underflows_reads_zero() {
+        let ds = spectral_dimension(&[1000.0, 2000.0], Sigma::new(1.0));
+        assert_eq!(ds, SpectralDimension::new(0.0));
+        assert_eq!(
+            spectral_dimension(&[], Sigma::new(1.0)),
+            SpectralDimension::new(0.0)
+        );
+    }
+
+    /// The convenience path agrees with the Laplacian's spectrum read by
+    /// hand: the path on three vertices has eigenvalues 0, 1, 3.
+    #[test]
+    fn graph_spectral_dimension_reads_the_laplacians_spectrum() {
+        let sigma = Sigma::new(0.7);
+        let ds = graph_spectral_dimension(3, &[(0, 1), (1, 2)], sigma).expect("measured");
+        let by_hand = spectral_dimension(&[0.0, 1.0, 3.0], sigma);
+        assert!(
+            (ds.as_f64() - by_hand.as_f64()).abs() < 1e-12,
+            "{ds} {by_hand}"
+        );
+    }
 }

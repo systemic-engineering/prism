@@ -269,4 +269,41 @@ mod tests {
         let s = format!("{}", SpectralUuid::EMPTY);
         assert_eq!(s.len(), 36);
     }
+
+    /// from_bytes holds the bytes as given; Debug wraps the hyphenated form.
+    #[test]
+    fn from_bytes_round_trips_and_debug_names_the_type() {
+        let bytes: [u8; 16] = std::array::from_fn(|i| (i as u8) * 17);
+        let u = SpectralUuid::from_bytes(bytes);
+        let printed = "00112233-4455-6677-8899-aabbccddeeff";
+        assert_eq!(u.to_string(), printed);
+        assert_eq!(format!("{u:?}"), format!("SpectralUuid({printed})"));
+        assert_eq!(SpectralUuid::parse(printed), Ok(u));
+        assert_eq!(SpectralUuid::parse(&printed.to_uppercase()), Ok(u));
+    }
+
+    /// Each refusal names where, and prints it.
+    #[test]
+    fn parse_refusals_name_the_position() {
+        let good = "00112233-4455-6677-8899-aabbccddeeff";
+        let cases = [
+            ("0011", ParseError::WrongLength(4)),
+            (&*good.replacen('-', "x", 1), ParseError::MissingHyphen(8)),
+            (&*good.replacen('a', "g", 1), ParseError::NonHexDigit(24)),
+            (&*good.replacen("ff", "fz", 1), ParseError::NonHexDigit(35)),
+        ];
+        for (input, why) in &cases {
+            assert_eq!(SpectralUuid::parse(input), Err(why.clone()), "{input}");
+        }
+        let printed: Vec<String> = cases.iter().map(|(_, why)| why.to_string()).collect();
+        assert_eq!(
+            printed,
+            [
+                "SpectralUuid::parse: wrong length 4 (expected 36)",
+                "SpectralUuid::parse: missing hyphen at position 8",
+                "SpectralUuid::parse: non-hex digit at position 24",
+                "SpectralUuid::parse: non-hex digit at position 35",
+            ]
+        );
+    }
 }

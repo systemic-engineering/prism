@@ -128,6 +128,37 @@ mod tests {
 
     // --- MerkleTree trait tests ---
 
+    fn leaf(name: &str) -> TestNode {
+        TestNode {
+            name: name.into(),
+            children: vec![],
+        }
+    }
+
+    /// Children in Oid order on both sides: the merge walks them together.
+    /// A child only in `a` (behind one of `b`'s) is removed, one only in
+    /// `b` added, a shared one skipped, and `a`'s tail removed.
+    #[test]
+    fn diff_merges_children_in_oid_order() {
+        let mut leaves: Vec<TestNode> = ["p", "q", "r", "s"].iter().map(|n| leaf(n)).collect();
+        leaves.sort_by_key(|l| l.oid());
+        let [l0, l1, l2, l3] = <[TestNode; 4]>::try_from(leaves).expect("four leaves");
+        let node = |children: Vec<TestNode>| TestNode {
+            name: "root".into(),
+            children,
+        };
+        let a = node(vec![l0.clone(), l2.clone(), l3.clone()]);
+        let b = node(vec![l1.clone(), l2]);
+        assert_eq!(
+            diff(&a, &b),
+            vec![
+                Delta::Removed(l0.oid()),
+                Delta::Added(l1.oid()),
+                Delta::Removed(l3.oid())
+            ]
+        );
+    }
+
     #[test]
     fn merkle_leaf_has_no_children() {
         let leaf = TestNode {
