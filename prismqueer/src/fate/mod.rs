@@ -445,12 +445,12 @@ impl Fate {
             crate::Optic::ok((), input_state);
         let result = Pipeline::settle(self, Pipeline::project(self, Pipeline::focus(self, beam)));
 
-        let output_state = match result.result() {
-            crate::Imperfect::Success(s) | crate::Imperfect::Partial(s, _) => s,
-            crate::Imperfect::Failure(..) => unreachable!(),
-        };
+        // The error type is Infallible: by value, a Failure is uninhabited,
+        // so the pattern is irrefutable and there is no arm to reach.
+        let (crate::Imperfect::Success(output_state) | crate::Imperfect::Partial(output_state, _)) =
+            result.into_focus();
 
-        let loss = ManifoldLoss::between(&input_state, output_state);
+        let loss = ManifoldLoss::between(&input_state, &output_state);
         let decision = self.resolve(features, 5);
 
         FateOutput {
