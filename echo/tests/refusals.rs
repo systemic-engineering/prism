@@ -213,9 +213,11 @@ fn refusals_print_where_and_why() {
         NatOverflow,
         Escape,
         Utf8,
+        Repeated,
     ];
     let texts: std::collections::BTreeSet<String> = all.iter().map(|w| w.to_string()).collect();
     assert_eq!(texts.len(), all.len(), "every reason prints distinctly");
     assert_eq!(Byte(0x0d).to_string(), "byte 0x0d");
     assert_eq!(Expected("x").to_string(), "expected x");
+    assert_eq!(Repeated.to_string(), "a line that stands once, again");
 }

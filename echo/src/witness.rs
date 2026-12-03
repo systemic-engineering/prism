@@ -138,10 +138,12 @@ pub struct Witness {
 pub fn witness(inputs: &Inputs<'_>, budget: u64) -> (Answer, Witness) {
     let (answer, trace) = replay::traced(inputs, budget);
     let covered = REPLAYED == STRATA.len()
+        // coverage: skip-start(unreachable: REPLAYED is 3 of STRATA's 8 today, so the && stops here; the strata are read once the replay covers every one)
         && trace
             .strata
             .iter()
             .all(|s| s.is_some_and(|o| o.undecided.is_none()));
+    // coverage: skip-end
     let witness = Witness {
         response: respond(&answer.verdict, covered),
         heard: answer.heard,

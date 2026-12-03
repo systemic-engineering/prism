@@ -184,6 +184,47 @@ fn the_diamond_has_two_first_tick_derivations() {
     );
 }
 
+/// A body atom matches a fact only at its own arity and where its
+/// constants agree: `q(a, ?x)` takes `q(a, c)`, not `q(b, d)` (a constant
+/// that differs) nor `q(a)` (another arity). The facts are given to
+/// `evaluate` directly: a source with `q` at two arities leaves them out of
+/// its eval program (H1's arity hole).
+#[test]
+fn a_body_atom_matches_only_its_arity_and_its_constants() {
+    let s = source::read(b"rule r p(?x) requires q(a, ?x)\n");
+    let report = dark2::report(&s);
+    let (_, rules) = model::program(&s, &report, false);
+    let facts = [atom("q(a, c)"), atom("q(b, d)"), atom("q(a)")];
+    let run = model::evaluate(&facts, &rules, &mut Meter::new(u64::MAX)).expect("no budget");
+    let heads: Vec<Atom> = run.derivations.iter().map(|i| i.head.clone()).collect();
+    assert_eq!(heads, [atom("p(c)")]);
+}
+
+/// A trivial declaration (its value among its keys) governs nothing: no
+/// certain paradox, though the key group `f(a, _)` holds two values. The
+/// non-trivial one does. One whose positions don't fit `f`'s arity (or a
+/// `usize`) is ill-formed, a declaration hole, and never reaches the eval
+/// program.
+#[test]
+fn only_a_readable_non_trivial_declaration_makes_a_certain_paradox() {
+    let paradox = |declaration: &str| {
+        let text = format!("fact f(a, b)\nfact f(a, c)\n{declaration}\n");
+        let s = source::read(text.as_bytes());
+        let report = dark2::report(&s);
+        let (facts, rules) = model::program(&s, &report, false);
+        let run = model::evaluate(&facts, &rules, &mut Meter::new(u64::MAX)).expect("no budget");
+        model::certain_paradox(&s, &report, &run.depth)
+    };
+    assert!(paradox("functional f(1) -> 2"));
+    assert!(!paradox("functional f(1) -> 1"));
+    assert!(!paradox(
+        "functional f(1) -> 99999999999999999999999999999999"
+    ));
+    assert!(!paradox(
+        "functional f(99999999999999999999999999999999) -> 2"
+    ));
+}
+
 /// A derivation whose premise is deeper than the shallowest one is not
 /// first-tick: vector 01's `path(b, c)` (depth 1) also follows from
 /// `path(b, b)` (depth 2) and `edge(b, c)`, and that instance is not

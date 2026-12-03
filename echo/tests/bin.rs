@@ -45,6 +45,39 @@ fn stdout(o: &Output) -> String {
     String::from_utf8(o.stdout.clone()).expect("utf-8")
 }
 
+/// A stdout that can't be written is exit 2, whatever the answer: here a
+/// pipe whose read end is closed before the binary starts (EPIPE; a
+/// read-only descriptor would not do, std's stdout swallows EBADF), on a
+/// fixture whose answer exits 0 or 1 when it can print.
+#[test]
+fn an_unwritable_stdout_is_exit_2() {
+    let names = [
+        "pos-v01",
+        "ct-a2-missing-derivation",
+        "ct-a4-spurious-fact",
+        "pos-diamond",
+    ];
+    let paths = names
+        .iter()
+        .map(|n| {
+            [
+                fixture(n, "source.pact"),
+                fixture(n, "certificate"),
+                fixture(n, "record"),
+            ]
+        })
+        .find(|p| prism(&echo_args(p)).status.code() != Some(2))
+        .expect("a fixture that answers 0 or 1");
+    let (reader, writer) = std::io::pipe().expect("a pipe");
+    drop(reader);
+    let status = Command::new(env!("CARGO_BIN_EXE_prism"))
+        .args(echo_args(&paths))
+        .stdout(writer)
+        .status()
+        .expect("runs");
+    assert_eq!(status.code(), Some(2));
+}
+
 /// The binary prints what the library answers for the same bytes, with the
 /// pinned budget, and exits with its code.
 #[test]

@@ -288,6 +288,7 @@ pub fn certain_paradox(source: &Source, report: &Report, stable: &BTreeMap<Atom,
                 key.iter().map(pos).collect::<Option<Vec<usize>>>(),
                 pos(value),
             ) else {
+                // coverage: skip(unreachable: dark2::report puts a declaration in the eval program only when every position reads, from 1 to the arity; the others are declaration holes, and a Report comes from dark2::report only)
                 return false;
             };
             if keys.contains(&v) {

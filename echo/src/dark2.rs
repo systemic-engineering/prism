@@ -456,7 +456,7 @@ fn difference<T: Ord + Clone>(claimed: &[T], derived: &[T]) -> (Vec<T>, Vec<T>) 
     d.sort();
     let (mut only_c, mut only_d) = (Vec::new(), Vec::new());
     let (mut i, mut j) = (0, 0);
-    while i < c.len() || j < d.len() {
+    loop {
         match (c.get(i), d.get(j)) {
             (Some(x), Some(y)) if x == y => {
                 i += 1;

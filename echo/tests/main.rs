@@ -15,6 +15,7 @@ mod integrity;
 mod r2;
 mod r3;
 mod r4;
+mod readers;
 mod refusals;
 mod replay;
 mod source;
