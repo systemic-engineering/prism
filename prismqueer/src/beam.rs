@@ -228,32 +228,24 @@ impl<In, Out, E, L: Loss> Beam for Optic<In, Out, E, L> {
         self,
         f: impl FnOnce(&Self::Out) -> Imperfect<T, Self::Error, Self::Loss>,
     ) -> Self::Tick<T, Self::Error> {
-        match &self.focus {
-            Imperfect::Success(v) | Imperfect::Partial(v, _) => {
-                let imp = f(v);
-                self.tick(imp)
-            }
-            Imperfect::Failure(_, _) => {
-                // Dark beam fixpoint: extract the error and loss, propagate unchanged.
-                // The closure f is never called — darkness absorbs.
-                match self.focus {
-                    Imperfect::Failure(e, l) => Optic::dark(Imperfect::failure_with_loss(e, l)),
-                    _ => unreachable!(),
+        // As tick would, with `f` called only on a lit beam: a dark beam is
+        // a fixpoint, its error and loss carried and `f` never called.
+        match self.focus {
+            Imperfect::Success(v) => {
+                let next = f(&v);
+                Optic {
+                    source: Some(v),
+                    focus: next,
                 }
             }
-        }
-    }
-
-    fn next<T>(self, value: T) -> Self::Tick<T, Self::Error> {
-        match &self.focus {
-            Imperfect::Failure(_, _) => {
-                // Dark beam fixpoint: darkness propagates, value is ignored.
-                match self.focus {
-                    Imperfect::Failure(e, l) => Optic::dark(Imperfect::failure_with_loss(e, l)),
-                    _ => unreachable!(),
+            Imperfect::Partial(v, loss) => {
+                let next = f(&v);
+                Optic {
+                    source: Some(v),
+                    focus: propagate(loss, next),
                 }
             }
-            _ => self.tick(Imperfect::success(value)),
+            Imperfect::Failure(e, l) => Optic::dark(Imperfect::failure_with_loss(e, l)),
         }
     }
 }
@@ -503,6 +495,56 @@ mod tests {
         let b: Optic<(), u32> = Optic::partial((), 5, ScalarLoss::new(1.0));
         let n = b.smap(|&v| Imperfect::partial(v * 2, ScalarLoss::new(0.5)));
         assert!(n.is_partial());
+        assert_eq!(n.result().loss(), ScalarLoss::new(1.5));
+        assert_eq!((n.input(), n.value()), (&5, Some(&10)));
+        // A lossless step keeps the loss so far.
+        let b: Optic<(), u32> = Optic::partial((), 5, ScalarLoss::new(1.0));
+        let n = b.smap(|&v| Imperfect::success(v + 1));
+        assert_eq!(n.result().loss(), ScalarLoss::new(1.0));
+    }
+
+    /// A Beam that writes only its three required methods, so `next` and
+    /// `smap` are the trait's own.
+    struct Bare(Optic<(), u32, String>);
+
+    impl Beam for Bare {
+        type In = ();
+        type Out = u32;
+        type Error = String;
+        type Loss = ScalarLoss;
+        type Tick<T, E> = Optic<u32, T, E, ScalarLoss>;
+        fn input(&self) -> &() {
+            self.0.input()
+        }
+        fn result(&self) -> Imperfect<&u32, &String, ScalarLoss> {
+            self.0.result()
+        }
+        fn tick<T, E>(self, next: Imperfect<T, E, ScalarLoss>) -> Optic<u32, T, E, ScalarLoss>
+        where
+            String: Into<E>,
+        {
+            self.0.tick(next)
+        }
+    }
+
+    /// The trait's next and smap tick forward on a lit beam.
+    #[test]
+    fn the_derived_next_and_smap_tick_forward() {
+        assert_eq!(Bare(Optic::ok((), 2)).input(), &());
+        let n = Bare(Optic::ok((), 2)).next(5u8);
+        assert_eq!((n.input(), n.value()), (&2, Some(&5)));
+        let m =
+            Bare(Optic::partial((), 2, ScalarLoss::new(0.5))).smap(|v| Imperfect::success(v * 10));
+        assert_eq!((m.input(), m.value()), (&2, Some(&20)));
+        assert_eq!(m.result().loss(), ScalarLoss::new(0.5));
+    }
+
+    /// The trait's smap has no error to carry a dark beam with: it refuses,
+    /// and says to override it (Optic does).
+    #[test]
+    #[should_panic(expected = "smap on Err beam")]
+    fn the_derived_smap_refuses_a_dark_beam() {
+        let _ = Bare(Optic::err((), "dark".into())).smap(wrap_success);
     }
 
     fn wrap_success(v: &u32) -> Imperfect<u32, String, ScalarLoss> {
@@ -544,10 +586,7 @@ mod tests {
     fn smap_f_on_failure_ignores_f() {
         let called = std::cell::Cell::new(false);
         let b: Optic<(), u32, String> = Optic::err((), "dark".into());
-        let n = b.smap(|v: &u32| {
-            called.set(true);
-            Imperfect::success(*v * 100)
-        });
+        let n = b.smap(|_: &u32| Imperfect::success(u32::from(called.replace(true))));
         assert!(!called.get(), "f should not be called on dark beam");
         assert!(n.is_err());
     }
