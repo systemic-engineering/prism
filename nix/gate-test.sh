@@ -7,7 +7,12 @@
 set -uo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
 gate=$root/nix/gate.sh
-fixture="path:$root/nix/gate-fixture"
+# A copy with a fresh nonce, so `independent` is never in the store yet.
+work=$(cd "$(mktemp -d)" && pwd -P) # nix refuses a path under a symlink (/tmp)
+trap 'rm -rf "$work"' EXIT
+cp "$root/nix/gate-fixture/flake.nix" "$work/"
+echo "$$-$(date +%s)-$RANDOM" >"$work/nonce"
+fixture="path:$work"
 sys=$(nix eval --impure --raw --expr builtins.currentSystem)
 bad=0
 fail() { echo "gate-test: $*" >&2; bad=1; }
@@ -21,9 +26,10 @@ out=$(bash "$gate" "$fixture" "$sys" pass 2>/dev/null); rc=$?
 row "$out" pass pass
 
 # One fails: exit non-zero, and the table names every check's status.
-out=$(bash "$gate" "$fixture" "$sys" pass fail after-fail throws nonesuch 2>/dev/null); rc=$?
+out=$(bash "$gate" "$fixture" "$sys" pass fail after-fail throws nonesuch independent 2>/dev/null); rc=$?
 ((rc != 0)) || fail "a failing check exited 0"
 row "$out" pass pass
+row "$out" independent pass
 row "$out" fail FAIL
 row "$out" after-fail 'BLOCKED \(by fail\)'
 row "$out" throws 'EVAL-ERROR'
