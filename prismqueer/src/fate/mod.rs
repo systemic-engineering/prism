@@ -894,12 +894,8 @@ mod tests {
 
     #[test]
     fn softmax_concentrates_on_largest() {
-        let result = softmax5([0.0, 0.0, 0.0, 0.0, 10.0]);
-        assert!(
-            result[4] > 0.99,
-            "should concentrate on index 4: {}",
-            result[4]
-        );
+        let top = softmax5([0.0, 0.0, 0.0, 0.0, 10.0])[4];
+        assert!(top > 0.99, "should concentrate on index 4: {top}");
     }
 
     #[test]
@@ -1146,22 +1142,20 @@ mod tests {
 
         use crate::Transport;
         let result = fate.transport(&state);
-        match result {
-            crate::Imperfect::Partial(compressed, loss) => {
-                // First 4 dimensions preserved
-                assert_eq!(compressed[0], 1.0);
-                assert_eq!(compressed[1], 2.0);
-                assert_eq!(compressed[2], 3.0);
-                assert_eq!(compressed[3], 4.0);
-                // Rest zeroed
-                for i in 4..FEATURE_DIM {
-                    assert_eq!(compressed[i], 0.0);
-                }
-                // Loss = sum of |5| + |6| + ... + |16| = 5+6+7+8+9+10+11+12+13+14+15+16 = 126
-                assert!((loss.as_f64() - 126.0).abs() < 1e-10);
-            }
-            _ => panic!("expected Partial"),
+        assert!(result.is_partial(), "expected Partial: {result:?}");
+        let loss = result.loss();
+        let compressed = result.ok().expect("a Partial carries its value");
+        // First 4 dimensions preserved
+        assert_eq!(compressed[0], 1.0);
+        assert_eq!(compressed[1], 2.0);
+        assert_eq!(compressed[2], 3.0);
+        assert_eq!(compressed[3], 4.0);
+        // Rest zeroed
+        for i in 4..FEATURE_DIM {
+            assert_eq!(compressed[i], 0.0);
         }
+        // Loss = sum of |5| + |6| + ... + |16| = 5+6+7+8+9+10+11+12+13+14+15+16 = 126
+        assert!((loss.as_f64() - 126.0).abs() < 1e-10);
     }
 
     #[test]
@@ -1247,15 +1241,18 @@ mod tests {
         );
         let result_wide = fate.transport(&state);
 
-        match (&result_narrow, &result_wide) {
-            (crate::Imperfect::Partial(_, loss_n), crate::Imperfect::Partial(_, loss_w)) => {
-                assert!(
-                    loss_n.as_f64() > loss_w.as_f64(),
-                    "narrower spec should have more loss"
-                );
-            }
-            _ => panic!("expected Partial"),
-        }
+        assert!(
+            result_narrow.is_partial(),
+            "expected Partial: {result_narrow:?}"
+        );
+        assert!(
+            result_wide.is_partial(),
+            "expected Partial: {result_wide:?}"
+        );
+        assert!(
+            result_narrow.loss().as_f64() > result_wide.loss().as_f64(),
+            "narrower spec should have more loss"
+        );
     }
 
     #[test]
@@ -1410,10 +1407,8 @@ mod tests {
             &fate,
             Pipeline::project(&fate, Pipeline::focus(&fate, beam)),
         );
-        let out = match result.result() {
-            crate::Imperfect::Success(s) | crate::Imperfect::Partial(s, _) => s,
-            crate::Imperfect::Failure(..) => unreachable!(),
-        };
+        let (crate::Imperfect::Success(out) | crate::Imperfect::Partial(out, _)) =
+            result.into_focus();
         let active_sum: f64 = feature::ACTIVE.iter().map(|&i| out[i][i]).sum();
         assert!(
             (active_sum - target).abs() < 1e-10,
@@ -1532,5 +1527,179 @@ mod tests {
                 assert!(p(w[0]) >= p(w[1]), "seed {seed}: {order:?}");
             }
         }
+    }
+
+    /// Only Fate had weight: zeroed, nothing is left to renormalize, so the
+    /// zero distribution stands and the pick is the first in declaration
+    /// order, at confidence 0.
+    #[test]
+    fn best_non_fate_with_only_fate_weighted_keeps_the_zero_distribution() {
+        let d = Decision {
+            model: Model::Fate,
+            confidence: 1.0,
+            distribution: [0.0, 0.0, 0.0, 0.0, 1.0],
+        };
+        let b = d.best_non_fate();
+        assert_eq!(b.distribution, [0.0; 5]);
+        assert_eq!(b.model, Model::Abyss);
+        assert_eq!(b.confidence, 0.0);
+    }
+
+    /// The one seed the spread sends to xorshift's zero state (seed ^ the
+    /// spread constant = 0) is mapped away from it: from zero, xorshift only
+    /// ever draws zero, and every weight would be 0.
+    #[test]
+    fn excited_maps_xorshifts_zero_state_away() {
+        let seed = 0x5851_f42d_4c95_7f2d;
+        let a = Fate::excited(seed);
+        assert!(
+            a.selectors
+                .iter()
+                .all(|s| s.w.iter().flatten().any(|&x| x != 0.0) && s.b.iter().any(|&x| x != 0.0)),
+            "every selector draws weights"
+        );
+        assert_eq!(a.selectors[3].w, Fate::excited(seed).selectors[3].w);
+    }
+
+    /// A threshold above every weight keeps one dimension, not none: the
+    /// active dimension with the strongest Introject weight.
+    #[test]
+    fn update_connection_above_every_weight_keeps_the_strongest_active_dimension() {
+        let mut fate = Fate::excited(7);
+        fate.update_connection(f64::INFINITY);
+        let strength = |dim: usize| {
+            fate.selectors[1]
+                .w
+                .iter()
+                .map(|row| row[dim].abs())
+                .fold(0.0f64, f64::max)
+        };
+        let dims = &fate.kernel_spec.dimensions;
+        assert_eq!(dims.len(), 1, "{dims:?}");
+        assert!(feature::ACTIVE.contains(&dims[0]), "{dims:?}");
+        for &d in &feature::ACTIVE {
+            assert!(strength(dims[0]) >= strength(d), "{dims:?} against {d}");
+        }
+        // and the strongest is strictly stronger than some other one: the
+        // pick is a choice, not the whole active set collapsed
+        assert!(feature::ACTIVE
+            .iter()
+            .any(|&d| strength(d) < strength(dims[0])));
+    }
+
+    /// The model-selector focus reads the current model's own selector, for
+    /// each of the five.
+    #[test]
+    fn focus_reads_each_models_own_selector() {
+        let mut fate = Fate::untrained();
+        for (i, s) in fate.selectors.iter_mut().enumerate() {
+            s.b = [i as f64; 5];
+        }
+        for (i, &m) in MODELS.iter().enumerate() {
+            let beam: Optic<(), (Model, Features)> = Optic::ok((), (m, zero_features()));
+            let logits = *PrismTrait::focus(&fate, beam)
+                .result()
+                .ok()
+                .expect("an Ok beam");
+            assert_eq!(logits, [i as f64; 5], "{m:?}");
+        }
+    }
+
+    /// Fate's gauge is its Strategy, and its action leaves a state as it is.
+    #[test]
+    fn fates_gauge_is_its_strategy_and_acts_trivially() {
+        use crate::Gauge;
+        let mut fate = Fate::untrained();
+        fate.strategy = Strategy::Random;
+        assert_eq!(fate.gauge(), &Strategy::Random);
+        let s: Features = std::array::from_fn(|i| i as f64 - 3.5);
+        assert_eq!(fate.act_on(&s), s);
+    }
+
+    /// Every model is in the kernel of Fate's selector: a discrete choice
+    /// carries no metric residual.
+    #[test]
+    fn every_model_is_in_the_kernel() {
+        use crate::LawvereFixedPoint;
+        assert!(MODELS.iter().all(|m| m.in_kernel()));
+    }
+
+    /// The Rust path, called directly (coverage builds `lapack`, where
+    /// `transport` dispatches to Fortran): the kernel's dimensions pass, the
+    /// rest are charged by absolute value; a state inside the kernel is a
+    /// Success. It agrees with the path `transport` takes.
+    #[test]
+    fn transport_rust_keeps_the_kernel_and_charges_the_rest() {
+        use crate::Transport;
+        let mut fate = Fate::untrained();
+        fate.kernel_spec = crate::KernelSpec::new(
+            vec![0, 1, 2, 3],
+            crate::Decomposition::Eigenvalue,
+            crate::Precision::new(0.01),
+        );
+        let state: Features = std::array::from_fn(|i| -((i + 1) as f64));
+        let r = fate.transport_rust(&state);
+        assert!(r.is_partial(), "{r:?}");
+        assert_eq!(r.loss().as_f64(), 126.0);
+        assert_eq!(r, fate.transport(&state));
+        let c = r.ok().expect("a Partial carries its value");
+        assert_eq!(c[..4], [-1.0, -2.0, -3.0, -4.0]);
+        assert!(c[4..].iter().all(|&x| x == 0.0), "{c:?}");
+
+        let inside: Features = std::array::from_fn(|i| if i < 4 { 1.0 } else { 0.0 });
+        let r = fate.transport_rust(&inside);
+        assert_eq!(r, crate::Imperfect::Success(inside));
+        assert_eq!(r, fate.transport(&inside));
+    }
+
+    /// The Fortran path's two other outcomes: a state that is all kernel is
+    /// a Success; one wholly outside the kernel projects to zero, and all of
+    /// it is the loss.
+    #[cfg(feature = "lapack")]
+    #[test]
+    fn transport_fortran_inside_is_success_and_orthogonal_is_total_loss() {
+        let fate = Fate::untrained();
+        let inside: Features = std::array::from_fn(|i| {
+            if feature::ACTIVE.contains(&i) {
+                2.0
+            } else {
+                0.0
+            }
+        });
+        assert_eq!(
+            fate.transport_fortran(&inside),
+            crate::Imperfect::Success(inside)
+        );
+
+        let mut outside = [0.0; FEATURE_DIM];
+        outside[feature::DARK[0]] = -3.0;
+        outside[feature::DARK[1]] = 0.5;
+        assert_eq!(
+            fate.transport_fortran(&outside),
+            crate::Imperfect::Partial([0.0; FEATURE_DIM], crate::ScalarLoss::new(3.5))
+        );
+    }
+
+    /// A manifold whose active diagonal is the Casimir eigenvalues and whose
+    /// dark part is zero is observed without loss: the pipeline's focus is a
+    /// Success carrying those eigenvalues.
+    #[test]
+    fn pipeline_focus_on_the_casimir_state_is_lossless() {
+        let fate = Fate::untrained();
+        let mut state = manifold::manifold_zero();
+        for (k, &dim) in feature::ACTIVE.iter().enumerate() {
+            state[dim][dim] = feature::CASIMIR_EIGENVALUES[k];
+        }
+        let beam: crate::Optic<(), ManifoldState, std::convert::Infallible, ManifoldLoss> =
+            crate::Optic::ok((), state);
+        let focused = Pipeline::focus(&fate, beam).into_focus();
+        let mut expected = [0.0; FEATURE_DIM];
+        for (k, &dim) in feature::ACTIVE.iter().enumerate() {
+            expected[dim] = feature::CASIMIR_EIGENVALUES[k];
+        }
+        assert!(
+            matches!(focused, crate::Imperfect::Success(f) if f == expected),
+            "{focused:?}"
+        );
     }
 }
