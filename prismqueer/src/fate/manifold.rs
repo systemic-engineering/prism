@@ -109,13 +109,6 @@ impl ManifoldLoss {
     pub fn dark_trace(&self) -> f64 {
         DARK.iter().map(|&i| self.delta[i][i]).sum()
     }
-
-    /// True when |active_trace| < tolerance — the linear trace is conserved.
-    /// This is a necessary (but not sufficient) condition for quadratic Casimir
-    /// conservation. Use `feature::casimir_penalty` for the true C₂ check.
-    pub fn active_trace_conserved(&self, tolerance: f64) -> bool {
-        self.active_trace().abs() < tolerance
-    }
 }
 
 impl Default for ManifoldLoss {
@@ -161,7 +154,6 @@ impl Loss for ManifoldLoss {
 
 #[cfg(test)]
 mod tests {
-    use super::super::feature;
     use super::*;
 
     #[test]
@@ -266,30 +258,6 @@ mod tests {
             (loss2.active_trace() - 12.0).abs() < 1e-12,
             "active_trace should be 12.0 (6 × 2.0), got {}",
             loss2.active_trace()
-        );
-    }
-
-    #[test]
-    fn active_trace_conserved_when_balanced() {
-        // +1 on TEMPORAL diagonal, -1 on STABILITY diagonal → active_trace = 0
-        let mut delta = [[0.0f64; FEATURE_DIM]; FEATURE_DIM];
-        delta[feature::TEMPORAL][feature::TEMPORAL] = 1.0;
-        delta[feature::STABILITY][feature::STABILITY] = -1.0;
-        let loss = ManifoldLoss { delta };
-        assert!(
-            loss.active_trace_conserved(1e-10),
-            "active_trace near zero means trace conserved"
-        );
-    }
-
-    #[test]
-    fn active_trace_violated_when_nonzero() {
-        let mut delta = [[0.0f64; FEATURE_DIM]; FEATURE_DIM];
-        delta[feature::TEMPORAL][feature::TEMPORAL] = 1.0;
-        let loss = ManifoldLoss { delta };
-        assert!(
-            !loss.active_trace_conserved(1e-10),
-            "nonzero active_trace means trace violated"
         );
     }
 }

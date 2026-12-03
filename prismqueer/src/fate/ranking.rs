@@ -239,14 +239,59 @@ impl Ranking {
 /// Rank `candidates` under [`ORDER_RULER`]: a permutation of exactly the
 /// input, or [`Refused::MixedCones`]. An empty input is an empty ranking.
 pub fn order(candidates: &[Candidate]) -> Result<Ranking, Refused> {
-    // 🔴: not built yet; ranks nothing.
-    let _ = candidates;
+    let ruler = ORDER_RULER;
+    let Some(first) = candidates.first() else {
+        return Ok(Ranking {
+            permutation: Vec::new(),
+            scores: Vec::new(),
+            cone: None,
+            ruler,
+        });
+    };
+    if let Some((at, c)) = candidates
+        .iter()
+        .enumerate()
+        .find(|(_, c)| c.cone != first.cone)
+    {
+        return Err(Refused::MixedCones {
+            first: first.cone.clone(),
+            other: c.cone.clone(),
+            at,
+        });
+    }
+    let scores: Vec<f64> = candidates
+        .iter()
+        .map(|c| feature::casimir(&c.head))
+        .collect();
+    let mut permutation: Vec<usize> = (0..candidates.len()).collect();
+    permutation.sort_by(|&a, &b| {
+        by_score(scores[a], scores[b], ruler.direction)
+            .then_with(|| match ruler.tie_break {
+                TieBreak::LeastSignal => candidates[a].signal.cmp(&candidates[b].signal),
+            })
+            .then(a.cmp(&b))
+    });
     Ok(Ranking {
-        permutation: Vec::new(),
-        scores: Vec::new(),
-        cone: None,
-        ruler: ORDER_RULER,
+        permutation,
+        scores,
+        cone: Some(first.cone.clone()),
+        ruler,
     })
+}
+
+/// Two scores in `direction`, a NaN after every number either way (it is
+/// ranked, never dropped). A total order: `f64::total_cmp` on numbers.
+fn by_score(a: f64, b: f64, direction: Direction) -> std::cmp::Ordering {
+    use std::cmp::Ordering::{Equal, Greater, Less};
+    match (a.is_nan(), b.is_nan()) {
+        (true, true) => Equal,
+        (true, false) => Greater,
+        (false, true) => Less,
+        (false, false) => match direction {
+            Direction::Descending => b.total_cmp(&a),
+            Direction::Ascending => a.total_cmp(&b),
+        },
+    }
 }
 
 #[cfg(test)]
