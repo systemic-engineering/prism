@@ -807,6 +807,47 @@ mod tests {
         fn spectral_allocate_probe(count: i64, stat: *mut c_int);
     }
 
+    /// The full SVD of a 2×3 matrix: singular values descending, U and Vᵀ
+    /// orthogonal, and U Σ Vᵀ the matrix again.
+    #[test]
+    fn svd_reconstructs_the_matrix() {
+        let a = [3.0, 1.0, 1.0, -1.0, 3.0, 1.0];
+        let (s, _, _) = svd(2, 3, &a).expect("a 2×3 SVD");
+        // σ² are the eigenvalues of A Aᵀ = [[11, 1], [1, 11]]: 12 and 10.
+        assert!(
+            (s[0] * s[0] - 12.0).abs() < 1e-9 && (s[1] * s[1] - 10.0).abs() < 1e-9,
+            "{s:?}"
+        );
+        // and of its transpose, the same σ, every factor checked.
+        let t = [3.0, -1.0, 1.0, 3.0, 1.0, 1.0];
+        for (m, n, a) in [(2, 3, &a), (3, 2, &t)] {
+            reconstructs(m, n, a);
+        }
+    }
+
+    fn reconstructs(m: usize, n: usize, a: &[f64]) {
+        let (s, u, vt) = svd(m, n, a).expect("an SVD");
+        assert_eq!((s.len(), u.len(), vt.len()), (m.min(n), m * m, n * n));
+        assert!(s[0] >= s[1] && s[1] > 0.0, "{s:?}");
+        let orthogonal = |q: &[f64], k: usize| {
+            (0..k).all(|i| {
+                (0..k).all(|j| {
+                    let dot: f64 = (0..k).map(|l| q[i * k + l] * q[j * k + l]).sum();
+                    (dot - f64::from(u8::from(i == j))).abs() < 1e-9
+                })
+            })
+        };
+        assert!(orthogonal(&u, m) && orthogonal(&vt, n));
+        for i in 0..m {
+            for j in 0..n {
+                let back: f64 = (0..m.min(n))
+                    .map(|k| u[i * m + k] * s[k] * vt[k * n + j])
+                    .sum();
+                assert!((back - a[i * n + j]).abs() < 1e-9, "({i}, {j}): {back}");
+            }
+        }
+    }
+
     #[test]
     fn preview_identity_is_passthrough() {
         let n = 3;
@@ -940,30 +981,27 @@ mod tests {
         let report = xerbla_take();
 
         assert_eq!((info, stat), (-3, 0), "dsyev refuses N, its 3rd argument");
-        if cfg!(target_os = "linux") {
-            assert_eq!(
-                report,
-                Some(Report {
-                    name: *b"DSYEV ",
-                    position: 3
-                }),
-                "Linux: prism's xerbla_ took LAPACK's report"
-            );
-        }
-        if cfg!(target_os = "macos") {
-            assert_eq!(report, None, "darwin: the dylib calls its own xerbla_");
-        }
-        let fault = check(Routine::Dsyev, info, stat, report).unwrap_err();
-        assert!(
-            matches!(
-                fault,
-                Fault::Argument {
-                    routine: Routine::Dsyev,
-                    position: 3,
-                    caught: Caught::Info | Caught::Xerbla(_)
-                }
-            ),
-            "{fault:?}"
+        // Linux: prism's xerbla_ takes LAPACK's report; darwin: the dylib
+        // calls its own xerbla_, and the refusal is read from INFO. By
+        // #[cfg], so each platform compiles (and runs) only its own lines.
+        #[cfg(target_os = "linux")]
+        let (expected, caught) = (
+            Some(Report {
+                name: *b"DSYEV ",
+                position: 3,
+            }),
+            Caught::Xerbla(*b"DSYEV "),
+        );
+        #[cfg(not(target_os = "linux"))]
+        let (expected, caught) = (None, Caught::Info);
+        assert_eq!(report, expected);
+        assert_eq!(
+            check(Routine::Dsyev, info, stat, report),
+            Err(Fault::Argument {
+                routine: Routine::Dsyev,
+                position: 3,
+                caught
+            })
         );
     }
 
