@@ -8,7 +8,7 @@ Every crate prism owns is covered at **100% of its lines**. A line no test reach
 
 No number gates this. The gate is the list: every instrumented line either ran or is named in the crate's ledger. A percentage or a count of skips would be a scalar gate (standing-002, rule 3) and a bound to tune (rule 5), so neither exists here. The counts the checks print are labels ("by lcov DA records"), never thresholds.
 
-Until prismqueer is there too (below), the workspace keeps its old floor, `coverageFloor` 94 in `checks.coverage` and `checks.ratchet`, so main stays green. It goes when the last crate's ledger passes.
+Every crate's ledger is in `checks` and in `just gate` and `just test coverage` (the push gate). The workspace floor that stood in until prismqueer closed (`coverageFloor` 94, `checks.coverage`, `checks.ratchet`) is gone (2026-12-03). The 94 left in `.github/workflows/ci.yml` is the shared CI workflow's (below, "CI").
 
 ## The mechanism
 
@@ -29,6 +29,7 @@ fn every_line_up_to_the_end_marker() {}
   - `feature`: only a feature set coverage doesn't build reaches it.
 - `<reason>` says **why** no test reaches the code, not what the code is. It is required and non-empty.
 - A marker is a comment on a line of its own. Nothing else in the source changes: no attribute, no `cfg`, no build flag.
+- A marker never sits inside a block no test enters. llvm-cov gives every line of a zero-count region a `DA` record, comments included, so the marker line itself would be "uncovered, not skipped". Put the marker before a whole match arm (the match ran), or move the unreached code into its own `fn` with the markers around the item, and reach it from a line that runs (`.map_err(|e| refused(e))?`, `.then(|| …)`, `.ok_or_else(|| …)?`).
 
 A line a test can reach gets the test. There is no category for "not tested yet".
 
@@ -47,7 +48,7 @@ A crate's ledger reads the runs of every crate whose tests can reach it: its own
 | `coverage-echo` | echo, prism-mcp |
 | `coverage-mcp` | prism-mcp |
 | `coverage-projections` | prismqueer-projections, prismqueer (prismqueer's compile runs its derives) |
-| `coverage-prismqueer` (pending: `legacyPackages.<system>`) | prismqueer |
+| `coverage-prismqueer` | prismqueer |
 
 The runs are joined with a newline between them: cargo-llvm-cov's lcov ends without one, and joined bare the next run's first `SF:` line lands on `end_of_record` and its lines on the file before it.
 
@@ -64,7 +65,7 @@ MEASURED, 2026-12-03, on `reed/coverage-ledger`, one uncommitted comment line ap
 | laws | laws's, prism-mcp's and prismqueer's runs; all five ledgers | 53 s | 79 s |
 | nothing (warm) | nothing | 5–7 s | 2–18 s |
 
-An edit to chorus or echo no longer reruns prismqueer's suite, and a prismqueer edit no longer reruns chorus's (its SLH-DSA anchor) or echo's. Until `checks.coverage` leaves the gate (with the 94), the gate builds both, so the gain lands then. One warm run of the new set exited 1 in 7 s and didn't reproduce in three reruns; its log wasn't kept.
+An edit to chorus or echo no longer reruns prismqueer's suite, and a prismqueer edit no longer reruns chorus's (its SLH-DSA anchor) or echo's. `checks.coverage` left the gate with the 94 (2026-12-03), so the gate builds the per-crate runs only. One warm run of the new set exited 1 in 7 s and didn't reproduce in three reruns; its log wasn't kept.
 
 ### The filter: `nix/coverage-skips.sh <lcov> <root> <prefix>`
 
@@ -101,7 +102,7 @@ A line counts as instrumented when the lcov has a `DA:` record for it; a skipped
 3. **`Debug` and `Display`: a test that pins the text.** A stable printing is part of the interface; never skipped.
 4. **A binary's `main`: run the binary.** Its exit codes and its failures (a write to a closed pipe, a read from a directory) are tested by spawning it.
 
-## Where each crate stands (2026-12-03, `reed/coverage-ledger`)
+## Where each crate stands (2026-12-03, `reed/prismqueer-ledger`)
 
 Counts by lcov DA records, from the check named (MEASURED, `nix build .#checks.aarch64-darwin.coverage-<crate>`).
 
@@ -112,11 +113,19 @@ Counts by lcov DA records, from the check named (MEASURED, `nix build .#checks.a
 | echo | 2546 | 5 | unreachable 2 (5 lines) |
 | prism-mcp | 1312 | 9 | unreachable 5 (9 lines) |
 | prismqueer-projections | 771 | 9 | unreachable 5 (5 lines), feature 1 (4 lines) |
-| prismqueer | 10743 | 0 | **pending: 475 lines neither executed nor skipped** |
+| prismqueer | 11708 | 44 | unreachable 3 (24 lines), environment 5 (20 lines) |
 
 The ledgers themselves (`skips.txt`) are each check's output; every skip's reason is in the source beside its lines.
 
-prismqueer's 475 (MEASURED, `nix build .#legacyPackages.aarch64-darwin.coverage-prismqueer`), by file: fate/mod.rs 54, bundle.rs 32, spectral/tension.rs 31, spectral/settle.rs 27, spectral/rotation.rs 26, ffi.rs 26, fate/strategy.rs 25, discoball.rs 23, spectral_dimension.rs 22, spectral/join.rs 19, merkle.rs 18, beam.rs 17, spectral_uuid.rs 16, fate/manifold.rs 13, brain.rs 13, flux.rs 12, optics/optic_prism.rs 11, coincidence.rs 11, room/reading.rs 9, fate/runtime.rs 9, band.rs 8, spectral/spectrum.rs 6, fate/derive.rs 6, crystal.rs 6, spectral/commutator.rs 4, and 22 more across 14 files of 1 to 3 lines each. Most are accessors, `Default` and `Display` impls, whole functions no test calls, and refusal branches: testable. ESTIMATE, by pattern over the lines' text, not by reading each: about 394 testable, 31 unreachable (`unreachable!()` and the `_ => panic!` arms of tests), 50 behind an FFI fault.
+### prismqueer: how its 475 closed
+
+At `f170442` prismqueer had 475 lines neither executed nor skipped (MEASURED, the pending ledger), in 39 files. Read line by line, they closed this way (commits on `reed/prismqueer-ledger`):
+
+- **Tests (a), most of them.** Accessors, `Default`s and `Display`/`Debug` (pinned by text), group laws (`fate::Strategy`'s Z/5), whole functions nothing called (`ffi::svd` with a nonempty matrix, `Weights::trained`, `Fate::transport_rust` called directly since coverage builds `lapack`), refusal branches built from their input (Rotation across rooms, parse errors by position, a projection in another space, a second erasure of a purged scope), and the `kernel` and `certify` guards called directly.
+- **Test code no passing run reaches, rewritten (a).** About 60 lines: `other => panic!(…)` and `_ => panic!(…)` arms (now `assert!(matches!(…), "{r:?}")`, `is_partial`/`loss`/`ok`, or `assert_eq!` on the value), format arguments on their own line (captured as `{x}`), `if cfg!(target_os = …)` branches (now `#[cfg]`, so each platform compiles only its own), a falsification harness that returned `Failure` from branches a passing run never takes (now asserts in place), and loops over an empty vector (now asserting it is empty).
+- **Made unrepresentable or merged (b).** `Fate::tick`'s and a test's `Failure(..) => unreachable!()` over an `Infallible` error (`into_focus` and an irrefutable pattern); `Optic::next`, the default's twin, and `Optic::smap`'s `unreachable!()` (matched by value); `if evals.len() >= 2` guards on a Laplacian of at least two vertices (join, spectrum); rotation's separate `Partial` arm of a join that never returns one; `Brain::restore`'s second early return (facts are evicted only with a Recompute after a commit: one let-else); coincidence's two identical `Agreed` arms behind a fragility threshold that only fed them.
+- **Skipped, unreachable (b), 3 skips, 24 lines:** the Coherence tension (Fiedler 1973: no connected graph has λ₂ below the path's), the FiedlerRise gate's refusal in Phase 1 (one constant compared with itself; the gate stays until Alex decides), coincidence's apply refusal (one space by construction).
+- **Skipped, environment (c), 5 skips, 20 lines:** the Laplacian spectrum's LAPACK refusal (tension, join, spectrum, settle's `Eigen::of`) and `phase_lock`'s (rotation): the inputs are symmetric, finite and shaped by construction, so only LAPACK failing to converge or prism's Fortran failing to allocate refuses.
 
 Not in any lcov, so not in any ledger: code behind features coverage doesn't build. In prismqueer, the modules `fate::metal_runtime` (fate-metal), `fate::train` (fate-training), `lambda` and `pq`, 11 files, 2522 source lines (`wc -l`). A ledger can't name a line no build instruments; closing that needs a run with those features.
 
@@ -138,5 +147,7 @@ The skip-count ratchet that laws carried then (`nix/laws-skips-max`, exactly the
 The attribute would say the same thing on the item itself, and llvm-cov would honour it. But it is unstable: rustc 1.94 (the pinned toolchain) rejects it with E0658, and `#![feature(coverage_attribute)]` would put the floor on nightly. A `cfg_attr` behind a coverage-only cfg still needs the feature gate on the build that sets it, so the instrumented build would be nightly and the measured code would not be the code the gate builds. Markers in comments change nothing the compiler sees, so the code measured is the code shipped, and the filter can hold them to rules the attribute has no way to: a category, a reason, and honesty against the lcov.
 
 ## CI
+
+Pending (prism-Reed): the shared workflow's `coverage` input. Until it lands, CI still runs the 94.
 
 prism's CI calls `systemic-engineering/ci`'s `rust-nix-check.yml` with `coverage_threshold: '94'`; that workflow runs `cargo llvm-cov --workspace --fail-under-lines <threshold>` (default `'99'`), then `nix flake check`, which builds every `coverage-<crate>` check. The threshold is a scalar gate the ledgers replace. Striking it needs an input in the ci repo that skips the Coverage step (for instance `coverage: false`, default `true`, with `if: ${{ inputs.coverage }}` on the step); then prism passes `coverage: false` and drops `coverage_threshold`. Dropping it without that input would fall back to the default 99.
