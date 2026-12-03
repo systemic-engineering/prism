@@ -64,9 +64,11 @@ impl Spectrum {
             };
         }
 
+        // One eigenvalue per vertex: at least two.
         let eigenvalues = match laplacian_spectrum(sheaf) {
-            Ok(evals) if evals.len() >= 2 => evals[1..].to_vec(),
-            _ => Vec::new(),
+            Ok(evals) => evals[1..].to_vec(),
+            // coverage: skip(environment: the Laplacian is symmetric and finite by construction, so only LAPACK failing to converge or prism's Fortran failing to allocate refuses its spectrum)
+            Err(_) => Vec::new(),
         };
 
         Self { eigenvalues }
@@ -254,15 +256,14 @@ mod tests {
         let p3 = graph_from_edges(&[(0, 1), (1, 2)]);
         let evals = Spectrum::of(&p3).eigenvalues;
         assert_eq!(evals.len(), 2, "P_3 has n-1 = 2 non-trivial eigenvalues");
+        let (first, second) = (evals[0], evals[1]);
         assert!(
-            (evals[0] - 1.0).abs() < 1e-9,
-            "P_3 first non-trivial eigenvalue = 1.0 (Fiedler); got {}",
-            evals[0]
+            (first - 1.0).abs() < 1e-9,
+            "P_3 first non-trivial eigenvalue = 1.0 (Fiedler); got {first}"
         );
         assert!(
-            (evals[1] - 3.0).abs() < 1e-9,
-            "P_3 second non-trivial eigenvalue = 3.0; got {}",
-            evals[1]
+            (second - 3.0).abs() < 1e-9,
+            "P_3 second non-trivial eigenvalue = 3.0; got {second}"
         );
     }
 
@@ -271,6 +272,14 @@ mod tests {
     fn spectrum_of_empty_sheaf_returns_empty() {
         let empty = graph_from_edges(&[]);
         assert!(Spectrum::of(&empty).eigenvalues.is_empty());
+        // and no discount factor to read from it, nor from one vertex
+        assert_eq!(DeltaCritical::of(&empty).value, None);
+        assert_eq!(DeltaCritical::of(&graph_from_edges(&[(3, 3)])).value, None);
+        // two vertices, no edge between them (a self-loop each): λ_max = 0,
+        // degenerate, no discount factor either
+        let apart = graph_from_edges(&[(3, 3), (4, 4)]);
+        assert_eq!(Spectrum::of(&apart).eigenvalues, vec![0.0]);
+        assert_eq!(DeltaCritical::of(&apart).value, None);
     }
 
     /// Sorted-ascending invariant: consecutive eigenvalues are non-decreasing.
@@ -280,11 +289,10 @@ mod tests {
         let star = graph_from_edges(&[(0, 1), (0, 2), (0, 3), (0, 4)]);
         let evals = Spectrum::of(&star).eigenvalues;
         for window in evals.windows(2) {
+            let (a, b) = (window[0], window[1]);
             assert!(
-                window[0] <= window[1] + 1e-12,
-                "eigenvalues must be sorted ascending; got {} > {}",
-                window[0],
-                window[1]
+                a <= b + 1e-12,
+                "eigenvalues must be sorted ascending; got {a} > {b}"
             );
         }
     }
