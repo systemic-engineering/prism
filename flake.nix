@@ -35,9 +35,6 @@
       # The gate's feature set (justfile). One place, so `just` and nix agree.
       features = "lapack,fate";
 
-      # Line-coverage ratchet; the justfile's `test coverage` uses the same.
-      coverageFloor = "94";
-
       # ── Sources: the cache boundaries ─────────────────────────────────────────────
       # A derivation rebuilds when its source changes, so each one gets only
       # what it reads. `.f90` (prismqueer/native) and `.bf` (fate/brainfuck)
@@ -145,8 +142,8 @@
           # cargo-llvm-cov 0.9.0 in nixpkgs 58deea65 fails its own test suite
           # on aarch64-darwin (the instrumented test binaries SIGSEGV; sandbox
           # on or off), so Hydra has no build of it and a local one dies in
-          # checkPhase. The tool is only run here, through checks.coverage,
-          # which gates on the measured line coverage. Drop this override once
+          # checkPhase. The tool is only run here, through the per-crate
+          # coverage runs (checks.coverage-<crate>). Drop this override once
           # nixpkgs builds it.
           pkgs = pkgs0.extend (
             _: prev: {
@@ -239,26 +236,6 @@
             }
           );
 
-          coverage = craneLib.cargoLlvmCov (
-              gate
-              // {
-                cargoArtifacts = coverageDeps;
-                # --remap-path-prefix: rustc maps the workspace root (the
-                # per-build directory) to "" in the workspace crates only
-                # (cargo-llvm-cov's wrapper; dependencies keep their flags, so
-                # coverageDeps still serves), and the SF: paths come out
-                # repo-relative. llvm-cov's -path-equivalence would not do:
-                # it locates sources, the exported SF: names stay absolute.
-                # Relative, the build script's out/ under target/ slips past
-                # cargo-llvm-cov's own target-dir filter; ^target/ keeps it out.
-                cargoLlvmCovExtraArgs = "--remap-path-prefix --ignore-filename-regex ^target/ --fail-under-lines ${coverageFloor} --lcov --output-path $out";
-                # The output is checked, not just produced: every SF: path
-                # repo-relative, so a rebuild gives the same bytes.
-                doInstallCheck = true;
-                installCheckPhase = "bash ${./nix/lcov-paths.sh} $out";
-              }
-            );
-
           # ── Coverage, per crate (docs/spec/coverage.md) ─────────────────────────────────
           # One instrumented run per crate: its own tests, measured over it and
           # the workspace crates it depends on (`--workspace` with every other
@@ -311,7 +288,14 @@
                   "--locked --workspace "
                   + lib.concatMapStringsSep " " (o: "--exclude-from-test ${o}") others
                   + " ${m.args or ""}";
-                # As checks.coverage: repo-relative SF: paths, no target/.
+                # --remap-path-prefix: rustc maps the workspace root (the
+                # per-build directory) to "" in the workspace crates only
+                # (cargo-llvm-cov's wrapper; dependencies keep their flags, so
+                # coverageDeps still serves), and the SF: paths come out
+                # repo-relative. llvm-cov's -path-equivalence would not do:
+                # it locates sources, the exported SF: names stay absolute.
+                # Relative, the build script's out/ under target/ slips past
+                # cargo-llvm-cov's own target-dir filter; ^target/ keeps it out.
                 cargoLlvmCovExtraArgs = "--remap-path-prefix --ignore-filename-regex ^target/ --lcov --output-path $out";
                 doInstallCheck = true;
                 installCheckPhase = "bash ${./nix/lcov-paths.sh} $out";
@@ -405,15 +389,9 @@
         {
           inherit toolchain craneLib pkgs packages;
 
-          # A crate's ledger that doesn't pass yet: built on demand, never by
-          # `nix flake check`, so main stays green while its gaps close
-          # (docs/spec/coverage.md, "Where each crate stands").
-          pending = {
-            coverage-prismqueer = coverageLedger ./prismqueer "prismqueer/src" [ "prismqueer" ];
-          };
-
           # Named after the justfile's gate: `just check` is fmt + clippy,
-          # `just test` is test, `just test coverage` is coverage + doctest.
+          # `just test` is test, `just test coverage` is every coverage-<crate>
+          # ledger + doctest.
           checks = {
             # The binaries as packages: each bin/ holds its one executable, and
             # it runs (echo's usage exit 2; prism-mcp's initialize round-trip).
@@ -434,8 +412,6 @@
             );
 
             test = craneLib.cargoTest (gate // { cargoArtifacts = gateDeps; });
-
-            inherit coverage;
 
             # docs/spec/coverage.md: each crate at 100% of its lines, every gap
             # an explicit skip with a category and a reason. nix/coverage-skips.sh
@@ -461,6 +437,7 @@
               "prismqueer-projections"
               "prismqueer"
             ];
+            coverage-prismqueer = coverageLedger ./prismqueer "prismqueer/src" [ "prismqueer" ];
 
             # The filter itself, on tiny lcov + source pairs
             # (nix/coverage-fixtures/<case>/: cov.lcov, the sources, expect,
@@ -694,18 +671,6 @@
               installPhaseCommand = "touch $out";
             };
 
-            # One ratchet: the CI workflow repeats coverageFloor as its own
-            # `coverage_threshold`. The two must be the same number, or CI
-            # fails a push the local gate passed (it did: '99' against 94).
-            ratchet =
-              let
-                m = builtins.match ".*coverage_threshold: '([0-9]+)'.*" (builtins.readFile ./.github/workflows/ci.yml);
-              in
-              if m != [ coverageFloor ] then
-                throw "ratchet: .github/workflows/ci.yml coverage_threshold is ${toString m}, flake.nix coverageFloor is ${coverageFloor}"
-              else
-                pkgs.runCommand "prism-ratchet" { } "touch $out";
-
             # The package fileset excludes what the push of a doc or a test
             # must not rebuild. nix/invariance.sh checks it end to end.
             invariance =
@@ -764,9 +729,6 @@
         };
 
         inherit (prism) checks;
-
-        # `nix build .#legacyPackages.<system>.coverage-prismqueer`
-        legacyPackages = prism.pending;
 
         devShells.default = prism.craneLib.devShell (
           builtins.removeAttrs (nativeEnv pkgs) [

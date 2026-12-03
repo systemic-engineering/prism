@@ -23,13 +23,13 @@ check:
 
 # mode=plain is the dev loop: cargo, incremental, in target/.
 #
-# mode=coverage is the push gate: the flake's checks.coverage (the suite once,
-# instrumented, gated on line coverage) and checks.doctest (llvm-cov skips
-# doctests). They are nix derivations over the tracked sources, so a push whose
-# crate sources were already gated (a docs edit, a merge of a tested branch)
-# is a cache hit: about 5s instead of a full run. The ratchet and the feature
-# set live in flake.nix (coverageFloor, features). Raise the ratchet as
-# coverage rises; never lower it.
+# mode=coverage is the push gate: every crate's coverage ledger
+# (checks.coverage-<crate>: each crate's suite once, instrumented, every line
+# executed or skipped with a reason; docs/spec/coverage.md) and checks.doctest
+# (llvm-cov skips doctests). They are nix derivations over the tracked
+# sources, so a push whose crate sources were already gated (a docs edit, a
+# merge of a tested branch) is a cache hit: about 5s instead of a full run.
+# The feature set lives in flake.nix (features). No percentage gates it.
 #
 # OPENBLAS_NUM_THREADS=1: tests already run in parallel; OpenBLAS threading
 # inside each dsyev oversubscribes the cores and made the suite slower. The
@@ -48,9 +48,11 @@ test mode="plain":
         # Say which it is before it starts: a hit takes seconds, a miss builds
         # and runs the instrumented suite (minutes), and the two must not look
         # alike. -L streams the build log.
-        echo "[$(date +%T)] coverage: $(nix build --dry-run ".#checks.$sys.coverage" ".#checks.$sys.doctest" 2>&1 |
+        targets=()
+        for c in {{coverage_checks}} doctest; do targets+=(".#checks.$sys.$c"); done
+        echo "[$(date +%T)] coverage: $(nix build --dry-run "${targets[@]}" 2>&1 |
           grep -q 'will be built' && echo 'cache miss, building' || echo 'cache hit')"
-        nix/heavy.sh nix build --no-link -L ".#checks.$sys.coverage" ".#checks.$sys.doctest"
+        nix/heavy.sh nix build --no-link -L "${targets[@]}"
         echo "[$(date +%T)] coverage: done" ;;
       *)
         echo "✖ unknown test mode '{{mode}}' (plain | coverage)" >&2
@@ -60,8 +62,8 @@ test mode="plain":
 # What the push hook runs: the suite once, under coverage.
 pre-push: (test "coverage")
 
-# Every check the flake defines (fmt, clippy, test, coverage, doctest,
-# invariance): what CI runs.
+# Every check the flake defines (fmt, clippy, test, the coverage ledgers,
+# doctest, invariance): what CI runs.
 flake-check:
     nix/heavy.sh nix flake check -L
 
@@ -72,7 +74,8 @@ flake-check:
 # logs' tails, and `gate: pass` or `gate: FAIL`. Name checks to run only
 # those; GATE_NIX_FLAGS goes to nix build. `just check` (fmt + clippy,
 # incremental) stays its own step. See nix/gate.sh, docs/spec/loop.md.
-gate_checks := "coverage coverage-laws coverage-chorus coverage-echo coverage-mcp coverage-projections doctest packages-built echo-independent prism-mcp-independent prismqueer-exact laws-independent coverage-skips lcov-paths ratchet invariance"
+coverage_checks := "coverage-laws coverage-chorus coverage-echo coverage-mcp coverage-projections coverage-prismqueer"
+gate_checks := coverage_checks + " doctest packages-built echo-independent prism-mcp-independent prismqueer-exact laws-independent coverage-skips lcov-paths invariance"
 
 gate *checks:
     #!/usr/bin/env bash

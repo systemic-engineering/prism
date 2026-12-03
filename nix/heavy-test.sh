@@ -39,7 +39,7 @@ export HEAVY_LOCK=$work/heavy.lock RAN=$work/ran PATH="$work/bin:$PATH"
 unset HEAVY_LOCK_HELD HEAVY_LOCK_TIMEOUT
 bad=0
 fail() { echo "heavy-test: $*" >&2; bad=1; }
-recipes=(check "test plain" "test coverage" pre-push "gate coverage" lint build flake-check)
+recipes=(check "test plain" "test coverage" pre-push "gate coverage-prismqueer" lint build flake-check)
 just_() { just --justfile "$root/justfile" --working-directory "$root" "$@" >"$work/out" 2>&1; }
 ran() { [ -s "$RAN" ]; }
 

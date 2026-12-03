@@ -7,13 +7,13 @@
 #
 #   devshell   `nix develop -c true`: what each `nix develop -c` recipe pays
 #              before cargo starts (flake eval + shell realisation)
-#   eval       evaluating the coverage + doctest drvPaths (no build)
+#   eval       evaluating the coverage ledgers' + doctest drvPaths (no build)
 #   check      `just check` (fmt + clippy, one dev shell): what the hook runs
 #              on a push to main
 #   fmt        `just fmt-check` alone
 #   clippy     `just lint` alone
 #   test       `just test` (plain cargo; the dev loop, not the push gate)
-#   coverage   `just test coverage` (= `just pre-push`): nix checks.coverage + doctest
+#   coverage   `just test coverage` (= `just pre-push`): every checks.coverage-<crate> + doctest
 #
 # State, so a number is never read without its context:
 #   cargo phases: the target dir's size before the phase, and how many units
@@ -69,6 +69,10 @@ cargo_secs() { grep -E '^ *Finished ' "$1" | tail -1 | sed 's/.* in //' |
   awk '{s=0; for(i=1;i<=NF;i++){v=$i; if(v~/m$/){sub(/m$/,"",v); s+=v*60} else {sub(/s$/,"",v); s+=v}} printf "%.0f", s}'; }
 doc_secs() { awk '/Doc-tests/{d=1} d && /finished in/{v=$NF; sub(/s$/,"",v); s+=v} END{printf "%.0f", s}' "$1"; }
 
+# The push gate's checks (the justfile's coverage_checks, and doctest).
+coverage_targets=()
+for c in $(just --evaluate coverage_checks) doctest; do coverage_targets+=(".#checks.$sys.$c"); done
+
 run() { # run <phase>: prints "<seconds>\t<state>"
   local p=$1 out="$log/$1.log" t0 t1 rc state
   case $p in
@@ -77,7 +81,7 @@ run() { # run <phase>: prints "<seconds>\t<state>"
     check | fmt | clippy | test) state="target $(size)" ;;
     coverage)
       local n
-      n=$(nix build --dry-run ".#checks.$sys.coverage" ".#checks.$sys.doctest" 2>&1 |
+      n=$(nix build --dry-run "${coverage_targets[@]}" 2>&1 |
         awk '/will be built/{f=1;next} /will be fetched/{f=0} f && /\.drv/' | wc -l | tr -d ' ')
       if ((n == 0)); then state=hit; else state="miss ($n drv)"; fi ;;
   esac
@@ -88,8 +92,7 @@ run() { # run <phase>: prints "<seconds>\t<state>"
   t0=$(now)
   case $p in
     devshell) nix develop -c true >"$out" 2>&1 ;;
-    eval) nix eval --raw ".#checks.$sys.coverage.drvPath" >"$out" 2>&1 &&
-      nix eval --raw ".#checks.$sys.doctest.drvPath" >>"$out" 2>&1 ;;
+    eval) (for t in "${coverage_targets[@]}"; do nix eval --raw "$t.drvPath" || exit 1; done) >"$out" 2>&1 ;;
     check) just check >"$out" 2>&1 ;;
     fmt) just fmt-check >"$out" 2>&1 ;;
     clippy) just lint >"$out" 2>&1 ;;

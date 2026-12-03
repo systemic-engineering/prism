@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Fail unless every SF: record in an lcov file names a repo-relative path.
 #
-# checks.coverage's output must be the same bytes on every rebuild. An
+# A coverage run's output (what checks.coverage-<crate> reads) must be the
+# same bytes on every rebuild. An
 # absolute SF: path carries the build directory (on darwin,
 # /nix/var/nix/builds/nix-<pid>-<n>/source/...), which moves per build, and
 # nix then reports the coverage output as non-deterministic (checks.md, to-fix 5).
