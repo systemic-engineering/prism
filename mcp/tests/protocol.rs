@@ -271,6 +271,25 @@ fn an_oversized_line_is_refused_and_the_session_goes_on() {
     assert_eq!(code(&out[0]), -32600);
 }
 
+/// A line past the limit stays discarded across reads: the chunks after the
+/// one that crossed it add nothing, and its LF refuses it once.
+#[test]
+fn an_oversized_line_split_across_reads_is_refused_once() {
+    let mut server = server::Server::new();
+    let mut lines = server::Lines::new();
+    let mut out = Vec::new();
+    lines.push(&vec![b' '; MAX_BYTES + 1], &mut server, &mut out);
+    lines.push(b"  ", &mut server, &mut out);
+    assert!(out.is_empty());
+    lines.push(b"\n", &mut server, &mut out);
+    let out = answers(&out);
+    assert_eq!(out.len(), 1);
+    assert_eq!(
+        error_data(&out[0]),
+        format!(r#"{{"at":{MAX_BYTES},"refusal":"size"}}"#)
+    );
+}
+
 /// §3.5: answers are printed canonically: members in byte order.
 #[test]
 fn answers_are_canonical() {

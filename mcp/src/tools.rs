@@ -280,13 +280,15 @@ fn checkpoint_words(e: CheckpointError) -> String {
 fn proof_word(e: ProofError) -> &'static str {
     match e {
         ProofError::IndexOutOfRange => "index-out-of-range",
+        ProofError::PathTooLong => "path-too-long",
+        ProofError::PathTooShort => "path-too-short",
+        ProofError::RootMismatch => "root-mismatch",
+        // coverage: skip-start(unreachable: only a consistency proof refuses these, and the tool checks inclusion proofs only)
         ProofError::SizeOrder => "size-order",
         ProofError::EmptyFirst => "empty-first",
         ProofError::EmptyPath => "empty-path",
-        ProofError::PathTooLong => "path-too-long",
-        ProofError::PathTooShort => "path-too-short",
         ProofError::FirstRootMismatch => "first-root-mismatch",
-        ProofError::RootMismatch => "root-mismatch",
+        // coverage: skip-end
     }
 }
 

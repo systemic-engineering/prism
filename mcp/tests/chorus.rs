@@ -151,6 +151,16 @@ fn a_note_that_is_not_a_checkpoint_rejects() {
         ("".to_string(), "reject note malformed"),
         (v.note.replacen("\n8\n", "\n08\n", 1), "reject body"),
         (v.note.replacen("\n\n", "\next\n\n", 1), "reject extensions"),
+        (
+            v.note.replacen("\n8\n", "\n8\u{1}\n", 1),
+            "reject note control-character",
+        ),
+        (signed_by(&v.note, "\u{2014} x AA\n"), "reject note base64"),
+        (
+            signed_by(&v.note, "\u{2014} x AAAA\n"),
+            "reject note short-signature",
+        ),
+        (twice(&v.note), "reject duplicate"),
     ];
     for (note, want) in cases {
         let l = lines(&run(&arguments(&note, &v.ed25519, &v.mldsa44, None)));
@@ -184,6 +194,49 @@ fn a_wrong_inclusion_rejects() {
     assert_eq!(l[4], "inclusion 8 reject index-out-of-range");
 }
 
+/// The note's text with `signatures` in place of its own.
+fn signed_by(note: &str, signatures: &str) -> String {
+    let at = note.rfind("\n\n").expect("a signed note");
+    format!("{}{signatures}", &note[..at + 2])
+}
+
+/// The note with its first signature line given twice.
+fn twice(note: &str) -> String {
+    let first = note
+        .split_inclusive('\n')
+        .find(|l| l.starts_with('\u{2014}'))
+        .expect("a signature line");
+    format!("{note}{first}")
+}
+
+/// 32 zero bytes, in base64: a hash that reads.
+const ZERO: &str = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=";
+
+/// An inclusion proof one hash long, and two short, for index 5 of 8
+/// (whose path is 3): rejected for its length, the note still accepted.
+#[test]
+fn an_inclusion_path_of_the_wrong_length_rejects() {
+    let v = vector();
+    let long = v
+        .inclusion
+        .replacen(r#""path":["#, &format!(r#""path":["{ZERO}","#), 1);
+    assert_ne!(long, v.inclusion);
+    let short = format!(r#"{{"index":5,"leaf":"QEFCQw==","path":["{ZERO}"]}}"#);
+    for (inclusion, want) in [
+        (long, "inclusion 5 reject path-too-long"),
+        (short, "inclusion 5 reject path-too-short"),
+    ] {
+        let l = lines(&run(&arguments(
+            &v.note,
+            &v.ed25519,
+            &v.mldsa44,
+            Some(&inclusion),
+        )));
+        assert_eq!(l[0], "reject inclusion", "{inclusion}");
+        assert_eq!(l[4], want, "{inclusion}");
+    }
+}
+
 /// A broken ruler gives no verdict: `isError`, not `reject`.
 #[test]
 fn a_bad_key_or_bytes_is_a_tool_error() {
@@ -203,6 +256,14 @@ fn a_bad_key_or_bytes_is_a_tool_error() {
             "error mldsa44 key",
         ),
         (
+            arguments(&v.note, "x+00000000+AA", &v.mldsa44, None),
+            "error ed25519 base64",
+        ),
+        (
+            arguments(&v.note, &v.ed25519, "nope", None),
+            "error mldsa44 vkey",
+        ),
+        (
             arguments(
                 &v.note,
                 &v.ed25519,
@@ -214,6 +275,15 @@ fn a_bad_key_or_bytes_is_a_tool_error() {
         (
             arguments(&v.note, &v.ed25519, &v.mldsa44, Some(short_path)),
             "error inclusion.path 0 length",
+        ),
+        (
+            arguments(
+                &v.note,
+                &v.ed25519,
+                &v.mldsa44,
+                Some(r#"{"index":5,"leaf":"QEFCQw==","path":["AA"]}"#),
+            ),
+            "error inclusion.path 0 base64",
         ),
     ];
     for (args, want) in cases {

@@ -190,6 +190,15 @@ fn readings_over_q_mod_1_travel_as_p_over_q() {
             + "edge 0-1#0 required 1/2 found 1/2\n\
                coordinate 0 1/4\n"
     );
+    // A whole value prints without its denominator.
+    let whole = run(&args(r#"[[0,1,"1/2"]]"#, r#"[[0,"0/1"],[1,"1/2"]]"#));
+    let oid = SelectionDraft::new([(0, q(0, 1)), (1, q(1, 2))]).oid();
+    assert_eq!(
+        text(&whole),
+        head("in", "QModOne", oid.as_str())
+            + "edge 0-1#0 required 1/2 found 1/2\n\
+               coordinate 0 0\n"
+    );
     // Curved over ℚ/ℤ: 1/2 + 1/3 around the loop.
     let curved = Relations::new(&(), [], [(0, 1, q(1, 2)), (1, 0, q(1, 3))]).unwrap();
     let b = run(&args(
@@ -249,6 +258,12 @@ fn a_value_outside_the_ring_is_a_broken_ruler() {
         (
             format!(r#"{{"ring":"ZMod","modulus":1,"relations":[],"selection":[],"by":"{BY}"}}"#),
             "error ring modulus 1\n",
+        ),
+        (
+            format!(
+                r#"{{"ring":"ZMod","modulus":12,"relations":[[0,1,"1/2"]],"selection":[],"by":"{BY}"}}"#
+            ),
+            "error ring relations.0 integer\n",
         ),
     ];
     for (args, want) in cases {
@@ -322,6 +337,22 @@ fn malformed_arguments_are_invalid_params() {
         (
             format!(r#"{{"ring":"Z","relations":[],"selection":[],"by":"{BY}","signature":"x"}}"#),
             "signature",
+        ),
+        // An item that isn't a number, a row that isn't an array, a ratio
+        // whose numerator isn't canonical.
+        (
+            format!(r#"{{"ring":"Z","relations":[],"selection":[],"items":["x"],"by":"{BY}"}}"#),
+            "items.0",
+        ),
+        (
+            format!(r#"{{"ring":"Z","relations":[5],"selection":[],"by":"{BY}"}}"#),
+            "relations.0",
+        ),
+        (
+            format!(
+                r#"{{"ring":"QModOne","relations":[[0,1,"01/2"]],"selection":[],"by":"{BY}"}}"#
+            ),
+            "relations.0",
         ),
     ];
     for (args, argument) in cases {

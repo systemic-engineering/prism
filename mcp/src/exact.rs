@@ -447,6 +447,7 @@ fn run<V: Reading>(
         readings.push((ids[0], v));
     }
     let Ok(relations) = Relations::new(ring, input.items.iter().copied(), relations) else {
+        // coverage: skip(unreachable: Relations::new refuses only a value from another ring, and `read` builds every value in `ring`)
         return broken("error ring relations".into());
     };
     let selection = SelectionDraft::new(readings).seal(input.by.clone());
@@ -458,6 +459,7 @@ fn run<V: Reading>(
         Err(agreement::Refused::Unknown(v)) => {
             return broken(format!("error selection unknown {v}"))
         }
+        // coverage: skip(unreachable: check refuses Room only for readings from another ring than the relations', and `read` builds both in `ring`)
         Err(agreement::Refused::Room(_)) => return broken("error ring selection".into()),
     };
     let head = |w: &str| {
@@ -485,6 +487,7 @@ fn run<V: Reading>(
                         out.push_str(&format!("coordinate {item} {}\n", word(x)));
                     }
                 }
+                // coverage: skip(unreachable: the verdict is In, so the relations are consistent and consistent() gives Readings)
             }
             out
         }
@@ -538,9 +541,10 @@ fn refusal(r: &measured::Refused) -> String {
         measured::Refused::NotInvertible { clique } => {
             format!("not-invertible clique {}", joined(clique))
         }
-        // Only sealing refuses these, and this tool never seals.
+        // coverage: skip-start(unreachable: only sealing refuses these, and this tool never seals)
         measured::Refused::OtherWindow { .. } => "other-window".into(),
         measured::Refused::Draft(_) => "draft".into(),
+        // coverage: skip-end
     }
 }
 

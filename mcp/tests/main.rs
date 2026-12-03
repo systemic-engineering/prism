@@ -8,6 +8,7 @@
 mod common;
 mod digests;
 
+mod bin;
 mod check;
 mod chorus;
 mod fuzz;
