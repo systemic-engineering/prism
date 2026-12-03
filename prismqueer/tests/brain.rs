@@ -2040,3 +2040,64 @@ fn an_unchained_root_is_erased_with_its_scope() {
         })
     );
 }
+
+/// Erased already: a second erasure of a purged scope reads its tombstoned
+/// slots as covering nothing more than the slots themselves.
+#[test]
+fn an_erasure_of_a_purged_scope_covers_only_its_slots() {
+    let mut backend = Memory::default();
+    let census = settled(&mut backend, &throwaway(0x33), "node", 2);
+    let slots = Held::open(&mut backend, &throwaway(0x33)).slots();
+    let first = Erasure::mint(throwaway(0x33), Epoch(3), &backend).expect("all in the scope");
+    purge(&mut backend, &first).unwrap();
+    let again = Erasure::mint(throwaway(0x33), Epoch(4), &backend).expect("tombstones are covered");
+    let expected: BTreeSet<Oid> = [slots.manifest(), slots.light(), slots.root(), slots.chain()]
+        .into_iter()
+        .cloned()
+        .collect();
+    assert_eq!(again.covers(), &expected);
+    assert!(census.iter().all(|c| first.covers().contains(c.address())));
+}
+
+/// A listed address another erasure already purged is covered, not a
+/// stranger's: its bytes are gone, its tombstone is the receipt.
+#[test]
+fn an_erasure_covers_a_listed_address_already_purged() {
+    let mut inner = Memory::default();
+    let gone = settled(&mut inner, &throwaway(0x44), "gone", 1).remove(0);
+    let erased = Erasure::mint(throwaway(0x44), Epoch(1), &inner).expect("all in the scope");
+    purge(&mut inner, &erased).unwrap();
+    let key = throwaway(0x55);
+    let _ = settled(&mut inner, &key, "node", 1);
+    let manifest = Held::open(&mut inner, &key).slots().manifest().clone();
+    let planted = Planted {
+        inner,
+        manifest,
+        extra: gone.address().clone(),
+    };
+    let erasure = Erasure::mint(key, Epoch(3), &planted).expect("a tombstoned address is covered");
+    assert!(erasure.covers().contains(gone.address()));
+}
+
+/// A held scope reads back its scope and backend, and settling the same
+/// bytes with no new reference writes nothing new: same address, one
+/// manifest entry.
+#[test]
+fn a_held_scope_reads_back_its_parts_and_resettles_idempotently() {
+    let key = throwaway(0x66);
+    let mut backend = Memory::default();
+    assert!(backend.is_empty());
+    let mut held = Held::open(&mut backend, &key);
+    assert_eq!(held.scope().id(), key.id());
+    let first = held.settle_with(b"once".to_vec(), []).unwrap();
+    assert!(held.backend().fetch(&first).unwrap().is_some());
+    let again = held.settle_with(b"once".to_vec(), []).unwrap();
+    assert_eq!(first, again);
+    let manifest = held.slots().manifest().clone();
+    assert_eq!(
+        held.backend().fetch(&manifest).unwrap(),
+        Some(first.as_str().as_bytes().to_vec())
+    );
+    assert!(!backend.is_empty());
+    assert_eq!(backend.len(), 1);
+}

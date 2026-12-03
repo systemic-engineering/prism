@@ -1999,10 +1999,13 @@ impl<B: Backend> Brain<B> {
     /// ticks they were deposited at. Only committed ticks count.
     fn restore(&mut self, relation: Relation, pattern: &[Option<Sym>]) {
         let i = relation.0 as usize;
-        if self.tables[i].evicted == 0 {
-            return;
-        }
-        let (Some(recompute), Some(committed)) = (self.recompute.as_mut(), self.committed) else {
+        // Nothing evicted, nothing to restore. Facts are evicted only with a
+        // Recompute and after a commit, so with one evicted both are here.
+        let (true, Some(recompute), Some(committed)) = (
+            self.tables[i].evicted > 0,
+            self.recompute.as_mut(),
+            self.committed,
+        ) else {
             return;
         };
         let rows = recompute.recompute(&self.interner, relation, pattern);
