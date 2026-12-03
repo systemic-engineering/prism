@@ -1123,3 +1123,71 @@ fn a_visit_off_the_ball_is_refused() {
         Err(BallError::Room(_))
     ));
 }
+
+// --- Accessors and refusals ----------------------------------------------------
+
+/// A rotation is a map from a room to itself: two rooms of one size are
+/// still two rooms. A permutation names only the room's spots.
+#[test]
+fn a_rotation_is_of_one_room_and_names_only_its_spots() {
+    let h = room(2);
+    let elsewhere: Room<Vertices> = Room::over(&(5..7).collect());
+    let one = |x: i64| Z::from(x);
+    let rows = vec![vec![one(1), one(0)], vec![one(0), one(1)]];
+    let across = Map::from_rows(&h, &elsewhere, &rows).expect("two rooms of two");
+    assert_eq!(
+        Rotation::new(&across).map(|_| ()),
+        Err(BallError::NotARotation)
+    );
+    assert_eq!(
+        Rotation::permutation(&h, &[0, 2]).map(|_| ()),
+        Err(BallError::NotARotation),
+        "spot 2 is not in a room of two"
+    );
+    assert_eq!(Rotation::identity(&h).map(), &Map::identity(&h));
+    assert_eq!(cycle(&h).map(), &matrix(&h, &[&[0, 1], &[1, 0]]));
+}
+
+/// A facet reads back its name, its proof and its operator.
+#[test]
+fn a_facet_reads_back_its_name_proof_and_operator() {
+    let h = room(2);
+    let lit = Facet::stable(
+        &IdentityPrism::<Set>::new(),
+        "lit",
+        Map::identity(&h),
+        rules(&[]),
+    )
+    .expect("no `not`");
+    assert_eq!(
+        (lit.name(), lit.proof(), lit.operator()),
+        ("lit", Proof::Stable, &Map::identity(&h))
+    );
+    let shear = matrix(&h, &[&[1, 1], &[0, 1]]);
+    let dark = Facet::unproved(&Unproved, "dark", shear.clone(), rules(&[]));
+    assert_eq!(
+        (dark.name(), dark.proof(), dark.operator()),
+        ("dark", Proof::Unproved, &shear)
+    );
+}
+
+/// A dark spot reads back where it is and where its darkness came from.
+#[test]
+fn a_dark_spot_reads_back_its_spot_and_source() {
+    let d = DarkSpot::new(3, Received::Budget);
+    assert_eq!((d.spot(), d.received()), (3, Received::Budget));
+    let d = DarkSpot::new(0, Received::Hole);
+    assert_eq!((d.spot(), d.received()), (0, Received::Hole));
+}
+
+/// The ball's orientation is the turn so far, from the home chart.
+#[test]
+fn the_balls_orientation_is_the_turn_so_far() {
+    let mut ball = ball_of_two();
+    assert_eq!(ball.orientation().image(), &[0, 1, 2, 3]);
+    let r = cycle(&room(4));
+    ball.rotate(&r).expect("a rotation of the ball's room");
+    assert_eq!(ball.orientation().image(), r.image());
+    ball.rotate(&r).expect("a rotation of the ball's room");
+    assert_eq!(ball.orientation().image(), &[2, 3, 0, 1]);
+}
