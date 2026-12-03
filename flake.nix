@@ -93,13 +93,15 @@
       # data that echo reads (docs/spec/echo-vectors).
       testFileset = fs.unions (
         [ packageFileset ]
-        ++ map (d: fs.intersection (fs.maybeMissing (d + "/tests")) (fs.fileFilter (f: f.hasExt "rs") d)) crates
-        ++ [
-          (fs.fileFilter (f: f.hasExt "json") ./docs/spec)
-          ./docs/spec/seal-vectors
-          ./docs/spec/echo-vectors
-        ]
+        ++ map testFiles crates
+        ++ [ specFileset ]
       );
+      testFiles = d: fs.intersection (fs.maybeMissing (d + "/tests")) (fs.fileFilter (f: f.hasExt "rs") d);
+      specFileset = fs.unions [
+        (fs.fileFilter (f: f.hasExt "json") ./docs/spec)
+        ./docs/spec/seal-vectors
+        ./docs/spec/echo-vectors
+      ];
 
       toSource = fileset: fs.toSource { root = ./.; inherit fileset; };
 
@@ -257,9 +259,86 @@
               }
             );
 
-          # The floor's sources, as the lcov names them (laws/src/…), for
-          # checks.laws-coverage's markers; and the filter's fixtures.
-          lawsSrc = toSource (fs.fileFilter (f: f.hasExt "rs") ./laws/src);
+          # ── Coverage, per crate (docs/spec/coverage.md) ─────────────────────────────────
+          # One instrumented run per crate: its own tests, measured over it and
+          # the workspace crates it depends on (`--workspace` with every other
+          # member excluded from the test, not from the report). Its source is
+          # the crate, its local dependencies, its tests and the spec vectors,
+          # over stubs of the rest, so an edit reruns only the runs that
+          # compile the edited crate. Each output is that run's lcov.
+          members = {
+            terni = { dir = ./imperfect; deps = [ ]; };
+            chorus = { dir = ./chorus; deps = [ ]; };
+            echo = { dir = ./echo; deps = [ ]; };
+            prismqueer-projections = { dir = ./projections; deps = [ ]; };
+            prism-laws = { dir = ./laws; deps = [ ./imperfect ]; };
+            prism-mcp = { dir = ./mcp; deps = [ ./echo ./chorus ./laws ./imperfect ]; };
+            prismqueer = {
+              dir = ./prismqueer;
+              deps = [ ./imperfect ./laws ./projections ];
+              args = "--features ${features}";
+            };
+          };
+          coverageRun =
+            name: m:
+            let
+              stubs = craneLib.mkDummySrc { src = toSource manifestFileset; };
+              own = toSource (
+                fs.unions (
+                  [ manifestFileset ]
+                  ++ map (crateFiles sourceExts) ([ m.dir ] ++ m.deps)
+                  ++ [
+                    (testFiles m.dir)
+                    specFileset
+                  ]
+                )
+              );
+              others = lib.remove name (builtins.attrNames members);
+            in
+            craneLib.cargoLlvmCov (
+              gate
+              // {
+                pname = "prism-coverage-${name}";
+                src = pkgs.runCommand "${name}-coverage-src" { } ''
+                  cp -R ${stubs} $out
+                  chmod -R u+w $out
+                  cp -R ${own}/. $out/
+                '';
+                cargoLock = ./Cargo.lock;
+                cargoVendorDir = craneLib.vendorCargoDeps { cargoLock = ./Cargo.lock; };
+                cargoArtifacts = coverageDeps;
+                cargoExtraArgs =
+                  "--locked --workspace "
+                  + lib.concatMapStringsSep " " (o: "--exclude-from-test ${o}") others
+                  + " ${m.args or ""}";
+                # As checks.coverage: repo-relative SF: paths, no target/.
+                cargoLlvmCovExtraArgs = "--remap-path-prefix --ignore-filename-regex ^target/ --lcov --output-path $out";
+                doInstallCheck = true;
+                installCheckPhase = "bash ${./nix/lcov-paths.sh} $out";
+              }
+            );
+          coverageRuns = lib.mapAttrs coverageRun members;
+
+          # A crate's ledger: the runs of every crate whose tests can reach it
+          # (its own and its dependents'), concatenated (the filter keeps the
+          # largest count per line), read through nix/coverage-skips.sh over
+          # the crate's sources. $out/skips.txt is the ledger, $out/summary.txt
+          # the verdict.
+          coverageLedger =
+            dir: prefix: runs:
+            pkgs.runCommand "prism-coverage-${baseNameOf (toString dir)}" { } ''
+              mkdir -p $out
+              # cargo-llvm-cov's lcov ends without a newline: joined bare, the
+              # next run's first SF: line would land on `end_of_record` and its
+              # lines on the file before it.
+              for run in ${lib.concatMapStringsSep " " (r: "${coverageRuns.${r}}") runs}; do
+                cat $run; echo
+              done > all.lcov
+              bash ${./nix/coverage-skips.sh} all.lcov ${toSource (fs.fileFilter (f: f.hasExt "rs") (dir + "/src"))} ${prefix} \
+                > $out/skips.txt 2> $out/summary.txt || { cat $out/summary.txt >&2; exit 1; }
+              cat $out/summary.txt >&2
+            '';
+
           coverageFixtures = toSource ./nix/coverage-fixtures + "/nix/coverage-fixtures";
 
           release = common // {
@@ -351,23 +430,17 @@
 
             inherit coverage;
 
-            # docs/spec/coverage.md: prism's floor at 100% line coverage, with
-            # every gap an explicit, reasoned skip. nix/coverage-skips.sh reads
-            # checks.coverage's lcov and laws/src, drops the lines under a
-            # `// coverage: skip(<reason>)` or a `skip-start(<reason>)` …
-            # `skip-end` region, and fails unless every other line ran, no
-            # skip covers an executed line or none, every marker has a reason,
-            # and the skipped lines number exactly nix/laws-skips-max (a
-            # ratchet: it only goes down). The output is the ledger
-            # (skips.txt, one line per skip: file:lines, count, reason) and
-            # the verdict (summary.txt). The workspace keeps its own ratchet
-            # (coverageFloor) in checks.coverage.
-            laws-coverage = pkgs.runCommand "prism-laws-coverage" { } ''
-              mkdir -p $out
-              bash ${./nix/coverage-skips.sh} ${coverage} ${lawsSrc} laws/src \
-                > $out/skips.txt 2> $out/summary.txt || { cat $out/summary.txt >&2; exit 1; }
-              cat $out/summary.txt >&2
-            '';
+            # docs/spec/coverage.md: each crate at 100% of its lines, every gap
+            # an explicit skip with a category and a reason. nix/coverage-skips.sh
+            # reads the crate's runs and its sources, drops the lines under a
+            # `// coverage: skip(<category>: <reason>)` or a skip-start …
+            # skip-end region, and fails naming every line that neither ran
+            # nor is skipped, and every stale skip. No percentage, no count.
+            coverage-laws = coverageLedger ./laws "laws/src" [
+              "prism-laws"
+              "prism-mcp"
+              "prismqueer"
+            ];
 
             # The filter itself, on tiny lcov + source pairs
             # (nix/coverage-fixtures/<case>/: cov.lcov, the sources, expect,
