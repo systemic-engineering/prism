@@ -450,6 +450,10 @@
               "prism-mcp"
             ];
             coverage-mcp = coverageLedger ./mcp "mcp/src" [ "prism-mcp" ];
+            coverage-projections = coverageLedger ./projections "projections/src" [
+              "prismqueer-projections"
+              "prismqueer"
+            ];
 
             # The filter itself, on tiny lcov + source pairs
             # (nix/coverage-fixtures/<case>/: cov.lcov, the sources, expect,
