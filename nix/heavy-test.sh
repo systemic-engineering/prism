@@ -58,7 +58,7 @@ for r in "${recipes[@]}"; do
 
   : >"$RAN"
   # shellcheck disable=SC2086
-  HEAVY_LOCK_HELD=1 just_ $r; rc=$?
+  HEAVY_LOCK_TIMEOUT=2 HEAVY_LOCK_HELD=1 just_ $r; rc=$?
   ((rc != 75)) || fail "declared: just $r waited on the lock despite HEAVY_LOCK_HELD"
   ran || fail "declared: just $r ran no heavy call"
 done

@@ -5,3 +5,6 @@ beam/build/
 .worktrees/
 *.mod
 *.rlib
+# llvm-cov profiles a test drops outside target/ (mcp/tests/session.rs spawns the
+# binary with env_clear, so LLVM_PROFILE_FILE is gone and it writes to mcp/).
+*.profraw

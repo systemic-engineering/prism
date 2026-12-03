@@ -1,5 +1,10 @@
 # prism — focus | project | refract
 
+# Heavy jobs (cargo builds and tests, nix builds, the gates) take the
+# machine-wide heavy-job lock themselves, per heavy command, through
+# nix/heavy.sh: a builder that also wraps a recipe in `lockf -k <lock>` (or
+# sets HEAVY_LOCK_HELD=1) doesn't deadlock with it. `just heavy-test` tests it.
+
 # Build into prism's own target/ (gitignored), not the shared per-user target
 # dir. Launching test binaries out of a deps/ dir holding ~600k files from
 # every project cost 17-27s per binary (measured 2026-10-30); here it's <1s.
@@ -13,7 +18,7 @@ export CARGO_TARGET_DIR := env("PRISM_TARGET_DIR", justfile_directory() / "targe
 # 2026-11-16), and the hook runs `check` on every push to main.
 check:
     @echo "[$(date +%T)] check: fmt + clippy (warm: seconds; cold target/: minutes)"
-    nix develop -c bash -c 'cargo fmt --check && cargo clippy --workspace --all-targets --features lapack,fate -- --deny warnings'
+    nix/heavy.sh nix develop -c bash -c 'cargo fmt --check && cargo clippy --workspace --all-targets --features lapack,fate -- --deny warnings'
     @echo "[$(date +%T)] check: done"
 
 # mode=plain is the dev loop: cargo, incremental, in target/.
@@ -37,7 +42,7 @@ test mode="plain":
     export OPENBLAS_NUM_THREADS=1
     case "{{mode}}" in
       plain)
-        nix develop -c cargo test --workspace --features lapack,fate ;;
+        nix/heavy.sh nix develop -c cargo test --workspace --features lapack,fate ;;
       coverage)
         sys=$(nix eval --impure --raw --expr builtins.currentSystem)
         # Say which it is before it starts: a hit takes seconds, a miss builds
@@ -45,7 +50,7 @@ test mode="plain":
         # alike. -L streams the build log.
         echo "[$(date +%T)] coverage: $(nix build --dry-run ".#checks.$sys.coverage" ".#checks.$sys.doctest" 2>&1 |
           grep -q 'will be built' && echo 'cache miss, building' || echo 'cache hit')"
-        nix build --no-link -L ".#checks.$sys.coverage" ".#checks.$sys.doctest"
+        nix/heavy.sh nix build --no-link -L ".#checks.$sys.coverage" ".#checks.$sys.doctest"
         echo "[$(date +%T)] coverage: done" ;;
       *)
         echo "✖ unknown test mode '{{mode}}' (plain | coverage)" >&2
@@ -58,7 +63,7 @@ pre-push: (test "coverage")
 # Every check the flake defines (fmt, clippy, test, coverage, doctest,
 # invariance): what CI runs.
 flake-check:
-    nix flake check -L
+    nix/heavy.sh nix flake check -L
 
 # The builder's nix gate: the checks below in one evaluation and one
 # `nix build --keep-going`, so the small checks build beside the long ones
@@ -74,7 +79,7 @@ gate *checks:
     set -euo pipefail
     sys=$(nix eval --impure --raw --expr builtins.currentSystem)
     checks="{{checks}}"
-    bash nix/gate.sh "$PWD" "$sys" ${checks:-{{gate_checks}}}
+    nix/heavy.sh bash nix/gate.sh "$PWD" "$sys" ${checks:-{{gate_checks}}}
 
 # nix/gate.sh's own test, on nix/gate-fixture.
 gate-test:
@@ -91,12 +96,12 @@ invariance:
 
 # Build workspace
 build:
-    nix develop -c cargo build --workspace --features lapack,fate
+    nix/heavy.sh nix develop -c cargo build --workspace --features lapack,fate
 
 # Clippy lint: every target (lib, tests, benches, examples), as the flake's
 # checks.clippy does.
 lint:
-    nix develop -c cargo clippy --workspace --all-targets --features lapack,fate -- --deny warnings
+    nix/heavy.sh nix develop -c cargo clippy --workspace --all-targets --features lapack,fate -- --deny warnings
 
 # Format check
 fmt-check:
