@@ -728,10 +728,74 @@ pub mod examples {
 mod tests {
     use super::examples::*;
     use super::*;
+    use crate::ScalarLoss;
 
     // Local wrapper so existing tests keep their call-sites unchanged.
     fn make_bundle(strategy_shift: u8, kernel: bool) -> TestBundle {
         TestBundle::new(strategy_shift, kernel)
+    }
+
+    /// The examples' Defaults are their documented constructors.
+    #[test]
+    fn the_examples_defaults_are_their_constructors() {
+        let _: IdentityPrism<[f64; 4]> = IdentityPrism::default();
+        let _: IdentityPrism<[f64; 4]> = TestConnection::default().optic;
+        let flux = FluxConstraint::default();
+        assert_eq!(flux.strategy, Cyclic::<4>::new(0));
+        assert_eq!(
+            flux.fixed,
+            StableFiber {
+                state: [1.0, 2.0, 0.0, 0.0],
+                kernel: true
+            }
+        );
+        let perm = PermBundle::default();
+        assert_eq!(perm.perm, Perm3::IDENTITY);
+        assert_eq!(
+            perm.fixed,
+            StableFiber {
+                state: [0, 0, 0],
+                kernel: true
+            }
+        );
+    }
+
+    /// FluxConstraint's and PermBundle's connection, gauge and closure read
+    /// their own fields.
+    #[test]
+    fn flux_and_perm_bundles_expose_their_parts() {
+        let flux = FluxConstraint::new(3, false);
+        let _: &IdentityPrism<[f64; 4]> = flux.connection();
+        assert_eq!(flux.gauge(), &Cyclic::<4>::new(3));
+        assert_eq!(
+            flux.close(),
+            &StableFiber {
+                state: [1.0, 2.0, 0.0, 0.0],
+                kernel: false
+            }
+        );
+        let perm = PermBundle::new(Perm3::CYCLE_012, false);
+        let _: &IdentityPrism<[i32; 3]> = perm.connection();
+        assert_eq!(perm.gauge(), &Perm3::CYCLE_012);
+        assert_eq!(
+            perm.close(),
+            &StableFiber {
+                state: [0, 0, 0],
+                kernel: false
+            }
+        );
+    }
+
+    /// PermBundle's transport charges the value in front: zero there is
+    /// lossless.
+    #[test]
+    fn perm_transport_with_zero_in_front_is_a_success() {
+        let b = PermBundle::default();
+        assert_eq!(b.transport(&[0, 5, -7]), Imperfect::success([0, 5, -7]));
+        assert_eq!(
+            b.transport(&[-2, 5, -7]),
+            Imperfect::partial([-2, 5, -7], ScalarLoss::new(2.0))
+        );
     }
 
     #[test]
@@ -840,13 +904,10 @@ mod tests {
     fn transport_holonomy_measures_loss() {
         let b = make_bundle(3, true);
         let state = [1.0, 2.0, 3.0, 4.0];
-        match b.transport(&state) {
-            Imperfect::Partial(compressed, loss) => {
-                assert_eq!(compressed, [1.0, 2.0, 0.0, 0.0]);
-                assert_eq!(loss.as_f64(), 7.0);
-            }
-            _ => panic!("expected Partial"),
-        }
+        assert_eq!(
+            b.transport(&state),
+            Imperfect::partial([1.0, 2.0, 0.0, 0.0], ScalarLoss::new(7.0))
+        );
     }
 
     #[test]
