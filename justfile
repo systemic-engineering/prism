@@ -60,6 +60,26 @@ pre-push: (test "coverage")
 flake-check:
     nix flake check -L
 
+# The builder's nix gate: the checks below in one evaluation and one
+# `nix build --keep-going`, so the small checks build beside the long ones
+# and one failure doesn't hide the others. Prints a table, one status per
+# check (pass, FAIL, BLOCKED (by …), EVAL-ERROR, MISSING), the failing
+# logs' tails, and `gate: pass` or `gate: FAIL`. Name checks to run only
+# those; GATE_NIX_FLAGS goes to nix build. `just check` (fmt + clippy,
+# incremental) stays its own step. See nix/gate.sh, docs/spec/loop.md.
+gate_checks := "coverage laws-coverage doctest packages-built echo-independent prism-mcp-independent prismqueer-exact laws-independent coverage-skips lcov-paths ratchet invariance"
+
+gate *checks:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    sys=$(nix eval --impure --raw --expr builtins.currentSystem)
+    checks="{{checks}}"
+    bash nix/gate.sh "$PWD" "$sys" ${checks:-{{gate_checks}}}
+
+# nix/gate.sh's own test, on nix/gate-fixture.
+gate-test:
+    nix/gate-test.sh
+
 # Docs, the justfile and tests stay outside the packages' sources (prism-009).
 invariance:
     nix/invariance.sh
