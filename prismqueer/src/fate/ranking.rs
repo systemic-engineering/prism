@@ -189,6 +189,11 @@ pub enum Refused {
     /// (mirror rev 68). `first` is candidate 0's cone; `other` is the cone
     /// of candidate `at`, the first one outside it.
     MixedCones { first: Oid, other: Oid, at: usize },
+    /// One signal twice in one cone (prism-030 item 4): ranking both counts
+    /// it twice, and dropping one is a silent drop, so neither happens.
+    /// `at` is the earliest repeat, the first index whose signal already
+    /// appeared; `first` is where that signal appeared before it.
+    DuplicateSignal { signal: Oid, first: usize, at: usize },
 }
 
 /// A permutation of [`order`]'s input, with the ruler it was taken under.
@@ -398,15 +403,109 @@ mod tests {
         assert_eq!(r.permutation(), &[1, 0]);
     }
 
-    /// Equal signals keep their input positions: nothing is merged.
+    /// A signal twice in one cone is refused, naming the signal and both
+    /// positions: ranking both would count it twice, dropping one would be
+    /// a silent drop (prism-030 item 4).
     #[test]
-    fn equal_signals_are_both_ranked_in_input_order() {
+    fn a_repeated_signal_is_refused() {
         let cs = vec![
-            cand("s", "q", head(TEMPORAL, 1.0)),
-            cand("s", "q", head(TEMPORAL, 1.0)),
+            cand("a", "q", head(TEMPORAL, 1.0)),
+            cand("b", "q", head(TEMPORAL, 2.0)),
+            cand("a", "q", head(TEMPORAL, 3.0)),
         ];
-        let r = order(&cs).expect("one cone");
-        assert_eq!(r.permutation(), &[0, 1]);
+        assert_eq!(
+            order(&cs),
+            Err(Refused::DuplicateSignal {
+                signal: oid("a"),
+                first: 0,
+                at: 2
+            })
+        );
+    }
+
+    /// The repeat is the single last candidate, after distinct ones.
+    #[test]
+    fn a_repeat_in_the_last_position_is_refused() {
+        let cs = vec![
+            cand("a", "q", head(TEMPORAL, 1.0)),
+            cand("b", "q", head(TEMPORAL, 2.0)),
+            cand("c", "q", head(TEMPORAL, 3.0)),
+            cand("d", "q", head(TEMPORAL, 4.0)),
+            cand("c", "q", head(NOVELTY, 5.0)),
+        ];
+        assert_eq!(
+            order(&cs),
+            Err(Refused::DuplicateSignal {
+                signal: oid("c"),
+                first: 2,
+                at: 4
+            })
+        );
+    }
+
+    /// The earliest repeat is reported: in `[a, b, b, a]` it is `b` at 2,
+    /// not `a` at 3, though `a` appeared first.
+    #[test]
+    fn the_earliest_repeat_is_reported() {
+        let cs = vec![
+            cand("a", "q", head(TEMPORAL, 1.0)),
+            cand("b", "q", head(TEMPORAL, 2.0)),
+            cand("b", "q", head(TEMPORAL, 3.0)),
+            cand("a", "q", head(TEMPORAL, 4.0)),
+        ];
+        assert_eq!(
+            order(&cs),
+            Err(Refused::DuplicateSignal {
+                signal: oid("b"),
+                first: 1,
+                at: 2
+            })
+        );
+    }
+
+    /// Both faults in one input: the refusal is the one at the smaller
+    /// index. At the same index the cone is checked first, since a signal
+    /// repeats only inside one cone.
+    #[test]
+    fn mixed_cones_and_a_repeat_refuse_at_whichever_comes_first() {
+        let dup_first = vec![
+            cand("a", "q", head(TEMPORAL, 1.0)),
+            cand("a", "q", head(TEMPORAL, 2.0)),
+            cand("b", "r", head(TEMPORAL, 3.0)),
+        ];
+        assert_eq!(
+            order(&dup_first),
+            Err(Refused::DuplicateSignal {
+                signal: oid("a"),
+                first: 0,
+                at: 1
+            })
+        );
+        let cone_first = vec![
+            cand("a", "q", head(TEMPORAL, 1.0)),
+            cand("b", "r", head(TEMPORAL, 2.0)),
+            cand("a", "q", head(TEMPORAL, 3.0)),
+        ];
+        assert_eq!(
+            order(&cone_first),
+            Err(Refused::MixedCones {
+                first: oid("q"),
+                other: oid("r"),
+                at: 1
+            })
+        );
+        let same_index = vec![
+            cand("a", "q", head(TEMPORAL, 1.0)),
+            cand("a", "r", head(TEMPORAL, 2.0)),
+        ];
+        assert_eq!(
+            order(&same_index),
+            Err(Refused::MixedCones {
+                first: oid("q"),
+                other: oid("r"),
+                at: 1
+            })
+        );
     }
 
     /// Two cones are refused, located at the first candidate outside the
@@ -463,32 +562,42 @@ mod tests {
         assert_eq!(r.permutation(), &[1, 2, 0]);
     }
 
-    /// Seeded property: for random inputs (with repeated heads, so ties
-    /// happen), the ranking is a permutation of exactly the input, and
-    /// adjacent entries are in the ruler's order. Pins the laws, never a
-    /// float order across platforms: each comparison reads the scores this
-    /// platform computed.
-    #[test]
-    fn a_ranking_is_a_permutation_in_the_rulers_order() {
-        let mut state: u64 = 0x2545_f491_4f6c_dd1d;
-        let mut next = move || {
+    /// A seeded xorshift, so the property cases replay.
+    fn xorshift(mut state: u64) -> impl FnMut() -> u64 {
+        move || {
             state ^= state << 13;
             state ^= state >> 7;
             state ^= state << 17;
             state
-        };
+        }
+    }
+
+    /// `n` candidates in one cone with distinct signals (a random prefix,
+    /// so the input isn't sorted by signal, then the index) and heads from
+    /// a few values only, so heads repeat and tie.
+    fn distinct_candidates(next: &mut impl FnMut() -> u64, n: usize) -> Vec<Candidate> {
+        (0..n)
+            .map(|i| {
+                let mut h = [0.0; 16];
+                for x in h.iter_mut() {
+                    *x = (next() % 4) as f64;
+                }
+                cand(&format!("s{:02}-{i:02}", next() % 30), "q", h)
+            })
+            .collect()
+    }
+
+    /// Seeded property: for random inputs with distinct signals (and
+    /// repeated heads, so ties happen), the ranking is a permutation of
+    /// exactly the input, and adjacent entries are in the ruler's order.
+    /// Pins the laws, never a float order across platforms: each comparison
+    /// reads the scores this platform computed.
+    #[test]
+    fn a_ranking_is_a_permutation_in_the_rulers_order() {
+        let mut next = xorshift(0x2545_f491_4f6c_dd1d);
         for _ in 0..300 {
             let n = (next() % 24) as usize;
-            let cs: Vec<Candidate> = (0..n)
-                .map(|_| {
-                    let mut h = [0.0; 16];
-                    for x in h.iter_mut() {
-                        // A few values only, so heads repeat and tie.
-                        *x = (next() % 4) as f64;
-                    }
-                    cand(&format!("s{:02}", next() % 30), "q", h)
-                })
-                .collect();
+            let cs = distinct_candidates(&mut next, n);
             let r = order(&cs).expect("one cone");
             let p = r.permutation();
             assert!(is_permutation_of(p, n), "{p:?} of {n}");
@@ -498,12 +607,39 @@ mod tests {
                 let (sa, sb) = (r.scores()[a], r.scores()[b]);
                 assert!(sa >= sb, "score order at {a}, {b}: {sa} < {sb}");
                 if sa == sb {
-                    assert!(
-                        (&cs[a].signal, a) < (&cs[b].signal, b),
-                        "tie-break at {a}, {b}"
-                    );
+                    assert!(cs[a].signal < cs[b].signal, "tie-break at {a}, {b}");
                 }
             }
+        }
+    }
+
+    /// Seeded property: copy one candidate's signal onto a later one (the
+    /// head is left as it was), and the input is always refused, at the
+    /// earliest repeat, which a naive scan finds. Never ranked, never
+    /// deduplicated.
+    #[test]
+    fn a_repeated_signal_is_always_refused() {
+        let mut next = xorshift(0x9e37_79b9_7f4a_7c15);
+        for _ in 0..300 {
+            let n = 2 + (next() % 22) as usize;
+            let mut cs = distinct_candidates(&mut next, n);
+            let k = 1 + (next() % (n as u64 - 1)) as usize;
+            let j = (next() % k as u64) as usize;
+            cs[k].signal = cs[j].signal.clone();
+            // The earliest repeat: the first index whose signal appeared
+            // before it, and where.
+            let (at, first) = (1..n)
+                .find_map(|i| (0..i).find(|&p| cs[p].signal == cs[i].signal).map(|p| (i, p)))
+                .expect("a copied signal repeats");
+            assert_eq!(
+                order(&cs),
+                Err(Refused::DuplicateSignal {
+                    signal: cs[at].signal.clone(),
+                    first,
+                    at
+                }),
+                "copied {j} onto {k} of {n}"
+            );
         }
     }
 
