@@ -441,6 +441,10 @@
               "prism-mcp"
               "prismqueer"
             ];
+            coverage-chorus = coverageLedger ./chorus "chorus/src" [
+              "chorus"
+              "prism-mcp"
+            ];
 
             # The filter itself, on tiny lcov + source pairs
             # (nix/coverage-fixtures/<case>/: cov.lcov, the sources, expect,
