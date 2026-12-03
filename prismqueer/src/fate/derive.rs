@@ -399,6 +399,29 @@ mod tests {
     use crate::fate::manifold;
     use crate::Loss;
 
+    /// Each model's losses land in its own context, averaged and
+    /// symmetrized; a model with none reads zero.
+    #[test]
+    fn context_couplings_average_each_models_losses_in_its_own_context() {
+        let with = |x: f64| {
+            let mut loss = <ManifoldLoss as Loss>::zero();
+            loss.delta[DARK[0]][DARK[1]] = x;
+            loss
+        };
+        let losses = [
+            (Model::Introject, with(1.0)),
+            (Model::Cartographer, with(2.0)),
+            (Model::Explorer, with(3.0)),
+            (Model::Fate, with(4.0)),
+            (Model::Fate, with(6.0)),
+        ];
+        let c = derive_context_couplings(&losses);
+        for (ctx, expected) in [(0, 0.0), (1, 0.5), (2, 1.0), (3, 1.5), (4, 2.5)] {
+            assert_eq!(c[ctx][0][1], expected, "context {ctx}");
+            assert_eq!(c[ctx][1][0], expected, "context {ctx}, symmetrized");
+        }
+    }
+
     /// Build a known symmetric 10×10 matrix with predictable eigenvalues.
     /// Diagonal matrix: eigenvalues are the diagonal entries.
     fn diagonal_dark_coupling() -> [[f64; DARK_COUNT]; DARK_COUNT] {
@@ -455,12 +478,10 @@ mod tests {
         // Eigenvalues should be 10, 9, 8, ..., 1 (descending)
         for i in 0..DARK_COUNT {
             let expected = (DARK_COUNT - i) as f64;
+            let got = eigen.eigenvalues[i];
             assert!(
-                (eigen.eigenvalues[i] - expected).abs() < 1e-8,
-                "eigenvalue[{}] should be {}, got {}",
-                i,
-                expected,
-                eigen.eigenvalues[i]
+                (got - expected).abs() < 1e-8,
+                "eigenvalue[{i}] should be {expected}, got {got}"
             );
         }
     }
@@ -514,12 +535,10 @@ mod tests {
         // Biases should be the eigenvalues (descending)
         for i in 0..MODEL_COUNT {
             let expected = (DARK_COUNT - i) as f64;
+            let got = selector.b[i];
             assert!(
-                (selector.b[i] - expected).abs() < 1e-8,
-                "bias[{}] should be {}, got {}",
-                i,
-                expected,
-                selector.b[i]
+                (got - expected).abs() < 1e-8,
+                "bias[{i}] should be {expected}, got {got}"
             );
         }
 
@@ -704,11 +723,7 @@ mod tests {
     fn ending(
         r: Imperfect<Fate, Infallible, Located<Vec<Converged>>>,
     ) -> Option<Located<Vec<Converged>>> {
-        match r {
-            Imperfect::Success(_) => None,
-            Imperfect::Partial(_, loss) => Some(loss),
-            Imperfect::Failure(never, _) => match never {},
-        }
+        r.is_partial().then(|| r.loss())
     }
 
     /// The Fate a run reached, however it ended.
