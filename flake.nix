@@ -445,6 +445,10 @@
               "chorus"
               "prism-mcp"
             ];
+            coverage-echo = coverageLedger ./echo "echo/src" [
+              "echo"
+              "prism-mcp"
+            ];
 
             # The filter itself, on tiny lcov + source pairs
             # (nix/coverage-fixtures/<case>/: cov.lcov, the sources, expect,
