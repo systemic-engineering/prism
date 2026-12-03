@@ -1,4 +1,4 @@
-// coverage: skip-start(both fns: one ran)
+// coverage: skip-start(unreachable: both fns, one ran)
 pub fn one() -> u32 {
     1
 }

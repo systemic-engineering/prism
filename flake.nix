@@ -364,35 +364,19 @@
             # (coverageFloor) in checks.coverage.
             laws-coverage = pkgs.runCommand "prism-laws-coverage" { } ''
               mkdir -p $out
-              bash ${./nix/coverage-skips.sh} ${coverage} ${lawsSrc} laws/src ${./nix/laws-skips-max} \
+              bash ${./nix/coverage-skips.sh} ${coverage} ${lawsSrc} laws/src \
                 > $out/skips.txt 2> $out/summary.txt || { cat $out/summary.txt >&2; exit 1; }
               cat $out/summary.txt >&2
             '';
 
             # The filter itself, on tiny lcov + source pairs
-            # (nix/coverage-fixtures/<case>/: cov.lcov, laws/src/*.rs, max,
-            # expect, and for some accepted cases the exact ledger): the
-            # accepted ones pass with their ledger, and each refused one fails
-            # for its own reason (the text after `refuse: ` in its expect).
+            # (nix/coverage-fixtures/<case>/: cov.lcov, the sources, expect,
+            # and optionally the prefix and the exact ledger), through
+            # nix/coverage-skips-test.sh: the accepted ones pass with their
+            # ledger, and each refused one fails for its own reasons (every
+            # `refuse: <text>` line of its expect).
             coverage-skips = pkgs.runCommand "prism-coverage-skips" { } ''
-              filter=${./nix/coverage-skips.sh}
-              for d in ${coverageFixtures}/*/; do
-                d=''${d%/}; n=''${d##*/}; expect=$(cat $d/expect)
-                if said=$(bash $filter $d/cov.lcov $d laws/src $d/max 2> err); then rc=0; else rc=$?; fi
-                case "$expect" in
-                  ok)
-                    if [ $rc -ne 0 ]; then echo "coverage-skips refused $n:" >&2; cat err >&2; exit 1; fi
-                    if [ -f $d/ledger ] && [ "$said" != "$(cat $d/ledger)" ]; then
-                      echo "coverage-skips: $n's ledger is [$said], not [$(cat $d/ledger)]" >&2; exit 1
-                    fi ;;
-                  refuse:*)
-                    why=''${expect#refuse: }
-                    if [ $rc -eq 0 ]; then echo "coverage-skips accepted $n" >&2; exit 1; fi
-                    if ! grep -qF -- "$why" err; then echo "coverage-skips refused $n, but not for $why:" >&2; cat err >&2; exit 1; fi ;;
-                  *) echo "coverage-skips: $n's expect is unreadable: $expect" >&2; exit 1 ;;
-                esac
-                echo "coverage-skips: $n as expected" >&2
-              done
+              bash ${./nix/coverage-skips-test.sh} ${./nix/coverage-skips.sh} ${coverageFixtures}
               touch $out
             '';
 

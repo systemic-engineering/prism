@@ -1,8 +1,8 @@
 pub fn one() -> u32 {
     1
 }
-// coverage: skip(first)
-// coverage: skip(second)
+// coverage: skip(unreachable: first)
+// coverage: skip(unreachable: second)
 pub fn two() -> u32 {
     2
 }

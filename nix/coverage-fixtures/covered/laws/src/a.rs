@@ -1,4 +1,4 @@
 pub fn one() -> u32 {
-    // coverage: skip(a lie: it ran)
+    // coverage: skip(unreachable: a lie, it ran)
     1
 }

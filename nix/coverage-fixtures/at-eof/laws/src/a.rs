@@ -5,4 +5,4 @@ pub fn one() -> u32 {
 pub fn two() -> u32 {
     2
 }
-// coverage: skip(nothing follows)
+// coverage: skip(unreachable: nothing follows)

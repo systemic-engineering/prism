@@ -1,1 +1,1 @@
-laws/src/a.rs:5	1	never called: a fixture
+laws/src/a.rs:5	1	unreachable	never called, a fixture
