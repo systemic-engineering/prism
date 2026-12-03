@@ -631,8 +631,7 @@ pub fn infer_via_rotation(
     // Compose loops via kleinos: wedge-at-K_3 basepoint (Alex 2026-09-02 metaphor:
     // the shared NOW where all loops rotate through). Phase 1 uses first two loops.
     let composed = match join(&loops[0], &loops[1]) {
-        Imperfect::Success(c) => c,
-        Imperfect::Partial(c, _loss) => c,
+        Imperfect::Success(c) | Imperfect::Partial(c, _) => c,
         Imperfect::Failure(red, loss) => return Imperfect::Failure(red, loss),
     };
 
@@ -659,30 +658,17 @@ pub fn infer_via_rotation(
         let tick = t as usize;
         // Advance Kuramoto phase-lock by one dt step.
         let (new_phases, order_r) = phase_lock(&phases, &omegas, config.coupling_k, 1, config.dt)
-            .map_err(|fault| {
-            Transparency::single(
-                Property::FiedlerRise,
-                PropertyVerdict::Fail(Diagnostic::new(format!(
-                    "infer_via_rotation: phase_lock FFI failure at tick {} ({})",
-                    tick, fault
-                ))),
-            )
-        })?;
+            .map_err(|fault| phase_lock_refused(tick, fault))?;
         phases = new_phases;
 
         // The FiedlerRise gate, not a gauge (see the docblock): λ₂ must not
         // decrease across ticks. Phase 1: both sides are one constant, so it
         // can't fire. Phase 2+ would fail on a pendant that narrows nothing
         // (Mara, mirror `mara/foerster-gauge-literal` §3.3, probe G1).
-        if fiedler_at_basepoint < previous_fiedler {
-            return Err(Transparency::single(
-                Property::FiedlerRise,
-                PropertyVerdict::Fail(Diagnostic::new(format!(
-                    "infer_via_rotation: Foerster gauge violation at tick {}: fiedler={:.6} < previous={:.6}",
-                    tick, fiedler_at_basepoint, previous_fiedler
-                ))),
-            ));
-        }
+        let fell = fiedler_at_basepoint < previous_fiedler;
+        (!fell)
+            .then_some(())
+            .ok_or_else(|| fiedler_fell(tick, fiedler_at_basepoint, previous_fiedler))?;
         previous_fiedler = fiedler_at_basepoint;
 
         Ok(Observation {
@@ -694,6 +680,32 @@ pub fn infer_via_rotation(
         })
     })
 }
+
+/// The refusal when phase_lock fails at `tick`.
+// coverage: skip-start(environment: the phases and frequencies are n ≥ 1 long by construction, the composition always holding its emergent vertex, so only prism's Fortran failing to allocate refuses phase_lock)
+fn phase_lock_refused(tick: usize, fault: crate::ffi::Fault) -> Red {
+    Transparency::single(
+        Property::FiedlerRise,
+        PropertyVerdict::Fail(Diagnostic::new(format!(
+            "infer_via_rotation: phase_lock FFI failure at tick {} ({})",
+            tick, fault
+        ))),
+    )
+}
+// coverage: skip-end
+
+/// The refusal when the FiedlerRise gate fires at `tick`.
+// coverage: skip-start(unreachable: in Phase 1 the gate compares one constant with itself, the join's λ₂ read once, so it never fires; pinned by the_fiedler_gate_cannot_fire_in_phase_1, and the gate stays until Alex decides)
+fn fiedler_fell(tick: usize, fiedler: f64, previous: f64) -> Red {
+    Transparency::single(
+        Property::FiedlerRise,
+        PropertyVerdict::Fail(Diagnostic::new(format!(
+            "infer_via_rotation: Foerster gauge violation at tick {}: fiedler={:.6} < previous={:.6}",
+            tick, fiedler, previous
+        ))),
+    )
+}
+// coverage: skip-end
 
 // ---------------------------------------------------------------------------
 // Phase 1 minimum tests (in-module smoke)
@@ -712,23 +724,63 @@ mod tests {
         let a = graph_from_edges(&[(0, 1), (1, 2)]);
         let b = graph_from_edges(&[(3, 4), (4, 5)]);
         let result = infer_via_rotation(&[a, b], 0, RotationConfig::default());
-        match result {
-            Imperfect::Partial(rot, loss) => {
-                assert!(rot.deposits.is_empty() && rot.splinters.is_empty());
-                assert_eq!(rot.stop, Stop::Budget { window: 0 });
-                assert!(loss.is_zero());
-            }
-            other => panic!("expected Partial empty, got {:?}", other),
-        }
+        assert!(
+            result.is_partial(),
+            "expected Partial empty, got {result:?}"
+        );
+        assert!(result.loss().is_zero());
+        let rot = result.ok().expect("a Partial carries its value");
+        assert!(rot.deposits.is_empty() && rot.splinters.is_empty());
+        assert_eq!(rot.stop, Stop::Budget { window: 0 });
     }
 
     #[test]
     fn rotation_single_loop_returns_red() {
         let a = graph_from_edges(&[(0, 1)]);
         let result = infer_via_rotation(&[a], 5, RotationConfig::default());
-        match result {
-            Imperfect::Failure(_red, _loss) => {}
-            other => panic!("expected Red for single-loop input, got {:?}", other),
+        assert!(
+            result.is_err(),
+            "expected Red for single-loop input, got {result:?}"
+        );
+    }
+
+    /// Two identical loops: the join refuses to fuse them, and the rotation
+    /// carries its refusal out, loss and all.
+    #[test]
+    fn rotation_over_identical_loops_carries_the_joins_refusal() {
+        let a = graph_from_edges(&[(0, 1), (1, 2)]);
+        let joined = join(&a, &a);
+        assert!(joined.is_err(), "{joined:?}");
+        let result = infer_via_rotation(&[a.clone(), a], 5, RotationConfig::default());
+        assert_eq!(result.err_with_loss(), joined.err_with_loss());
+    }
+
+    /// The worse of two readings: Zero first, then DontKnow, then NonZero.
+    #[test]
+    fn worse_orders_zero_then_dont_know_then_non_zero() {
+        use Verdict::{DontKnow, NonZero, Zero};
+        for (a, b, w) in [
+            (Zero, NonZero, Zero),
+            (DontKnow, Zero, Zero),
+            (DontKnow, NonZero, DontKnow),
+            (NonZero, DontKnow, DontKnow),
+            (NonZero, NonZero, NonZero),
+        ] {
+            assert_eq!(worse(a, b), w, "{a:?} {b:?}");
+        }
+    }
+
+    /// A splinter's address is the one it carries.
+    #[test]
+    fn a_splinters_address_is_its_oid() {
+        let a = graph_from_edges(&[(0, 1), (1, 2)]);
+        let b = graph_from_edges(&[(3, 4), (4, 5)]);
+        let rot = infer_via_rotation(&[a, b], 3, RotationConfig::default())
+            .ok()
+            .expect("a budget stop");
+        assert!(!rot.splinters.is_empty());
+        for s in &rot.splinters {
+            assert_eq!(Addressable::oid(s), s.oid);
         }
     }
 
@@ -741,30 +793,27 @@ mod tests {
         let b = graph_from_edges(&[(3, 4), (4, 5)]);
         let ticks = 10;
         let result = infer_via_rotation(&[a, b], ticks, RotationConfig::default());
-        match result {
-            Imperfect::Partial(rot, _) => {
-                assert_eq!(rot.stop, Stop::Budget { window: ticks });
-                assert_eq!(rot.deposits.len(), ticks, "one deposit per tick");
-                assert_eq!(rot.splinters.len(), ticks, "still moving: all distinct");
-                for (i, d) in rot.deposits.iter().enumerate() {
-                    assert_eq!(d.tick, Tick(i as u64), "deposit tick == index");
-                }
-                for s in &rot.splinters {
-                    assert!(
-                        s.fiedler_lambda_2().value() > 0.0,
-                        "Fiedler must be positive for connected composed graph"
-                    );
-                    assert!(
-                        s.order_r >= 0.0 && s.order_r <= 1.0,
-                        "Kuramoto order parameter in [0, 1]; got {}",
-                        s.order_r
-                    );
-                }
-            }
-            other => panic!(
-                "expected a budget stop over {} ticks, got {:?}",
-                ticks, other
-            ),
+        assert!(
+            result.is_partial(),
+            "expected a budget stop over {ticks} ticks, got {result:?}"
+        );
+        let rot = result.ok().expect("a Partial carries its value");
+        assert_eq!(rot.stop, Stop::Budget { window: ticks });
+        assert_eq!(rot.deposits.len(), ticks, "one deposit per tick");
+        assert_eq!(rot.splinters.len(), ticks, "still moving: all distinct");
+        for (i, d) in rot.deposits.iter().enumerate() {
+            assert_eq!(d.tick, Tick(i as u64), "deposit tick == index");
+        }
+        for s in &rot.splinters {
+            assert!(
+                s.fiedler_lambda_2().value() > 0.0,
+                "Fiedler must be positive for connected composed graph"
+            );
+            let r = s.order_r;
+            assert!(
+                (0.0..=1.0).contains(&r),
+                "Kuramoto order parameter in [0, 1]; got {r}"
+            );
         }
     }
 
@@ -793,14 +842,12 @@ mod tests {
             ),
         ];
         for (a, b) in pairs {
-            let at = match join(&a, &b) {
-                Imperfect::Success(c) | Imperfect::Partial(c, _) => c.fiedler().value(),
-                Imperfect::Failure(red, _) => panic!("the join refused: {red:?}"),
-            };
-            let rot = match infer_via_rotation(&[a, b], 200, RotationConfig::default()) {
-                Imperfect::Success(r) | Imperfect::Partial(r, _) => r,
-                Imperfect::Failure(red, loss) => panic!("the gate fired: {red:?} {loss:?}"),
-            };
+            let joined = join(&a, &b);
+            assert!(!joined.is_err(), "the join refused: {joined:?}");
+            let at = joined.ok().expect("joined").fiedler().value();
+            let rotated = infer_via_rotation(&[a, b], 200, RotationConfig::default());
+            assert!(!rotated.is_err(), "the gate fired: {rotated:?}");
+            let rot = rotated.ok().expect("rotated");
             assert!(!rot.splinters.is_empty());
             for s in &rot.splinters {
                 assert_eq!(s.fiedler_lambda_2().value().to_bits(), at.to_bits());
@@ -816,14 +863,11 @@ mod tests {
         let cfg = RotationConfig::default();
         let result_1 = infer_via_rotation(&[a.clone(), b.clone()], 5, cfg.clone());
         let result_2 = infer_via_rotation(&[a, b], 5, cfg);
-        match (result_1, result_2) {
-            (Imperfect::Partial(r1, _), Imperfect::Partial(r2, _)) => {
-                assert_eq!(
-                    r1.deposits, r2.deposits,
-                    "deterministic splinter oids per Rec #82"
-                );
-            }
-            other => panic!("expected two budget-stopped rotations, got {:?}", other),
-        }
+        assert!(result_1.is_partial() && result_2.is_partial());
+        assert_eq!(
+            result_1.ok().expect("rotated").deposits,
+            result_2.ok().expect("rotated").deposits,
+            "deterministic splinter oids per Rec #82"
+        );
     }
 }

@@ -357,9 +357,11 @@ pub fn fiedler_lambda_2_of_graph(sheaf: &Graph) -> f64 {
     if sheaf.vertex_count() < 2 {
         return 0.0;
     }
+    // One eigenvalue per vertex: at least two.
     match laplacian_spectrum(sheaf) {
-        Ok(evals) if evals.len() >= 2 => evals[1],
-        _ => 0.0,
+        Ok(evals) => evals[1],
+        // coverage: skip(environment: the Laplacian is symmetric and finite by construction, so only LAPACK failing to converge or prism's Fortran failing to allocate refuses its spectrum)
+        Err(_) => 0.0,
     }
 }
 
@@ -744,9 +746,84 @@ mod tests {
     }
 
     fn green(a: &Graph, b: &Graph) -> Composition {
-        match join(a, b) {
-            Imperfect::Success(c) => c,
-            other => panic!("expected Green, got {other:?}"),
+        let r = join(a, b);
+        assert!(
+            matches!(r, Imperfect::Success(_)),
+            "expected Green, got {r:?}"
+        );
+        r.ok().expect("Green")
+    }
+
+    /// No λ₂ under two vertices: an empty sheaf and a one-vertex sheaf read 0.
+    #[test]
+    fn fiedler_under_two_vertices_is_zero() {
+        assert_eq!(fiedler_lambda_2_of_graph(&graph_from_edges(&[])), 0.0);
+        assert_eq!(fiedler_lambda_2_of_graph(&graph_from_edges(&[(4, 4)])), 0.0);
+        assert!(fiedler_lambda_2_of_graph(&graph_from_edges(&[(4, 5)])) > 0.0);
+    }
+
+    /// Sovereignty, checked against a candidate that is not the inputs'
+    /// union: each side missing is named, and both.
+    #[test]
+    fn sovereignty_names_the_side_not_preserved() {
+        let a = graph_from_edges(&[(0, 1)]);
+        let b = graph_from_edges(&[(2, 3)]);
+        let other = graph_from_edges(&[(8, 9)]);
+        let fail = |why: &str| PropertyVerdict::Fail(Diagnostic::new(why));
+        assert_eq!(
+            verify_sovereignty(&a, &b, &compose_candidate(&a, &b)),
+            PropertyVerdict::Pass
+        );
+        assert_eq!(
+            verify_sovereignty(&a, &b, &compose_candidate(&other, &b)),
+            fail("sovereignty: sheaf_a vertices or edges not preserved in composed sheaf")
+        );
+        assert_eq!(
+            verify_sovereignty(&a, &b, &compose_candidate(&a, &other)),
+            fail("sovereignty: sheaf_b vertices or edges not preserved in composed sheaf")
+        );
+        assert_eq!(
+            verify_sovereignty(&a, &b, &compose_candidate(&other, &other)),
+            fail("sovereignty: neither sheaf_a nor sheaf_b vertices/edges preserved")
+        );
+    }
+
+    /// An input that already holds the candidate's emergent vertex refuses
+    /// it.
+    #[test]
+    fn an_emergent_third_already_present_is_refused() {
+        let a = graph_from_edges(&[(0, 1)]);
+        let b = graph_from_edges(&[(2, 3)]);
+        let candidate = compose_candidate(&a, &b);
+        let e = candidate.emergent_third_stalk();
+        assert_eq!(
+            verify_emergent_third(&a, &b, &candidate),
+            PropertyVerdict::Pass
+        );
+        let holding = graph_from_edges(&[(e, e)]);
+        for (x, y) in [(&holding, &b), (&a, &holding)] {
+            assert_eq!(
+                verify_emergent_third(x, y, &candidate),
+                PropertyVerdict::Fail(Diagnostic::new(
+                    "emergent_third: proposed vertex already present in sheaf_a or sheaf_b"
+                ))
+            );
+        }
+    }
+
+    /// The rise is strict: a composed λ₂ equal to or below the larger input's
+    /// fails, naming the three.
+    #[test]
+    fn fiedler_rise_is_strict() {
+        assert_eq!(verify_fiedler_rise(1.0, 2.0, 2.5), PropertyVerdict::Pass);
+        for composed in [2.0, 1.5] {
+            let why = format!(
+                "fiedler_rise: composed λ₂={composed:.6} did not strictly exceed max(λ₂(a)=1.000000, λ₂(b)=2.000000)"
+            );
+            assert_eq!(
+                verify_fiedler_rise(1.0, 2.0, composed),
+                PropertyVerdict::Fail(Diagnostic::new(why))
+            );
         }
     }
 
