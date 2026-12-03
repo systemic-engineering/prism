@@ -9,7 +9,10 @@ jobs:
   check:
     uses: systemic-engineering/ci/.github/workflows/rust-nix-check.yml@main
     with:
-      coverage_threshold: '94'
+      # Coverage is the per-crate ledgers in the flake checks (100% or a named
+      # skip, docs/spec/coverage.md), never one --fail-under-lines number
+      # (standing-002 rule 3). The shared workflow's own Coverage step is off.
+      coverage: false
       features: 'lapack,fate'
       flake_check: true
 
