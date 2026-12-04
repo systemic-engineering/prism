@@ -156,6 +156,12 @@ mod tests {
     }
 
     #[test]
+    fn a_default_trace_is_empty() {
+        let t: Trace = Trace::default();
+        assert!(t.is_empty());
+    }
+
+    #[test]
     fn trace_reenter_out_of_bounds() {
         let t: Trace = Trace::new();
         assert!(t.reenter_at::<u32>(0).is_none());

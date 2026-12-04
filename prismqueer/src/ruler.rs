@@ -79,6 +79,14 @@ mod tests {
         assert!(signed.is_signed());
     }
 
+    /// The constructors at run time, not only in a const: the same ruler.
+    #[test]
+    fn the_constructors_build_the_same_ruler_at_run_time() {
+        let name = std::hint::black_box("test.a");
+        assert_eq!(NamedRuler::unsigned(name, "a count of fixtures"), A);
+        assert_eq!(NamedRuler::undeclared(std::hint::black_box("test.u")), U);
+    }
+
     #[test]
     fn an_undeclared_ruler_says_so() {
         assert!(!U.is_declared() && !U.is_signed());
