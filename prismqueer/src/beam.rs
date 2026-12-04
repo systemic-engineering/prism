@@ -5,9 +5,27 @@
 //! `smap` is the functor map. Failure beams are dark: a fixpoint under `smap` and `next`.
 
 use crate::trace::Op;
+use crate::Oid;
 use crate::ScalarLoss;
 use std::convert::Infallible;
-use terni::{Imperfect, Loss};
+use terni::{Imperfect, Located, Loss};
+
+/// A non-match: a sum-case optic whose case did not match its input,
+/// located at that optic's address.
+///
+/// What an `OpticPrism` loses on a non-match is the match itself. It is no
+/// magnitude (standing-002, rule 1: no number without its ruler), so it is
+/// never infinity: it is this item, in an [`OpticLoss`].
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct Unmatched {
+    /// The address of the optic that did not match.
+    pub prism: Oid,
+}
+
+/// The loss the optics carry, and [`Optic`]'s default: the non-matches,
+/// located, each at its optic. A combine unites them and never adds; the
+/// total is a flag, never the empty list (terni 0.8's `Located`).
+pub type OpticLoss = Located<Vec<Unmatched>>;
 
 /// A self-contained pipeline operation. Wraps a prism (and closure for
 /// user-space operations). The beam arrives via `apply`.
@@ -267,6 +285,16 @@ mod tests {
             let v = *beam.result().ok().unwrap();
             beam.next(v * 2)
         }
+    }
+
+    /// P4 (standing-002): the default loss is the optics' located loss,
+    /// never a bare number.
+    #[test]
+    fn the_default_loss_is_located_never_a_number() {
+        assert_eq!(
+            std::any::type_name::<<Optic<(), u32> as Beam>::Loss>(),
+            std::any::type_name::<OpticLoss>()
+        );
     }
 
     #[test]

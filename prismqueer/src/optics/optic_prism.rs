@@ -214,6 +214,17 @@ mod tests {
         assert!(refracted.is_partial());
     }
 
+    /// P4 (standing-002): a non-match is located at the prism, never an
+    /// infinite number.
+    #[test]
+    fn optic_prism_nonmatch_is_unmatched_never_infinite() {
+        type L = <<OpticPrism<Shape, i32> as Prism>::Focused as Beam>::Loss;
+        assert_eq!(
+            std::any::type_name::<L>(),
+            std::any::type_name::<crate::beam::OpticLoss>()
+        );
+    }
+
     #[test]
     fn optic_prism_is_clone_and_copy() {
         let p = circle_prism();
