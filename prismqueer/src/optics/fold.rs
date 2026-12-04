@@ -5,7 +5,7 @@
 //!
 //! As a Prism: focus extracts (`S → Vec<A>`), project and settle pass through.
 
-use crate::ScalarLoss;
+use crate::beam::OpticLoss;
 use crate::{Beam, Optic, Prism};
 use std::convert::Infallible;
 
@@ -47,10 +47,10 @@ impl<S: 'static, A: 'static> crate::Addressable for Fold<S, A> {
 /// - project: identity (`Vec<A> → Vec<A>`)
 /// - settle: identity (`Vec<A> → Vec<A>`)
 impl<S: Clone + 'static, A: Clone + 'static> Prism for Fold<S, A> {
-    type Input = Optic<(), S, Infallible, ScalarLoss>;
-    type Focused = Optic<S, Vec<A>, Infallible, ScalarLoss>;
-    type Projected = Optic<Vec<A>, Vec<A>, Infallible, ScalarLoss>;
-    type Refracted = Optic<Vec<A>, Vec<A>, Infallible, ScalarLoss>;
+    type Input = Optic<(), S, Infallible, OpticLoss>;
+    type Focused = Optic<S, Vec<A>, Infallible, OpticLoss>;
+    type Projected = Optic<Vec<A>, Vec<A>, Infallible, OpticLoss>;
+    type Refracted = Optic<Vec<A>, Vec<A>, Infallible, OpticLoss>;
 
     fn focus(&self, beam: Self::Input) -> Self::Focused {
         let s = beam.result().ok().expect("focus: Err beam").clone();
@@ -103,7 +103,7 @@ mod tests {
 
     // --- Prism trait tests ---
 
-    fn seed<T: Clone>(v: T) -> Optic<(), T, Infallible, ScalarLoss> {
+    fn seed<T: Clone>(v: T) -> Optic<(), T, Infallible, OpticLoss> {
         Optic::ok((), v)
     }
 

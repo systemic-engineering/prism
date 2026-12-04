@@ -16,12 +16,19 @@
 
 #![cfg(feature = "bundle")]
 
-use prismqueer::{apply, Beam, Compose, IdentityPrism, Optic, Prism, ScalarLoss, Stable};
+use prismqueer::{apply, Beam, Compose, IdentityPrism, Optic, OpticLoss, Prism, Stable, Unmatched};
 use std::collections::BTreeSet;
 use terni::Loss;
 
 type Set = BTreeSet<u32>;
 type SetIn = Optic<(), Set>;
+
+/// A located loss for the fixtures: one miss at a made-up address `n`.
+fn miss(n: u8) -> OpticLoss {
+    OpticLoss::new(vec![Unmatched {
+        prism: prismqueer::Oid::hash(&prismqueer::Scope::public(), &[n]),
+    }])
+}
 
 /// The first retraction a Prism shows over a chain of inputs, if any: the
 /// step `i` at which output `i` doesn't contain output `i - 1`.
@@ -62,23 +69,20 @@ where
 
 /// Law 2: over a `Partial` input, the same value and exactly the received
 /// loss. A stable Prism adds no darkness of its own.
-fn darkness_is_received<P>(prism: &P, input: &Set, received: f64)
+fn darkness_is_received<P>(prism: &P, input: &Set, received: u8)
 where
     P: Stable<Input = SetIn>,
-    P::Refracted: Beam<Out = Set, Loss = ScalarLoss>,
+    P::Refracted: Beam<Out = Set, Loss = OpticLoss>,
 {
     let lit = apply(prism, Optic::ok((), input.clone()));
     assert!(
         !lit.is_partial() && lit.is_ok(),
         "a stable Prism made darkness"
     );
-    let dimmed = apply(
-        prism,
-        Optic::partial((), input.clone(), ScalarLoss::new(received)),
-    );
+    let dimmed = apply(prism, Optic::partial((), input.clone(), miss(received)));
     assert_eq!(dimmed.result().ok(), lit.result().ok(), "the light changed");
     match dimmed.result() {
-        terni::Imperfect::Partial(_, loss) => assert_eq!(loss, ScalarLoss::new(received)),
+        terni::Imperfect::Partial(_, loss) => assert_eq!(loss, miss(received)),
         _ => panic!("received darkness was dropped or changed"),
     }
 }
@@ -177,12 +181,12 @@ fn composed_stable_prisms_light_only_add() {
 fn stable_prisms_only_receive_darkness() {
     let input: Set = [1, 4, 9].into_iter().collect();
     let id = IdentityPrism::<Set>::new();
-    darkness_is_received(&id, &input, 2.5);
-    darkness_is_received(&&id, &input, 2.5);
+    darkness_is_received(&id, &input, 1);
+    darkness_is_received(&&id, &input, 1);
     darkness_is_received(
         &Compose(IdentityPrism::<Set>::new(), IdentityPrism::<Set>::new()),
         &input,
-        2.5,
+        1,
     );
     darkness_is_received(
         &Compose(
@@ -190,7 +194,7 @@ fn stable_prisms_only_receive_darkness() {
             Compose(IdentityPrism::<Set>::new(), IdentityPrism::<Set>::new()),
         ),
         &input,
-        0.5,
+        2,
     );
 }
 
@@ -215,7 +219,7 @@ impl Prism for Parse {
     fn settle(&self, beam: Self::Projected) -> Self::Refracted {
         beam.smap(|s| match s.parse::<u32>() {
             Ok(n) => terni::Imperfect::Success(n),
-            Err(_) => terni::Imperfect::Failure(format!("not a number: {s}"), ScalarLoss::new(1.0)),
+            Err(_) => terni::Imperfect::Failure(format!("not a number: {s}"), miss(1)),
         })
     }
 }
@@ -232,7 +236,7 @@ impl Prism for Double {
     fn focus(&self, beam: Self::Input) -> Self::Focused {
         beam.smap(|&n| {
             if n % 2 == 1 {
-                terni::Imperfect::Partial(n, ScalarLoss::new(0.25))
+                terni::Imperfect::Partial(n, miss(2))
             } else {
                 terni::Imperfect::Success(n)
             }
@@ -251,7 +255,7 @@ fn compose_runs_the_first_prism_then_the_second() {
     let p = Compose(Parse, Double);
     let out = apply(&p, Optic::ok((), " 21 ".to_string()));
     assert_eq!(out.result().ok(), Some(&42));
-    assert_eq!(out.result().loss(), ScalarLoss::new(0.25));
+    assert_eq!(out.result().loss(), miss(2));
 }
 
 #[test]
@@ -270,7 +274,7 @@ fn compose_carries_the_first_prisms_failure_through() {
     match out.into_focus() {
         terni::Imperfect::Failure(e, loss) => {
             assert_eq!(e, "not a number: light");
-            assert_eq!(loss, ScalarLoss::new(1.0));
+            assert_eq!(loss, miss(1));
         }
         other => panic!("expected the parse failure, got {other:?}"),
     }
@@ -289,13 +293,7 @@ fn compose_carries_received_darkness_through() {
 #[test]
 fn compose_carries_received_loss_through() {
     let p = Compose(Parse, Double);
-    let out = apply(
-        &p,
-        Optic::partial((), "3".to_string(), ScalarLoss::new(1.0)),
-    );
+    let out = apply(&p, Optic::partial((), "3".to_string(), miss(1)));
     assert_eq!(out.result().ok(), Some(&6));
-    assert_eq!(
-        out.result().loss(),
-        ScalarLoss::new(1.0).combine(ScalarLoss::new(0.25))
-    );
+    assert_eq!(out.result().loss(), miss(1).combine(miss(2)));
 }

@@ -5,8 +5,15 @@
 
 use criterion::{black_box, criterion_group, criterion_main, Criterion};
 use prismqueer::beam::{Beam, Optic};
-use prismqueer::ScalarLoss;
+use prismqueer::{Oid, OpticLoss, Scope, Unmatched};
 use terni::Imperfect;
+
+/// The fixtures' located loss: one miss at a made-up address.
+fn miss() -> OpticLoss {
+    OpticLoss::new(vec![Unmatched {
+        prism: Oid::hash(&Scope::public(), b"bench"),
+    }])
+}
 
 /// Light pipeline: 10-step smap chain, all Success.
 fn light_pipeline_10() -> bool {
@@ -28,15 +35,15 @@ fn light_pipeline_10() -> bool {
 fn mixed_pipeline_10() -> bool {
     let b: Optic<(), u32, String> = Optic::ok((), 1);
     let b = b.smap(|&v| Imperfect::success(v + 1));
-    let b = b.smap(|&v| Imperfect::partial(v + 1, ScalarLoss::new(0.1)));
+    let b = b.smap(|&v| Imperfect::partial(v + 1, miss()));
     let b = b.smap(|&v| Imperfect::success(v + 1));
-    let b = b.smap(|&v| Imperfect::partial(v + 1, ScalarLoss::new(0.1)));
+    let b = b.smap(|&v| Imperfect::partial(v + 1, miss()));
     let b = b.smap(|&v| Imperfect::success(v + 1));
-    let b = b.smap(|&v| Imperfect::partial(v + 1, ScalarLoss::new(0.1)));
+    let b = b.smap(|&v| Imperfect::partial(v + 1, miss()));
     let b = b.smap(|&v| Imperfect::success(v + 1));
-    let b = b.smap(|&v| Imperfect::partial(v + 1, ScalarLoss::new(0.1)));
+    let b = b.smap(|&v| Imperfect::partial(v + 1, miss()));
     let b = b.smap(|&v| Imperfect::success(v + 1));
-    let b = b.smap(|&v| Imperfect::partial(v + 1, ScalarLoss::new(0.1)));
+    let b = b.smap(|&v| Imperfect::partial(v + 1, miss()));
     b.is_ok()
 }
 
@@ -75,16 +82,16 @@ fn dark_pipeline_next_10() -> bool {
 /// Dark pipeline via tick: Failure at step 0, 10 ticks that propagate darkness.
 fn dark_pipeline_tick_10() -> bool {
     let b: Optic<(), u32, String> = Optic::err((), "dark".into());
-    let b = b.tick(Imperfect::<u32, String, ScalarLoss>::success(2));
-    let b = b.tick(Imperfect::<u32, String, ScalarLoss>::success(3));
-    let b = b.tick(Imperfect::<u32, String, ScalarLoss>::success(4));
-    let b = b.tick(Imperfect::<u32, String, ScalarLoss>::success(5));
-    let b = b.tick(Imperfect::<u32, String, ScalarLoss>::success(6));
-    let b = b.tick(Imperfect::<u32, String, ScalarLoss>::success(7));
-    let b = b.tick(Imperfect::<u32, String, ScalarLoss>::success(8));
-    let b = b.tick(Imperfect::<u32, String, ScalarLoss>::success(9));
-    let b = b.tick(Imperfect::<u32, String, ScalarLoss>::success(10));
-    let b = b.tick(Imperfect::<u32, String, ScalarLoss>::success(11));
+    let b = b.tick(Imperfect::<u32, String, OpticLoss>::success(2));
+    let b = b.tick(Imperfect::<u32, String, OpticLoss>::success(3));
+    let b = b.tick(Imperfect::<u32, String, OpticLoss>::success(4));
+    let b = b.tick(Imperfect::<u32, String, OpticLoss>::success(5));
+    let b = b.tick(Imperfect::<u32, String, OpticLoss>::success(6));
+    let b = b.tick(Imperfect::<u32, String, OpticLoss>::success(7));
+    let b = b.tick(Imperfect::<u32, String, OpticLoss>::success(8));
+    let b = b.tick(Imperfect::<u32, String, OpticLoss>::success(9));
+    let b = b.tick(Imperfect::<u32, String, OpticLoss>::success(10));
+    let b = b.tick(Imperfect::<u32, String, OpticLoss>::success(11));
     b.is_err()
 }
 

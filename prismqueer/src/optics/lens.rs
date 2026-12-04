@@ -9,7 +9,7 @@
 //! As a Prism: focus views (S→A), project is identity, settle returns A.
 //! The original S is available as the beam's input chain for reconstruction.
 
-use crate::ScalarLoss;
+use crate::beam::OpticLoss;
 use crate::{Beam, Optic, Prism};
 use std::convert::Infallible;
 
@@ -62,10 +62,10 @@ impl<S: 'static, A: 'static> Lens<S, A> {
 /// - project: identity (A → A)
 /// - settle: identity (A → A) — the focused value is the final output
 impl<S: Clone + 'static, A: Clone + 'static> Prism for Lens<S, A> {
-    type Input = Optic<(), S, Infallible, ScalarLoss>;
-    type Focused = Optic<S, A, Infallible, ScalarLoss>;
-    type Projected = Optic<A, A, Infallible, ScalarLoss>;
-    type Refracted = Optic<A, A, Infallible, ScalarLoss>;
+    type Input = Optic<(), S, Infallible, OpticLoss>;
+    type Focused = Optic<S, A, Infallible, OpticLoss>;
+    type Projected = Optic<A, A, Infallible, OpticLoss>;
+    type Refracted = Optic<A, A, Infallible, OpticLoss>;
 
     fn focus(&self, beam: Self::Input) -> Self::Focused {
         let s = beam.result().ok().expect("focus: Err beam").clone();
@@ -160,7 +160,7 @@ mod tests {
 
     // --- Prism trait tests ---
 
-    fn seed<T: Clone>(v: T) -> Optic<(), T, Infallible, ScalarLoss> {
+    fn seed<T: Clone>(v: T) -> Optic<(), T, Infallible, OpticLoss> {
         Optic::ok((), v)
     }
 

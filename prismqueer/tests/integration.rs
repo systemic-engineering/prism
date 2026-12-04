@@ -77,8 +77,14 @@ fn smap_as_split_in_pipeline() {
 
 #[test]
 fn partial_beam_propagates_loss() {
-    let b: Optic<(), String, Infallible, ScalarLoss> =
-        Optic::partial((), "hello world".to_string(), ScalarLoss::new(0.5));
+    let miss = prismqueer::Unmatched {
+        prism: prismqueer::Oid::hash(&prismqueer::Scope::public(), b"fixture"),
+    };
+    let b: Optic<(), String, Infallible, prismqueer::OpticLoss> = Optic::partial(
+        (),
+        "hello world".to_string(),
+        prismqueer::OpticLoss::new(vec![miss]),
+    );
 
     let focused = TokenPrism.focus(b);
     assert!(focused.is_partial());

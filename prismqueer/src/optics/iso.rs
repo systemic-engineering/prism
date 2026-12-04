@@ -6,7 +6,7 @@
 //! As a Prism: focus applies forward, project is identity, settle applies backward.
 //! Round-trip is genuinely lossless — the only optic with this property.
 
-use crate::ScalarLoss;
+use crate::beam::OpticLoss;
 use crate::{Beam, Optic, Prism};
 use std::convert::Infallible;
 
@@ -54,10 +54,10 @@ impl<A: 'static, B: 'static> Iso<A, B> {
 /// - project: identity pass-through (B → B)
 /// - settle: applies backward (B → A)
 impl<A: Clone + 'static, B: Clone + 'static> Prism for Iso<A, B> {
-    type Input = Optic<(), A, Infallible, ScalarLoss>;
-    type Focused = Optic<A, B, Infallible, ScalarLoss>;
-    type Projected = Optic<B, B, Infallible, ScalarLoss>;
-    type Refracted = Optic<B, A, Infallible, ScalarLoss>;
+    type Input = Optic<(), A, Infallible, OpticLoss>;
+    type Focused = Optic<A, B, Infallible, OpticLoss>;
+    type Projected = Optic<B, B, Infallible, OpticLoss>;
+    type Refracted = Optic<B, A, Infallible, OpticLoss>;
 
     fn focus(&self, beam: Self::Input) -> Self::Focused {
         let a = beam.result().ok().expect("focus: Err beam").clone();
@@ -124,7 +124,7 @@ mod tests {
 
     // --- Prism trait tests ---
 
-    fn seed<T: Clone>(v: T) -> Optic<(), T, Infallible, ScalarLoss> {
+    fn seed<T: Clone>(v: T) -> Optic<(), T, Infallible, OpticLoss> {
         Optic::ok((), v)
     }
 

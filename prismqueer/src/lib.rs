@@ -207,7 +207,7 @@ pub use bundle::{
     LawvereFixedPoint, StableFiber, Transport,
 };
 
-pub use beam::{Beam, Operation, Optic};
+pub use beam::{Beam, Operation, Optic, OpticLoss, Unmatched};
 pub use coincidence::{coincidence_hash, Detector, HashPrism};
 /// Re-export the `declaration!{}` function-like proc-macro — the
 /// `@code/rust/macro.shim_type` reception entry point (T23, per

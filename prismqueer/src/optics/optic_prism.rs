@@ -7,7 +7,7 @@
 //! As a Prism: focus extracts (using Failure on non-match), project is identity,
 //! settle returns the extracted value.
 
-use crate::ScalarLoss;
+use crate::beam::{OpticLoss, Unmatched};
 use crate::{Beam, Optic, Prism};
 use std::convert::Infallible;
 use terni::Imperfect;
@@ -27,7 +27,9 @@ impl<S: 'static, A: 'static> OpticPrism<S, A> {
     /// # Laws
     /// - When `matches(s)`: `review(extract(s)) ≡ s`
     /// - For any `a`: `matches(review(a))` is true
-    /// - When `!matches(s)`: extract returns a sentinel; the beam will be Partial with infinite loss.
+    /// - When `!matches(s)`: extract returns a sentinel; the beam will be
+    ///   Partial, its loss the [`Unmatched`](crate::beam::Unmatched) at this
+    ///   prism's address.
     pub fn new(matches: fn(&S) -> bool, extract: fn(&S) -> A, review: fn(A) -> S) -> Self {
         OpticPrism {
             match_fn: matches,
@@ -72,18 +74,19 @@ impl<S: 'static, A: 'static> crate::Addressable for OpticPrism<S, A> {
 /// OpticPrism implements Prism with Optic.
 ///
 /// Pipeline flow:
-/// - focus: extract (S → A), using Partial with infinite loss on non-match
+/// - focus: extract (S → A), Partial on a non-match
 /// - project: identity pass-through
 /// - settle: identity pass-through
 ///
-/// Non-matching inputs produce a Partial beam with ScalarLoss::total()
-/// (infinite loss), signaling refutation through the loss channel rather
-/// than the error channel.
+/// A non-matching input produces a Partial beam whose loss is one
+/// [`Unmatched`](crate::beam::Unmatched), located at this prism's address:
+/// refutation through the loss channel rather than the error channel, and
+/// never a number (standing-002, rule 1; it was ∞ before).
 impl<S: Clone + 'static, A: Clone + 'static> Prism for OpticPrism<S, A> {
-    type Input = Optic<(), S, Infallible, ScalarLoss>;
-    type Focused = Optic<S, A, Infallible, ScalarLoss>;
-    type Projected = Optic<A, A, Infallible, ScalarLoss>;
-    type Refracted = Optic<A, A, Infallible, ScalarLoss>;
+    type Input = Optic<(), S, Infallible, OpticLoss>;
+    type Focused = Optic<S, A, Infallible, OpticLoss>;
+    type Projected = Optic<A, A, Infallible, OpticLoss>;
+    type Refracted = Optic<A, A, Infallible, OpticLoss>;
 
     fn focus(&self, beam: Self::Input) -> Self::Focused {
         let s = beam.result().ok().expect("focus: Err beam").clone();
@@ -91,9 +94,12 @@ impl<S: Clone + 'static, A: Clone + 'static> Prism for OpticPrism<S, A> {
             let a = (self.extract_fn)(&s);
             beam.next(a)
         } else {
-            // Non-match: extract the sentinel and mark with infinite loss.
+            // Non-match: extract the sentinel; the loss locates the miss.
             let sentinel = (self.extract_fn)(&s);
-            beam.tick(Imperfect::partial(sentinel, ScalarLoss::new(f64::INFINITY)))
+            let miss = Unmatched {
+                prism: crate::Addressable::oid(self),
+            };
+            beam.tick(Imperfect::partial(sentinel, OpticLoss::new(vec![miss])))
         }
     }
 
@@ -168,7 +174,7 @@ mod tests {
 
     // --- Prism trait tests ---
 
-    fn seed<T: Clone>(v: T) -> Optic<(), T, Infallible, ScalarLoss> {
+    fn seed<T: Clone>(v: T) -> Optic<(), T, Infallible, OpticLoss> {
         Optic::ok((), v)
     }
 
@@ -218,11 +224,15 @@ mod tests {
     /// infinite number.
     #[test]
     fn optic_prism_nonmatch_is_unmatched_never_infinite() {
-        type L = <<OpticPrism<Shape, i32> as Prism>::Focused as Beam>::Loss;
-        assert_eq!(
-            std::any::type_name::<L>(),
-            std::any::type_name::<crate::beam::OpticLoss>()
-        );
+        use crate::Addressable;
+        let p = circle_prism();
+        let focused = p.focus(seed(Shape::Square(3)));
+        let lost = focused.result().loss();
+        assert_eq!(lost, OpticLoss::new(vec![Unmatched { prism: p.oid() }]));
+        assert!(!lost.is_all(), "a non-match is located, not everything");
+        // and it travels: project and settle keep the one miss.
+        let refracted = p.settle(p.project(focused));
+        assert_eq!(refracted.result().loss().items().len(), 1);
     }
 
     #[test]

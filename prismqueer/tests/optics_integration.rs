@@ -15,11 +15,18 @@ use prismqueer::optics::optic_prism::OpticPrism;
 use prismqueer::optics::setter::Setter;
 use prismqueer::optics::traversal::Traversal;
 use prismqueer::{Beam, Optic, Prism};
-use prismqueer::{Loss, ScalarLoss};
+use prismqueer::{Loss, OpticLoss, Unmatched};
 use std::convert::Infallible;
 
-fn seed<T: Clone>(v: T) -> Optic<(), T, Infallible, ScalarLoss> {
+fn seed<T: Clone>(v: T) -> Optic<(), T, Infallible, OpticLoss> {
     Optic::ok((), v)
+}
+
+/// A located loss for the fixtures: one miss at a made-up address `n`.
+fn miss(n: u8) -> OpticLoss {
+    OpticLoss::new(vec![Unmatched {
+        prism: prismqueer::Oid::hash(&prismqueer::Scope::public(), &[n]),
+    }])
 }
 
 // --- Iso ---
@@ -186,13 +193,13 @@ fn monoid_laws_hold() {
 
 // --- Additional coverage: panic paths and partial propagation ---
 
-fn wrap_success_i32(v: &i32) -> terni::Imperfect<i32, String, ScalarLoss> {
+fn wrap_success_i32(v: &i32) -> terni::Imperfect<i32, String, OpticLoss> {
     terni::Imperfect::Success(*v)
 }
 
 #[test]
 fn smap_on_err_propagates_dark_in_integration() {
-    let b: Optic<(), i32, String, ScalarLoss> = Optic::err((), "fail".into());
+    let b: Optic<(), i32, String, OpticLoss> = Optic::err((), "fail".into());
     let n = b.smap(wrap_success_i32);
     assert!(n.is_err());
     assert_eq!(n.result().err(), Some(&"fail".to_string()));
@@ -200,14 +207,14 @@ fn smap_on_err_propagates_dark_in_integration() {
 
 #[test]
 fn smap_fn_ptr_executes_in_integration() {
-    let b: Optic<(), i32, String, ScalarLoss> = Optic::ok((), 5);
+    let b: Optic<(), i32, String, OpticLoss> = Optic::ok((), 5);
     let n = b.smap(wrap_success_i32);
     assert_eq!(n.result().ok(), Some(&5));
 }
 
 #[test]
 fn next_on_err_propagates_dark_in_integration() {
-    let b: Optic<(), i32, String, ScalarLoss> = Optic::err((), "fail".into());
+    let b: Optic<(), i32, String, OpticLoss> = Optic::err((), "fail".into());
     let n = b.next(99i32);
     assert!(n.is_err());
     assert_eq!(n.result().err(), Some(&"fail".to_string()));
@@ -215,21 +222,23 @@ fn next_on_err_propagates_dark_in_integration() {
 
 #[test]
 fn tick_partial_to_partial_accumulates_loss_in_integration() {
-    let b: Optic<(), i32, String, ScalarLoss> = Optic::partial((), 1i32, ScalarLoss::new(1.0));
-    let n = b.tick(terni::Imperfect::<i32, String, ScalarLoss>::Partial(
+    let b: Optic<(), i32, String, OpticLoss> = Optic::partial((), 1i32, miss(1));
+    let n = b.tick(terni::Imperfect::<i32, String, OpticLoss>::Partial(
         2,
-        ScalarLoss::new(0.5),
+        miss(2),
     ));
     assert!(n.is_partial());
-    assert_eq!(n.result().loss().as_f64(), 1.5);
+    // joined, never netted: both misses, in order (it read 1.0 + 0.5 = 1.5).
+    assert_eq!(n.result().loss(), miss(1).combine(miss(2)));
+    assert_eq!(n.result().loss().items().len(), 2);
 }
 
 #[test]
 fn tick_partial_to_failure_in_integration() {
-    let b: Optic<(), i32, String, ScalarLoss> = Optic::partial((), 1i32, ScalarLoss::new(1.0));
-    let n = b.tick(terni::Imperfect::<i32, String, ScalarLoss>::Failure(
+    let b: Optic<(), i32, String, OpticLoss> = Optic::partial((), 1i32, miss(1));
+    let n = b.tick(terni::Imperfect::<i32, String, OpticLoss>::Failure(
         "e".into(),
-        ScalarLoss::zero(),
+        OpticLoss::zero(),
     ));
     assert!(n.is_err());
 }
@@ -274,8 +283,8 @@ fn count_monoid_identity_in_integration() {
 #[test]
 fn loss_propagation_through_optic_pipeline() {
     let iso: Iso<String, Vec<char>> = Iso::new(str_to_chars, chars_to_str);
-    let beam: Optic<(), String, Infallible, ScalarLoss> =
-        Optic::partial((), "hi".to_string(), ScalarLoss::new(0.5));
+    let beam: Optic<(), String, Infallible, OpticLoss> =
+        Optic::partial((), "hi".to_string(), miss(2));
     let focused = iso.focus(beam);
     assert!(focused.is_partial(), "loss must propagate through focus");
     let projected = iso.project(focused);

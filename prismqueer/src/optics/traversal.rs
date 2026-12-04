@@ -6,7 +6,7 @@
 //! As a Prism: focus maps elements (`Vec<A> → Vec<B>`), project is identity,
 //! settle returns the mapped collection.
 
-use crate::ScalarLoss;
+use crate::beam::OpticLoss;
 use crate::{Beam, Optic, Prism};
 use std::convert::Infallible;
 
@@ -39,10 +39,10 @@ impl<A: 'static, B: 'static> Traversal<A, B> {
 /// - project: identity (`Vec<B> → Vec<B>`)
 /// - settle: identity (`Vec<B> → Vec<B>`)
 impl<A: Clone + 'static, B: Clone + 'static> Prism for Traversal<A, B> {
-    type Input = Optic<(), Vec<A>, Infallible, ScalarLoss>;
-    type Focused = Optic<Vec<A>, Vec<B>, Infallible, ScalarLoss>;
-    type Projected = Optic<Vec<B>, Vec<B>, Infallible, ScalarLoss>;
-    type Refracted = Optic<Vec<B>, Vec<B>, Infallible, ScalarLoss>;
+    type Input = Optic<(), Vec<A>, Infallible, OpticLoss>;
+    type Focused = Optic<Vec<A>, Vec<B>, Infallible, OpticLoss>;
+    type Projected = Optic<Vec<B>, Vec<B>, Infallible, OpticLoss>;
+    type Refracted = Optic<Vec<B>, Vec<B>, Infallible, OpticLoss>;
 
     fn focus(&self, beam: Self::Input) -> Self::Focused {
         let items = beam.result().ok().expect("focus: Err beam").clone();
@@ -86,7 +86,7 @@ mod tests {
 
     // --- Prism trait tests ---
 
-    fn seed<T: Clone>(v: T) -> Optic<(), T, Infallible, ScalarLoss> {
+    fn seed<T: Clone>(v: T) -> Optic<(), T, Infallible, OpticLoss> {
         Optic::ok((), v)
     }
 

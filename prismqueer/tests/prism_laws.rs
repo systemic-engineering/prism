@@ -115,7 +115,7 @@ fn apply_equals_manual_focus_project_settle_pipeline() {
 fn apply_h_over_identity_prism_returns_success_with_input_state() {
     let prism: IdentityPrism<u32> = IdentityPrism::new();
     let out =
-        apply_h::<_, u32, u32, u32, std::convert::Infallible, prismqueer::ScalarLoss>(&prism, 100);
+        apply_h::<_, u32, u32, u32, std::convert::Infallible, prismqueer::OpticLoss>(&prism, 100);
     match out {
         terni::Imperfect::Success(v) => assert_eq!(v, 100),
         other => panic!("expected Success(100), got {other:?}"),

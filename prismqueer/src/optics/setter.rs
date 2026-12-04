@@ -6,7 +6,7 @@
 //! As a Prism: all stages are identity on S. The modify operation is available
 //! as an inherent method. The pipeline preserves S through all stages.
 
-use crate::ScalarLoss;
+use crate::beam::OpticLoss;
 use crate::{Beam, Optic, Prism};
 use std::convert::Infallible;
 
@@ -43,10 +43,10 @@ impl<S: 'static, A: 'static> Setter<S, A> {
 /// - project: identity (S → S)
 /// - settle: applies modify with identity to witness the closure, returns S
 impl<S: Clone + 'static, A: Clone + 'static> Prism for Setter<S, A> {
-    type Input = Optic<(), S, Infallible, ScalarLoss>;
-    type Focused = Optic<S, S, Infallible, ScalarLoss>;
-    type Projected = Optic<S, S, Infallible, ScalarLoss>;
-    type Refracted = Optic<S, S, Infallible, ScalarLoss>;
+    type Input = Optic<(), S, Infallible, OpticLoss>;
+    type Focused = Optic<S, S, Infallible, OpticLoss>;
+    type Projected = Optic<S, S, Infallible, OpticLoss>;
+    type Refracted = Optic<S, S, Infallible, OpticLoss>;
 
     fn focus(&self, beam: Self::Input) -> Self::Focused {
         let s = beam.result().ok().expect("focus: Err beam").clone();
@@ -111,7 +111,7 @@ mod tests {
 
     // --- Prism trait tests ---
 
-    fn seed<T: Clone>(v: T) -> Optic<(), T, Infallible, ScalarLoss> {
+    fn seed<T: Clone>(v: T) -> Optic<(), T, Infallible, OpticLoss> {
         Optic::ok((), v)
     }
 
