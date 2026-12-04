@@ -1089,6 +1089,27 @@ mod tests {
         assert_ne!(result.model, Model::Fate);
     }
 
+    /// standing-002 rule 3 (mirror-Reed: "a stop is a fixed point, never a
+    /// number crossing a line"): Fate stops recursing when its order stops
+    /// changing, not when an entropy crosses 1.0. Here the order at depth 0
+    /// and depth 1 is the same (Fate, Abyss, Introject, ...; Abyss and
+    /// Introject tie at depth 1 and keep declaration order) while the
+    /// entropy stays near log2 5: the fixed point dispatches Abyss at depth
+    /// 1. The entropy stop recursed on until Introject overtook Fate at
+    /// depth 9.
+    #[test]
+    fn resolve_stops_at_the_fixed_point_of_the_order() {
+        let mut fate = Fate::untrained();
+        fate.selectors[4].b = [0.2, 0.1, 0.0, 0.0, 0.5];
+        fate.selectors[4].depth_w[0] = -0.5;
+        fate.selectors[4].depth_w[1] = 0.5;
+        let d0 = fate.selectors[4].forward(&zero_features(), 0.0);
+        let d1 = fate.selectors[4].forward(&zero_features(), 0.1);
+        assert_eq!(d0.order(), d1.order(), "the fixture's order is fixed");
+        assert!(entropy5(&d1.distribution) > 1.0, "and its entropy high");
+        assert_eq!(fate.resolve(&zero_features(), 10).model, Model::Abyss);
+    }
+
     #[test]
     fn model_enum_is_complete() {
         let models = [
