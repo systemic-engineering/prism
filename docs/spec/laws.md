@@ -58,6 +58,36 @@ Everything else stays lab, in prismqueer: `discoball`, `audit`, `brain` (but `Cr
 - **`ManifoldLoss::active_trace_conserved(tolerance) -> bool` is gone** (prism-030 item 2). It read a scalar against an undeclared line, and only its own test called it. `active_trace` and `dark_trace` stay as readings. A compile_fail doctest in `fate::manifold` pins the removal.
 - **`fate::derive::crystallize`** returns `Imperfect<Fate, Infallible, Located<Vec<Converged>>>`: `Success` when an iteration's max eigenvalue delta fell strictly below the declared tolerance, `Partial` with `Converged { max_delta, tolerance, iterations, max_iterations }` when the iterations ran out. Its old `ConvergenceLoss` netted two runs (max of deltas, sum of iterations); `Located` keeps both.
 
+- **`Fate::resolve` stops at a fixed point** (standing-002 rule 3; mirror-Reed: "a stop is a fixed point, never a number crossing a line"). `resolve_ending` returns `Resolved { decision, ending }`, `Ending = Dispatched { depth } | FixedPoint { depth } | Exhausted { max_depth }`: a non-Fate leader is dispatched; Fate leading with the same `order()` as the depth before is the fixed point, and the best non-Fate model is dispatched; out of depth is exhausted. `FateOutput.ending` carries it. The `entropy_threshold = 1.0` stop is gone; `entropy5` is a test-only reading.
+- **`Decision` has no confidence.** What Fate says is the order. `distribution` stays (the weights `settle` needs) and names its ruler, `read_under`: `SELECTOR_SOFTMAX` (`"fate.selector.softmax"`), or `BEST_NON_FATE` once Fate's entry is zeroed and the rest renormalised. Both unsigned.
+- **`update_connection(cut: WeightCut)`**: the cut a dimension's strongest Introject weight must be above is a declared `WeightCut { name, above, chooser }`, kept beside the kernel it shaped (`Fate::connection_cut`).
+- **Fate's transport loses dimensions, located.** `Transport for Fate` has `Holonomy = Dropped<usize>`: the dimensions the kernel did not keep that held something (the Fortran path: the dimensions the projection moved). It was their summed mass, a `ScalarLoss`.
+
+## Losses carry their ruler (standing-002, P4–P6)
+
+*prism-Reed, 2026-12-04, branch `reed/scalar-loss-retired`.* Standing order 002, rule 1: no number without its ruler; rule 3: no number as a gate. terni 0.8 took the bare numeric `Loss` impls out (`Readings`, `Located`, `Measured`); prism's own `ScalarLoss` went with this change. What each number became:
+
+| was | is | ruler |
+|---|---|---|
+| `Optic`'s default `L = ScalarLoss` | `OpticLoss = Located<Vec<Unmatched>>` | none needed: located |
+| `OpticPrism`'s non-match, `ScalarLoss(∞)` | one `Unmatched { prism: Oid }`, at the prism's address | none needed: located |
+| `Transport` holonomies (`ScalarLoss`) | `Dropped<T>` (located set; `Metric` by symmetric difference) or `Magnitude` (readings under a `NamedRuler`; `Metric` by `|a − b|` under one ruler, total across rulers) | `SymmetricDifference` / `AbsoluteDifference` name the comparison; a `Magnitude`'s readings each carry their `NamedRuler` |
+| `scalar_loss::Unnamed`, the flux blanket impl that dropped it | gone: the blanket impl reads the value, which names its own ruler | |
+| `chaos::ScalarChaos`, `Observation.chaos`, `Question.chaos` | `Reading = Readings<f64, NamedRuler>` | the caller's |
+| `ScalarConnection` (compose adds), `Carrier::norm -> ScalarLoss` | `ReadConnection { loss: Reading }` (compose joins); `Carrier::Norm: Loss` | the readings' |
+| `trace::Step.loss: ScalarLoss` | `Step<L = OpticLoss>`, `Trace<L = OpticLoss>` | the beam's |
+| `ReductionLoss { steps, budget_remaining }` (adds steps, mins budgets) | `Readings<usize, Budget>`, `Budget { steps, chooser }` | the budget |
+| `ManifoldLoss::is_zero`'s hidden `1e-12` | `MANIFOLD_ZERO_BAND` (`ZeroBand { name, width, chooser, note }`), `ManifoldLoss::zero_band()` | `"fate.manifold.zero-band"` |
+
+`NamedRuler { name, method: Option, chooser: Option }`: `NamedRuler::unsigned(name, method)` where nobody signed it, `NamedRuler::undeclared(name)` where nobody said what the number is. An undeclared ruler is never filled in with a meaning that isn't there.
+
+**The rulers nobody signed** (the signature worklist): `SELECTOR_SOFTMAX`, `BEST_NON_FATE`, `MANIFOLD_ZERO_BAND`, `bundle::examples::PERM_FRONT`, and from before, `HOLONOMY_RULER` and `ORDER_RULER`; every `Budget::unsigned` and `WeightCut::unsigned` in the tests. **Undeclared** (no method said): `bundle::examples::FLUX_STRATEGY` (the strategy's shift read as a magnitude, a fixture) and the test fixtures' callers' chaos (`observation`, `observer`, `recursion`, `chaos`, `connection`, `autopoietic_loop_integration`, `flux_ouroboros`'s `FIXTURE`).
+
+**P6, the loss scan** (`prismqueer/tests/loss_scan.rs`, in the suite). Every crate's `src/` but terni's, outside comments: each `impl … Loss for X` (or `Chaos for X`) is listed with a law test; no listed type is a struct of one numeric field or a numeric alias; no `combine` body holds `+`, `add` or `sum`. The law per impl: `zero()` is the identity and reads zero, `total()` absorbs, `total()` is neither `zero()` nor reads zero. Seven impls: `Dropped`, `Magnitude`, `Sampled`, `Tail`, `Progression`, `ManifoldLoss`, `Unmeasured`. Two are open design questions, named in the scan's `OPEN` with their reasons, and pinned so a stale entry fails:
+
+- **`ManifoldLoss`'s `combine` adds** its two deltas. For displacements that is composition (`between(a, b) + between(b, c) = between(a, c)`), not readings netted under two rulers. A list of deltas would keep each step and lose the telescoping. Alex's call.
+- **`Unmeasured` is the trivial monoid** (prism-019 #1): its `zero()` is its `total()`, and neither reads zero, on purpose, so a step that measured nothing never reads lossless. It breaks "total ≠ zero" by design. Alex's call whether that law admits it.
+
 **prismqueer re-exports every moved module at its old path** (`prismqueer::room`, `prismqueer::brain::Crystal`, …), under the same features as before, so its users and its tests reach the laws unchanged. Its `exact` feature keeps its meaning: the certified path, now `laws` re-exported, plus `discoball`.
 
 ## The float half under R2: the lab owns the float carrier

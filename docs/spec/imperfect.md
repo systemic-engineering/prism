@@ -39,7 +39,7 @@ The vectors use two loss types:
 
 In both, `total` is a flag beside the collection, never a special collection or a number: it is how a port says "everything is gone". terni 0.7's `count` (saturating add) and `list` (whose `total` was `[]`, the same as `zero`) are gone; prism audits the laws in `prismqueer/tests/loss_laws.rs`.
 
-**Don't use floating-point numbers for a loss you need to compare exactly.** Float addition isn't associative at rounding (measured on `ScalarLoss` in `loss_laws.rs`).
+**Don't use floating-point numbers for a loss you need to compare exactly.** Float addition isn't associative at rounding (measured on `ScalarLoss`, retired with standing-002 P4: prism's numeric losses are `Readings` under a named ruler, whose `combine` never adds; see `laws.md`, "Losses carry their ruler").
 
 ## Operations
 

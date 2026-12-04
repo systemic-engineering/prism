@@ -100,8 +100,9 @@ carrying:
 
 - `result` — the focused value (the OID's content, the path's blob,
   the empty-target's shard summary).
-- `loss` — the [`ScalarLoss`] accumulated during focus (cache miss,
-  disk fallback, etc.).
+- `loss` — the beam's loss accumulated during focus (cache miss,
+  disk fallback, etc.). It was a `ScalarLoss`, retired (standing-002 P4):
+  a number here needs its ruler, so the wire shape below is open.
 - `imperfect` — `Success | Partial | Failure` per `terni::Imperfect`.
   This is the **observe channel** — every `focus` call already
   carries the structured verdict.
@@ -163,7 +164,7 @@ A `Beam` flowing across pq's wire is JSON-shaped as:
 {
   "input":   <input-state>,   // the source position (the `In` slot)
   "result":  <value|null>,     // the focus payload, present iff is_ok
-  "loss":    <scalar-or-null>, // ScalarLoss accumulated this leg
+  "loss":    <loss-or-null>,   // the leg's loss (open: ScalarLoss is retired)
   "imperfect": {
     "kind":   "success" | "partial" | "failure",
     "value":  <value|null>,   // present for success/partial

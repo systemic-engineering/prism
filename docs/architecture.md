@@ -49,7 +49,7 @@ runtime IS the nervous system. Fate IS the decision.
 MirrorLoss is Mirror's domain-specific loss type. It implements `terni::Loss`.
 It IS `Transport::Holonomy` in the bundle tower.
 
-MirrorLoss is NOT ShannonLoss (a single f64). It is NOT ScalarLoss.
+MirrorLoss is NOT ShannonLoss (a single f64). It is NOT ScalarLoss (retired, standing-002 P4).
 It is a compilation trace — every phase, every intermediate OID, every cost.
 
 ```rust
