@@ -40,6 +40,7 @@ mod kleinos;
 mod lambda_integration;
 mod lapack_faults;
 mod loss_laws;
+mod loss_scan;
 mod measured;
 mod metrix;
 mod music;
