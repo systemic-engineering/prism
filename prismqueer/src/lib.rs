@@ -52,7 +52,6 @@ pub mod luminosity;
 pub mod holonomy;
 pub mod navigation;
 pub mod ruler;
-pub mod scalar_loss;
 pub mod substrate_ref;
 pub mod trace;
 
@@ -230,12 +229,11 @@ pub use prismqueer_projections::Lambda as DeriveLambda;
 /// for explicit disambiguation when needed.
 pub use prismqueer_projections::Prism as DerivePrism;
 pub use ruler::{NamedRuler, Reading};
-pub use scalar_loss::{ScalarLoss, Unnamed};
 pub use substrate_ref::Ref;
 pub use terni::{Diagnostic, Imperfect, Loss, Metric, PropertyVerdict, Transparency};
 pub use trace::{Op, Step, StepOutput, Trace, Traced};
 
-pub use connection::{Carrier, ScalarConnection};
+pub use connection::{Carrier, ReadConnection};
 pub use content::ContentAddressed;
 pub use crystal::Crystal;
 pub use kernel::{Decomposition, KernelSpec};

@@ -17,16 +17,16 @@
 //! - `crystals` holds **every** crystal the tick saw, in the reality's order. A
 //!   fracture of three shards is an observation of three. prism never picks one;
 //!   choosing a single reading is a ruler's act, supplied and signed by the caller.
-//! - `chaos` is `None` when no chaos was measured. A `ScalarChaos` here is a
+//! - `chaos` is `None` when no chaos was measured. A `Reading` here is a
 //!   measurement, never a default.
 //!
 //! # Composition (grep-verified LANDED)
 //!
 //! - `prismqueer::crystal_shard::Crystal<T>` — settled Shard (Discharge #8)
-//! - `prismqueer::chaos::ScalarChaos` — residual per Move 3 (Discharge #7 `1350d60`)
+//! - `prismqueer::Reading` — the residual, under its named ruler (was `ScalarChaos`)
 
-use crate::chaos::ScalarChaos;
 use crate::crystal_shard::Crystal;
+use crate::ruler::Reading;
 
 /// Observation product type per Alex Move 8 elegant closure.
 ///
@@ -39,12 +39,12 @@ pub struct Observation<T> {
     pub crystals: Vec<Crystal<T>>,
     /// The leftover Chaos residual per Move 3+8, when it was measured.
     /// `None`: not measured (never a silent zero).
-    pub chaos: Option<ScalarChaos>,
+    pub chaos: Option<Reading>,
 }
 
 impl<T> Observation<T> {
     /// Construct an Observation from its crystals and, if measured, its chaos.
-    pub fn new(crystals: Vec<Crystal<T>>, chaos: Option<ScalarChaos>) -> Self {
+    pub fn new(crystals: Vec<Crystal<T>>, chaos: Option<Reading>) -> Self {
         Self { crystals, chaos }
     }
 
@@ -65,12 +65,17 @@ mod tests {
     use super::*;
     use crate::model::Model;
 
+    /// The fixture's chaos is a caller's measurement nobody declared.
+    const CALLER: crate::NamedRuler =
+        crate::NamedRuler::undeclared("observation::tests: the caller's chaos");
+
     #[test]
     fn observation_product_type_composes_crystals_and_measured_chaos() {
         let crystal: Crystal<&[u8]> = Crystal::new(b"settled");
-        let obs = Observation::new(vec![crystal], Some(ScalarChaos::new(1.5)));
+        let chaos = Reading::one(1.5, CALLER);
+        let obs = Observation::new(vec![crystal], Some(chaos.clone()));
         assert_eq!(obs.crystals[0].iteration_index, 0);
-        assert_eq!(obs.chaos, Some(ScalarChaos::new(1.5)));
+        assert_eq!(obs.chaos, Some(chaos));
     }
 
     /// standing-002 rule 1: a measured chaos is a reading under a named

@@ -8,7 +8,8 @@
 use std::any::Any;
 use std::fmt;
 
-use crate::ScalarLoss;
+use crate::beam::OpticLoss;
+use terni::Loss;
 
 /// Which pipeline operation produced a step.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -42,14 +43,15 @@ pub enum StepOutput {
     Error(Box<dyn Traced>),
 }
 
-/// A single traced step through the pipeline.
-pub struct Step {
+/// A single traced step through the pipeline, its loss in the beam's own
+/// loss type (default: the optics', [`OpticLoss`]).
+pub struct Step<L: Loss = OpticLoss> {
     /// Static label for the prism that produced this step.
     pub prism: &'static str,
     /// Which of the three pipeline stages was running.
     pub op: Op,
     /// Loss accumulated during this step.
-    pub loss: ScalarLoss,
+    pub loss: L,
     /// The input value that entered this step.
     pub input: Box<dyn Traced>,
     /// The output (or error) that left this step.
@@ -57,24 +59,29 @@ pub struct Step {
 }
 
 /// Full execution record — all steps through the pipeline.
-#[derive(Default)]
-pub struct Trace {
-    steps: Vec<Step>,
+pub struct Trace<L: Loss = OpticLoss> {
+    steps: Vec<Step<L>>,
 }
 
-impl Trace {
+impl<L: Loss> Default for Trace<L> {
+    fn default() -> Self {
+        Trace { steps: Vec::new() }
+    }
+}
+
+impl<L: Loss> Trace<L> {
     /// Empty trace.
     pub fn new() -> Self {
         Trace { steps: Vec::new() }
     }
 
     /// Append a step.
-    pub fn push(&mut self, step: Step) {
+    pub fn push(&mut self, step: Step<L>) {
         self.steps.push(step);
     }
 
     /// All recorded steps in order.
-    pub fn steps(&self) -> &[Step] {
+    pub fn steps(&self) -> &[Step<L>] {
         &self.steps
     }
 
@@ -100,11 +107,10 @@ impl Trace {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use terni::Loss as _;
 
     #[test]
     fn trace_starts_empty() {
-        let t = Trace::new();
+        let t: Trace = Trace::new();
         assert!(t.is_empty());
         assert_eq!(t.len(), 0);
     }
@@ -115,7 +121,7 @@ mod tests {
         t.push(Step {
             prism: "test",
             op: Op::Focus,
-            loss: ScalarLoss::zero(),
+            loss: OpticLoss::zero(),
             input: Box::new(42u32),
             output: StepOutput::Value(Box::new("focused".to_string())),
         });
@@ -129,7 +135,7 @@ mod tests {
         t.push(Step {
             prism: "test",
             op: Op::Focus,
-            loss: ScalarLoss::zero(),
+            loss: OpticLoss::zero(),
             input: Box::new(99u32),
             output: StepOutput::Value(Box::new("out".to_string())),
         });
@@ -142,7 +148,7 @@ mod tests {
         t.push(Step {
             prism: "test",
             op: Op::Focus,
-            loss: ScalarLoss::zero(),
+            loss: OpticLoss::zero(),
             input: Box::new(99u32),
             output: StepOutput::Value(Box::new("out".to_string())),
         });
@@ -151,7 +157,7 @@ mod tests {
 
     #[test]
     fn trace_reenter_out_of_bounds() {
-        let t = Trace::new();
+        let t: Trace = Trace::new();
         assert!(t.reenter_at::<u32>(0).is_none());
     }
 
@@ -168,7 +174,7 @@ mod tests {
         t.push(Step {
             prism: "p",
             op: Op::Settle,
-            loss: ScalarLoss::zero(),
+            loss: OpticLoss::zero(),
             input: Box::new(1u32),
             output: StepOutput::Value(Box::new(2u32)),
         });
@@ -182,7 +188,7 @@ mod tests {
         t.push(Step {
             prism: "test",
             op: Op::Focus,
-            loss: ScalarLoss::zero(),
+            loss: OpticLoss::zero(),
             input: Box::new("hello".to_string()),
             output: StepOutput::Value(Box::new(42u32)),
         });

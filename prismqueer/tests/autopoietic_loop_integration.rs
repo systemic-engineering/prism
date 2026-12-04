@@ -15,7 +15,7 @@
 //!
 //! - `prismqueer::shard::Shard<T>` (Discharge #5 `22723bb`)
 //! - `prismqueer::observer::Observer<N>` (Discharge #6 `55b8a76`)
-//! - `prismqueer::chaos::ScalarChaos` (Discharge #7 `1350d60`)
+//! - `prismqueer::Reading`: the caller's chaos under a named ruler (was `ScalarChaos`)
 //! - `prismqueer::crystal_shard::Crystal<T>` (Discharge #8 `30885b6`)
 //! - `prismqueer::observation::Observation<T>` (Discharge #9 `30885b6`)
 //! - `prismqueer::model::Model<T>` (Discharge #10 `30885b6`)
@@ -30,7 +30,6 @@
 #![cfg(feature = "lapack")]
 
 use prismqueer::assertion::Assertion;
-use prismqueer::chaos::ScalarChaos;
 use prismqueer::choice::Choice;
 use prismqueer::crystal_shard::Crystal;
 use prismqueer::model::Model;
@@ -41,10 +40,15 @@ use prismqueer::question::Question;
 use prismqueer::reality::Reality;
 use prismqueer::recursion::{EmptyFracture, Recursion};
 use prismqueer::shard::Shard;
+use prismqueer::{NamedRuler, Reading};
 
 /// The caller's chaos for the Question. tick measures none; this one is supplied here.
-fn caller_chaos() -> ScalarChaos {
-    ScalarChaos::new(0.5)
+/// Its ruler: nobody declared what the caller measured (standing-002).
+fn caller_chaos() -> Reading {
+    Reading::one(
+        0.5,
+        NamedRuler::undeclared("autopoietic_loop_integration: the caller's chaos"),
+    )
 }
 
 /// Full 6-arrow autopoietic loop — ONE tick fluent chain.

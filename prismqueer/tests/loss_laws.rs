@@ -15,7 +15,7 @@ use std::fmt::Debug;
 
 use prismqueer::spectral::settle::{Mode, Tail};
 use prismqueer::time::{Monophony, Progression};
-use prismqueer::ScalarLoss;
+use prismqueer::{Dropped, Magnitude, NamedRuler, OpticLoss, Reading, Unmatched};
 use terni::{
     ApertureLoss, ConvergenceLoss, Diagnostic, Located, Loss, PropertyVerdict, Readings,
     RoutingLoss, Transparency,
@@ -161,13 +161,44 @@ fn all_violations() -> Vec<String> {
             Transparency::single(2u8, fail("two")),
         ],
     ));
+    // prism's own carriers (standing-002, P4): located, or read under a
+    // named ruler; none adds.
+    const R: NamedRuler = NamedRuler::unsigned("loss_laws.r", "the audit's label");
+    const S: NamedRuler = NamedRuler::unsigned("loss_laws.s", "another label");
     v.extend(audit(
-        "ScalarLoss",
+        "Reading",
         &[
-            ScalarLoss::new(0.0),
-            ScalarLoss::new(0.1),
-            ScalarLoss::new(0.2),
-            ScalarLoss::new(0.3),
+            Reading::one(0.0, R),
+            Reading::one(0.1, R),
+            Reading::one(0.2, R),
+            Reading::one(1e16, S),
+        ],
+    ));
+    v.extend(audit(
+        "Magnitude",
+        &[
+            Magnitude::one(0.1, R),
+            Magnitude::one(0.2, R),
+            Magnitude::one(0.3, S),
+        ],
+    ));
+    v.extend(audit(
+        "Dropped<usize>",
+        &[
+            Dropped::new([]),
+            Dropped::new([1usize]),
+            Dropped::new([1usize, 2]),
+        ],
+    ));
+    let at = |n: u8| Unmatched {
+        prism: prismqueer::Oid::hash(&prismqueer::Scope::public(), &[n]),
+    };
+    v.extend(audit(
+        "OpticLoss",
+        &[
+            OpticLoss::new(vec![]),
+            OpticLoss::new(vec![at(1)]),
+            OpticLoss::new(vec![at(1), at(2)]),
         ],
     ));
     // The free monoid (a Vec) with one adjoined absorbing element. The
@@ -207,11 +238,9 @@ fn kinds(violations: &[String]) -> BTreeSet<String> {
         .collect()
 }
 
-/// Tripwire. The laws hold everywhere except these measured violations,
-/// each an open decision for Alex (not a bug to paper over):
-///
-/// - `ScalarLoss`: not associative at floating-point round-off
-///   (Mara Q-Mara-NT7). Retired next (standing-002).
+/// Tripwire. The laws hold everywhere: the last measured violation,
+/// `ScalarLoss` not associative at floating-point round-off (Mara
+/// Q-Mara-NT7), is retired with the type (standing-002, P4).
 ///
 /// Closed by terni 0.8 (standing-002): the collections' absorption (they are
 /// losses only as `Located`, whose `total()` is a flag, not the empty

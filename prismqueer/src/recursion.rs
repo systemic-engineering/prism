@@ -78,7 +78,7 @@ impl<T: AsRef<[u8]> + Clone> Recursion<T> {
     pub fn subject_driven_loop_tick(
         self,
         model: crate::model::Model<T>,
-        chaos: crate::chaos::ScalarChaos,
+        chaos: crate::Reading,
     ) -> Imperfect<crate::question::Question, EmptyFracture, Unmeasured> {
         self.tick()
             .map(|observation| observation.assert(model).question_shape().compose(chaos))
@@ -109,7 +109,8 @@ impl<T: AsRef<[u8]> + Clone> Recursion<T> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::chaos::ScalarChaos;
+    const CALLER: crate::NamedRuler =
+        crate::NamedRuler::undeclared("recursion::tests: the caller's chaos");
     use crate::crystal_shard::Crystal;
     use crate::shard::Shard;
 
@@ -172,13 +173,13 @@ mod tests {
         let model: Model<&[u8]> = Model::empty();
         // The chaos is the caller's measurement, passed through untouched.
         let question = recursion
-            .subject_driven_loop_tick(model, ScalarChaos::new(0.5))
+            .subject_driven_loop_tick(model, crate::Reading::one(0.5, CALLER))
             .ok()
             .expect("settled reality yields a question");
         // Full Move 9 pipeline discharged: Reality → Observation → Assertion →
         // KTQuestionShape → Question emitted awaiting Choice from @subject.
         assert_eq!(question.shape, KTQuestionShape::Reflexive);
-        assert_eq!(question.chaos, ScalarChaos::new(0.5));
+        assert_eq!(question.chaos, crate::Reading::one(0.5, CALLER));
     }
 
     #[test]
@@ -187,7 +188,7 @@ mod tests {
 
         let reality: Reality<&[u8]> = Reality::Fractured(vec![]);
         let outcome = Recursion::from_reality(reality)
-            .subject_driven_loop_tick(Model::empty(), ScalarChaos::new(0.5));
+            .subject_driven_loop_tick(Model::empty(), crate::Reading::one(0.5, CALLER));
         assert_eq!(outcome.err(), Some(EmptyFracture));
     }
 }

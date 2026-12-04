@@ -42,7 +42,8 @@
 //! - `terni::ConvergenceLoss` — iterative refinement impl
 //! - `terni::ApertureLoss` — partial observation impl
 //! - `terni::RoutingLoss` — decision impl
-//! - `terni::ScalarLoss` — numeric impl (via prismqueer::ScalarLoss re-export)
+//! - `prismqueer::Reading` — values under named rulers (`ScalarChaos`, a bare
+//!   number, is retired: standing-002, P4)
 //!
 //! # Composition with today's terminal-form arc
 //!
@@ -63,13 +64,10 @@ pub use terni::{
     ApertureLoss as ApertureChaos, ConvergenceLoss as ConvergenceChaos, RoutingLoss as RoutingChaos,
 };
 
-// Numeric Chaos impl via prismqueer::ScalarLoss re-export.
-pub use crate::ScalarLoss as ScalarChaos;
-
 /// The loss of a step that measures nothing.
 ///
 /// A step that has not measured its chaos must not report a number:
-/// `ScalarChaos::zero()` there would be a judgment wearing a measurement's
+/// `Reading::zero()` there would be a judgment wearing a measurement's
 /// clothes. `Unmeasured` is the trivial monoid (one element, its own
 /// identity and its own absorber), so `Imperfect::loss()` on such a step
 /// answers `Unmeasured`, never `0.0`.
@@ -98,16 +96,19 @@ mod tests {
     use super::*;
     use terni::Loss;
 
+    /// The ruler of these fixtures' readings: nobody declared one.
+    const FIXTURE: crate::NamedRuler =
+        crate::NamedRuler::undeclared("chaos::tests: a composition fixture, no criterion");
+
     #[test]
     fn chaos_is_loss_type_alias_composes_at_type_level() {
         // Chaos::zero() invokes terni::Loss::zero() via type-alias.
-        // ScalarChaos = ScalarLoss = numeric monoid impl.
-        let zero: ScalarChaos = ScalarChaos::zero();
-        let composed = zero.combine(ScalarChaos::new(5.0));
+        let zero = crate::Reading::zero();
+        let composed = zero.combine(crate::Reading::one(5.0, FIXTURE));
         // Monoid identity: zero ◦ x = x
         assert_eq!(
             composed,
-            ScalarChaos::new(5.0),
+            crate::Reading::one(5.0, FIXTURE),
             "Chaos::zero() is the monoid identity"
         );
     }
@@ -116,13 +117,16 @@ mod tests {
     fn convergence_chaos_from_terni_convergence_loss_composes() {
         // ConvergenceChaos = ConvergenceLoss (iterative refinement impl).
         // terni 0.8 asks for the criterion the steps count against. This
-        // fixture refines nothing, so it has none: UNDECLARED says so
-        // (standing-002, rule 1), rather than invent one.
-        const UNDECLARED: &str = "undeclared: a composition fixture, no criterion (standing-002)";
-        let residual: ConvergenceChaos = ConvergenceChaos::new(3, UNDECLARED);
-        let doubled = residual.combine(ConvergenceChaos::new(3, UNDECLARED));
-        // Loss::combine is associative; monoid axiom preserved.
-        let _residual_squared = doubled.combine(ConvergenceChaos::new(3, UNDECLARED));
+        // fixture refines nothing, so it has none: the FIXTURE ruler is
+        // undeclared and says so (standing-002, rule 1), rather than invent
+        // one. The criterion is its name.
+        let residual: ConvergenceChaos = ConvergenceChaos::new(3, FIXTURE.name);
+        let doubled = residual.combine(ConvergenceChaos::new(3, FIXTURE.name));
+        // joined, never netted: two readings, the furthest 3, no sum of 6.
+        assert_eq!(doubled.readings().len(), 2);
+        assert_eq!(doubled.steps_under(FIXTURE.name), Some(3));
+        let tripled = doubled.combine(ConvergenceChaos::new(3, FIXTURE.name));
+        assert_eq!(tripled.readings().len(), 3);
     }
 
     #[test]
@@ -140,7 +144,7 @@ mod tests {
         fn require_chaos<C: Chaos>(_: &C) -> bool {
             true
         }
-        let scalar = ScalarChaos::zero();
+        let scalar = crate::Reading::zero();
         assert!(require_chaos(&scalar));
     }
 }

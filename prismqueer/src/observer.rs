@@ -260,11 +260,11 @@ mod tests {
 
     #[test]
     fn observer_observe_reality_settled_full_pipeline_composes_per_alex_move_8() {
-        use crate::chaos::ScalarChaos;
         use crate::crystal_shard::Crystal;
         use crate::model::Model;
         use crate::question::KTQuestionShape;
         use crate::reality::Reality;
+        use crate::{NamedRuler, Reading};
 
         // Full Move 8+9 fluent pipeline:
         //   Observer.observe(Reality) → Observation .assert(Model) → Assertion .question_shape()
@@ -278,7 +278,10 @@ mod tests {
                 observation
                     .assert(model)
                     .question_shape()
-                    .compose(ScalarChaos::new(0.5))
+                    .compose(Reading::one(
+                        0.5,
+                        NamedRuler::undeclared("observer::tests: the caller's chaos"),
+                    ))
             })
             .ok()
             .expect("settled reality is observed");

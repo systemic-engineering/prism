@@ -134,7 +134,7 @@ fn the_wrappers_still_answer_when_nothing_is_wrong() {
 
 #[test]
 fn a_fault_is_an_imperfect_failure() {
-    let measured: Imperfect<Vec<f64>, Fault, prismqueer::ScalarLoss> =
+    let measured: Imperfect<Vec<f64>, Fault, prismqueer::Reading> =
         ffi::eigenvalues(2, &[1.0]).into();
     assert!(matches!(
         measured,

@@ -7,7 +7,7 @@
 //! # Composition
 //!
 //! - [`KTQuestionShape`]
-//! - `prismqueer::chaos::ScalarChaos` (Discharge #7 `1350d60`)
+//! - `prismqueer::Reading`: the chaos, values under named rulers (was `ScalarChaos`)
 //!
 //! # Karl Tomm question typology (Tomm 1988)
 //!
@@ -16,7 +16,7 @@
 //! - `Strategic` — influence-oriented; observer-directive
 //! - `Reflexive` — self-observing; observer-recursive (K_3 stable orbit)
 
-use crate::chaos::ScalarChaos;
+use crate::ruler::Reading;
 
 /// Karl Tomm 1988 question typology per Mara Def §3.4.1.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -29,7 +29,7 @@ pub enum KTQuestionShape {
 
 impl KTQuestionShape {
     /// Compose the shape + Chaos → Question per Alex Move 3 pipeline.
-    pub fn compose(self, chaos: ScalarChaos) -> Question {
+    pub fn compose(self, chaos: Reading) -> Question {
         Question::new(self, chaos)
     }
 }
@@ -43,12 +43,12 @@ pub struct Question {
     /// The K-T question shape.
     pub shape: KTQuestionShape,
     /// The Chaos-residual that prioritizes this concrete question.
-    pub chaos: ScalarChaos,
+    pub chaos: Reading,
 }
 
 impl Question {
     /// Construct a Question from a shape + Chaos composition.
-    pub fn new(shape: KTQuestionShape, chaos: ScalarChaos) -> Self {
+    pub fn new(shape: KTQuestionShape, chaos: Reading) -> Self {
         Self { shape, chaos }
     }
 }
@@ -60,7 +60,7 @@ mod tests {
 
     #[test]
     fn question_composes_shape_and_chaos() {
-        let q = KTQuestionShape::Reflexive.compose(ScalarChaos::zero());
+        let q = KTQuestionShape::Reflexive.compose(Reading::zero());
         assert_eq!(q.shape, KTQuestionShape::Reflexive);
     }
 }
