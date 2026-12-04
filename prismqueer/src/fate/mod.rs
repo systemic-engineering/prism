@@ -1210,9 +1210,9 @@ mod tests {
     /// changing, not when an entropy crosses 1.0. Here the order at depth 0
     /// and depth 1 is the same (Fate, Abyss, Introject, ...; Abyss and
     /// Introject tie at depth 1 and keep declaration order) while the
-    /// entropy stays near log2 5: the fixed point dispatches Abyss at depth
-    /// 1. The entropy stop recursed on until Introject overtook Fate at
-    /// depth 9.
+    /// entropy stays near log2 5: the fixed point dispatches Abyss at the
+    /// second depth. The entropy stop recursed on until Introject overtook
+    /// Fate at depth 9.
     #[test]
     fn resolve_stops_at_the_fixed_point_of_the_order() {
         let mut fate = Fate::untrained();
