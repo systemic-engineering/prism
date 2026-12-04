@@ -359,8 +359,23 @@ impl<S: Clone + PartialEq> LawvereFixedPoint for StableFiber<S> {
 ///   require.
 pub mod examples {
     use super::*;
-    use crate::ScalarLoss;
+    use crate::{Dropped, Magnitude, NamedRuler};
     use std::convert::Infallible;
+
+    /// The ruler [`FluxConstraint`]'s transport magnitude is read under: its
+    /// strategy's shift, read as a number. A fixture made so commutators
+    /// don't vanish; nobody declared what the number is (standing-002).
+    pub const FLUX_STRATEGY: NamedRuler = NamedRuler::undeclared(
+        "bundle::examples::FluxConstraint: the strategy's shift, read as a transport magnitude",
+    );
+
+    /// The ruler [`PermBundle`]'s transport magnitude is read under: the
+    /// absolute value of the entry the permutation moved to position 0.
+    /// Unsigned (standing-002).
+    pub const PERM_FRONT: NamedRuler = NamedRuler::unsigned(
+        "bundle::examples::PermBundle",
+        "|the entry at position 0|, in the entry's own units",
+    );
 
     /// Minimal `Fiber` carrier with a 4-vector state.
     pub struct TestFiber;
@@ -404,7 +419,7 @@ pub mod examples {
 
     /// Full bundle carrier: cyclic gauge, state-dependent transport loss.
     ///
-    /// Loss is `|state[2]| + |state[3]|`. For `state = [0.0; 4]`
+    /// Loss is coordinates 2 and 3 where nonzero, located. For `state = [0.0; 4]`
     /// (Default), loss is zero — the commutator vanishes over Default
     /// state. Since `Cyclic<4>` is abelian, `A·B·state == B·A·state` for
     /// all strategies, so commutators over `TestBundle` always vanish
@@ -466,15 +481,17 @@ pub mod examples {
         }
     }
 
+    /// Keeps coordinates 0 and 1 and drops 2 and 3: the loss is the dropped
+    /// coordinates that held something, located (P4), never their mass.
     impl Transport for TestBundle {
-        type Holonomy = ScalarLoss;
-        fn transport(&self, state: &[f64; 4]) -> Imperfect<[f64; 4], Infallible, ScalarLoss> {
+        type Holonomy = Dropped<usize>;
+        fn transport(&self, state: &[f64; 4]) -> Imperfect<[f64; 4], Infallible, Dropped<usize>> {
             let compressed = [state[0], state[1], 0.0, 0.0];
-            let loss = state[2].abs() + state[3].abs();
-            if loss == 0.0 {
+            let dropped: Vec<usize> = (2..4).filter(|&i| state[i] != 0.0).collect();
+            if dropped.is_empty() {
                 Imperfect::success(compressed)
             } else {
-                Imperfect::partial(compressed, ScalarLoss::new(loss))
+                Imperfect::partial(compressed, Dropped::new(dropped))
             }
         }
     }
@@ -550,13 +567,13 @@ pub mod examples {
     }
 
     impl Transport for FluxConstraint {
-        type Holonomy = ScalarLoss;
-        fn transport(&self, state: &[f64; 4]) -> Imperfect<[f64; 4], Infallible, ScalarLoss> {
+        type Holonomy = Magnitude;
+        fn transport(&self, state: &[f64; 4]) -> Imperfect<[f64; 4], Infallible, Magnitude> {
             let strategy_loss = self.strategy.value() as f64;
             if strategy_loss == 0.0 {
                 Imperfect::success(*state)
             } else {
-                Imperfect::partial(*state, ScalarLoss::new(strategy_loss))
+                Imperfect::partial(*state, Magnitude::one(strategy_loss, FLUX_STRATEGY))
             }
         }
     }
@@ -700,8 +717,8 @@ pub mod examples {
     }
 
     impl Transport for PermBundle {
-        type Holonomy = ScalarLoss;
-        fn transport(&self, state: &[i32; 3]) -> Imperfect<[i32; 3], Infallible, ScalarLoss> {
+        type Holonomy = Magnitude;
+        fn transport(&self, state: &[i32; 3]) -> Imperfect<[i32; 3], Infallible, Magnitude> {
             // Loss = |state[0]| as f64. Permutation-sensitive by
             // construction: whichever value ended up in position 0
             // determines the loss. This makes commutator non-vanishing
@@ -711,7 +728,7 @@ pub mod examples {
             if loss == 0.0 {
                 Imperfect::success(*state)
             } else {
-                Imperfect::partial(*state, ScalarLoss::new(loss))
+                Imperfect::partial(*state, Magnitude::one(loss, PERM_FRONT))
             }
         }
     }
@@ -728,7 +745,7 @@ pub mod examples {
 mod tests {
     use super::examples::*;
     use super::*;
-    use crate::ScalarLoss;
+    use crate::{Dropped, Magnitude};
 
     // Local wrapper so existing tests keep their call-sites unchanged.
     fn make_bundle(strategy_shift: u8, kernel: bool) -> TestBundle {
@@ -794,7 +811,7 @@ mod tests {
         assert_eq!(b.transport(&[0, 5, -7]), Imperfect::success([0, 5, -7]));
         assert_eq!(
             b.transport(&[-2, 5, -7]),
-            Imperfect::partial([-2, 5, -7], ScalarLoss::new(2.0))
+            Imperfect::partial([-2, 5, -7], Magnitude::one(2.0, PERM_FRONT))
         );
     }
 
@@ -929,7 +946,7 @@ mod tests {
         let state = [1.0, 2.0, 3.0, 4.0];
         assert_eq!(
             b.transport(&state),
-            Imperfect::partial([1.0, 2.0, 0.0, 0.0], ScalarLoss::new(7.0))
+            Imperfect::partial([1.0, 2.0, 0.0, 0.0], Dropped::new([2, 3]))
         );
     }
 
@@ -943,7 +960,7 @@ mod tests {
 
     #[test]
     fn transport_holonomy_is_a_metric() {
-        // The holonomy carrier (ScalarLoss) satisfies the Metric supertrait.
+        // The holonomy carrier (Dropped<usize>) satisfies the Metric supertrait.
         // This is what Gap 4 enforces at the type level. Witness it explicitly.
         fn requires_metric<T: Transport>(_b: &T)
         where

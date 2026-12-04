@@ -13,8 +13,8 @@
 #![cfg(feature = "bundle")]
 
 use prismqueer::{
-    Bundle, Closure, Connection, Cyclic, Fiber, Gauge, GroupStructure, IdentityPrism,
-    LawvereFixedPoint, Prism, ScalarLoss, StableFiber, Transport,
+    Bundle, Closure, Connection, Cyclic, Dropped, Fiber, Gauge, GroupStructure, IdentityPrism,
+    LawvereFixedPoint, Prism, StableFiber, Transport,
 };
 use std::convert::Infallible;
 use terni::Imperfect;
@@ -53,19 +53,22 @@ impl Gauge for Spectral {
 }
 
 impl Transport for Spectral {
-    type Holonomy = ScalarLoss;
-    fn transport(&self, state: &[f64; 16]) -> Imperfect<[f64; 16], Infallible, ScalarLoss> {
-        // Compress: keep first 8, zero last 8
+    type Holonomy = Dropped<usize>;
+    fn transport(&self, state: &[f64; 16]) -> Imperfect<[f64; 16], Infallible, Dropped<usize>> {
+        // Compress: keep first 8, zero last 8; the loss is the dropped
+        // dimensions that held something, located.
         let mut compressed = *state;
-        let mut loss = 0.0;
-        for x in &mut compressed[8..16] {
-            loss += x.abs();
+        let mut dropped = Vec::new();
+        for (i, x) in compressed.iter_mut().enumerate().skip(8) {
+            if *x != 0.0 {
+                dropped.push(i);
+            }
             *x = 0.0;
         }
-        if loss == 0.0 {
+        if dropped.is_empty() {
             Imperfect::Success(compressed)
         } else {
-            Imperfect::Partial(compressed, ScalarLoss::new(loss))
+            Imperfect::Partial(compressed, Dropped::new(dropped))
         }
     }
 }
@@ -114,7 +117,7 @@ fn transport_with_nonzero_state_returns_partial() {
     state[15] = 3.0;
     let result = s.transport(&state);
     match result {
-        Imperfect::Partial(_, loss) => assert_eq!(loss.as_f64(), 8.0),
+        Imperfect::Partial(_, loss) => assert_eq!(loss, Dropped::new([10, 15])),
         _ => panic!("expected Partial for nonzero upper half"),
     }
 }

@@ -85,8 +85,12 @@ where
 // terni 0.8: `distance_to` returns a `Measured { value, ruler }`. The
 // commutator magnitude is a Holonomy (the pillars combine it as a loss), so
 // the blanket impl asks for a Holonomy whose distances are valued in itself
-// and reads the value. The ruler it drops is `scalar_loss::Unnamed` for every
-// Holonomy today: a rule-1 breach (standing-002), retired with `ScalarLoss`.
+// and reads the value. What it leaves is the comparison's name, and that is
+// fixed by the Holonomy's type (`holonomy::AbsoluteDifference` for a
+// `Magnitude`, `holonomy::SymmetricDifference` for `Dropped`); the value
+// names its own ruler: a `Magnitude`'s readings each carry their
+// `NamedRuler`, and a located difference is no number. Nothing is dropped
+// (standing-002, rule 1).
 impl<T> FluxThread for T
 where
     T: Transport,

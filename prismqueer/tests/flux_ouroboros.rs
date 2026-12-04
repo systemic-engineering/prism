@@ -33,10 +33,10 @@
 
 use num_rational::BigRational;
 use prismqueer::algedonic::{Enclosure, Membership, Region};
-use prismqueer::bundle::examples::{FluxConstraint, Perm3, PermBundle, TestBundle};
+use prismqueer::bundle::examples::{FluxConstraint, Perm3, PermBundle, TestBundle, FLUX_STRATEGY};
 use prismqueer::bundle::GroupStructure;
 use prismqueer::flux::prelude::*;
-use prismqueer::{Loss, Metric, ScalarLoss};
+use prismqueer::{Loss, Magnitude, Metric, NamedRuler};
 
 /// A float, exactly: the dyadic rational it is.
 fn rational(x: f64) -> BigRational {
@@ -47,8 +47,29 @@ fn rational(x: f64) -> BigRational {
 /// commutators are differences of small integers, so the float is the
 /// value, and the point enclosure is certified. A float from a computation
 /// that rounds would need its instrument's error bound instead.
-fn exactly(m: ScalarLoss) -> Enclosure {
-    Enclosure::exact(rational(m.as_f64()))
+fn exactly(m: Magnitude) -> Enclosure {
+    Enclosure::exact(rational(value(&m)))
+}
+
+/// The one value a magnitude reads, under whichever ruler it names; no
+/// reading is zero on every ruler.
+fn value(m: &Magnitude) -> f64 {
+    if m.is_zero() {
+        return 0.0;
+    }
+    let mut readings = m.readings().iter();
+    match (readings.next(), readings.next()) {
+        (Some((v, _)), None) => *v,
+        _ => panic!("one reading expected, got {m:?}"),
+    }
+}
+
+/// The ruler of the windows' fixture magnitudes: stand-ins nobody declared
+/// a unit for (standing-002: listed, never made up).
+const FIXTURE: NamedRuler = NamedRuler::undeclared("flux_ouroboros: a window fixture's magnitude");
+
+fn fixture(v: f64) -> Magnitude {
+    Magnitude::one(v, FIXTURE)
 }
 
 // ──────────────────────────────────────────────────────────────────
@@ -137,7 +158,7 @@ fn commutator_self_annihilates_over_liquid_bundle() {
 // ──────────────────────────────────────────────────────────────────
 
 #[test]
-/// The `ScalarLoss` returned by `commutator_magnitude` reports itself as
+/// The `Magnitude` returned by `commutator_magnitude` reports itself as
 /// non-negative via the `Metric` axiom.
 fn commutator_magnitude_is_non_negative() {
     let state = [1.0, 2.0, 3.0, 4.0];
@@ -227,7 +248,11 @@ fn commutator_norm_is_the_magnitude_at_the_default_state() {
     let a = FluxConstraint::with_strategy(0);
     let b = FluxConstraint::with_strategy(2);
     let norm = commutator_norm(&a, &b);
-    assert_eq!(norm, ScalarLoss::new(2.0), "|0 - 2| at [0.0; 4]");
+    assert_eq!(
+        norm,
+        Magnitude::one(2.0, FLUX_STRATEGY),
+        "|0 - 2| at [0.0; 4]"
+    );
     assert_eq!(norm, FluxThread::commutator_magnitude(&a, &b, &[0.0; 4]));
 }
 
@@ -246,8 +271,8 @@ fn liquid_bundle_commutator_matches_scalar_loss_computation() {
     let b = FluxConstraint::with_strategy(5); // reduces to 1
     let state = [1.0, 2.0, 3.0, 4.0];
     let m = FluxThread::commutator_magnitude(&a, &b, &state);
-    let expected = ScalarLoss::new(2.0)
-        .distance_to(&ScalarLoss::new(1.0))
+    let expected = Magnitude::one(2.0, FLUX_STRATEGY)
+        .distance_to(&Magnitude::one(1.0, FLUX_STRATEGY))
         .value;
     assert_eq!(m, expected, "got {m:?}, expected {expected:?}");
     assert!(!m.is_zero(), "expected non-vanishing commutator; got {m:?}");
@@ -377,23 +402,23 @@ fn pillar_cross_reads_a_vanished_commutator_as_zero() {
 
 /// The window's ruler for these fixtures: named by the test, chooser the
 /// test. `theta` rides with every reading; viability never compares to it.
-fn window(theta: f64, omega: usize) -> pillar::ViabilityRuler<ScalarLoss> {
+fn window(theta: f64, omega: usize) -> pillar::ViabilityRuler<Magnitude> {
     pillar::ViabilityRuler {
         name: "flux_ouroboros.window",
-        theta: ScalarLoss::new(theta),
+        theta: fixture(theta),
         omega,
         chooser: Some("flux_ouroboros.rs"),
     }
 }
 
 /// The values read, in order, after checking each names `ruler`.
-fn read(v: &pillar::Viability<ScalarLoss>, ruler: &pillar::ViabilityRuler<ScalarLoss>) -> Vec<f64> {
+fn read(v: &pillar::Viability<Magnitude>, ruler: &pillar::ViabilityRuler<Magnitude>) -> Vec<f64> {
     match v {
         pillar::Viability::Read { readings, .. } => readings
             .iter()
             .map(|(m, r)| {
                 assert_eq!(r, ruler, "a reading under another ruler");
-                m.as_f64()
+                value(m)
             })
             .collect(),
         other => panic!("expected readings, got {other:?}"),
@@ -402,8 +427,8 @@ fn read(v: &pillar::Viability<ScalarLoss>, ruler: &pillar::ViabilityRuler<Scalar
 
 /// This test's own judgement, made here and nowhere in flux, under the
 /// declared ruler: the window's values summed, strictly above `theta`.
-fn judged_above(values: &[f64], ruler: &pillar::ViabilityRuler<ScalarLoss>) -> bool {
-    values.iter().sum::<f64>() > ruler.theta.as_f64()
+fn judged_above(values: &[f64], ruler: &pillar::ViabilityRuler<Magnitude>) -> bool {
+    values.iter().sum::<f64>() > value(&ruler.theta)
 }
 
 #[test]
@@ -639,11 +664,7 @@ fn perm_bundle_pillar_cross_in_on_non_commuting_pair() {
 #[test]
 /// viability_of_magnitudes keeps one reading per magnitude in the window.
 fn viability_of_magnitudes_keeps_each_magnitude() {
-    let history = vec![
-        ScalarLoss::new(3.0),
-        ScalarLoss::new(3.0),
-        ScalarLoss::new(3.0),
-    ];
+    let history = vec![fixture(3.0), fixture(3.0), fixture(3.0)];
     let ruler = window(5.0, 3);
     let v = pillar::viability_of_magnitudes(&history, &ruler);
     let values = read(&v, &ruler);
@@ -655,11 +676,7 @@ fn viability_of_magnitudes_keeps_each_magnitude() {
 /// A quiet window is read as it is; the judgement below theta is the
 /// test's.
 fn viability_of_magnitudes_reads_a_quiet_window() {
-    let history = vec![
-        ScalarLoss::new(1.0),
-        ScalarLoss::new(1.0),
-        ScalarLoss::new(1.0),
-    ];
+    let history = vec![fixture(1.0), fixture(1.0), fixture(1.0)];
     let ruler = window(10.0, 3);
     let values = read(&pillar::viability_of_magnitudes(&history, &ruler), &ruler);
     assert_eq!(values, vec![1.0, 1.0, 1.0]);
@@ -670,7 +687,7 @@ fn viability_of_magnitudes_reads_a_quiet_window() {
 /// viability_of_magnitudes is not run when the history is shorter than the
 /// window.
 fn viability_of_magnitudes_not_run_when_short() {
-    let history = vec![ScalarLoss::new(3.0), ScalarLoss::new(3.0)];
+    let history = vec![fixture(3.0), fixture(3.0)];
     let v = pillar::viability_of_magnitudes(&history, &window(1.0, 5));
     assert_eq!(v, pillar::Viability::NotRun { have: 2, omega: 5 });
 }
@@ -782,7 +799,7 @@ fn algedonic_one_ulp_above_the_threshold_is_not_a_pass() {
 #[test]
 /// Zero is a reading, not the absence of one: certified Out of (1, ∞).
 fn cross_reads_zero_as_a_value() {
-    let verdict = pillar::cross(&exactly(ScalarLoss::zero()), &Region::above(rational(1.0)));
+    let verdict = pillar::cross(&exactly(Magnitude::zero()), &Region::above(rational(1.0)));
     assert!(matches!(verdict, Membership::Out(_)), "got {verdict:?}");
 }
 
@@ -807,11 +824,11 @@ fn cross_out_below_threshold_but_nonzero() {
 /// 5 / 2 = 2.
 fn viability_of_magnitudes_uses_last_omega_entries() {
     let history = vec![
-        ScalarLoss::new(100.0), // outside the window
-        ScalarLoss::new(100.0),
-        ScalarLoss::new(100.0),
-        ScalarLoss::new(1.0), // window[0]
-        ScalarLoss::new(1.0), // window[1]
+        fixture(100.0), // outside the window
+        fixture(100.0),
+        fixture(100.0),
+        fixture(1.0), // window[0]
+        fixture(1.0), // window[1]
     ];
     let ruler = window(2.0, 2);
     let v = pillar::viability_of_magnitudes(&history, &ruler);

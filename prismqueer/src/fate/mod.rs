@@ -558,12 +558,15 @@ impl crate::Gauge for Fate {
     }
 }
 
+/// Fate's transport loses dimensions: the loss is the dimensions whose value
+/// the kernel did not keep, located (P4, standing-002 rule 1), never their
+/// summed mass.
 impl crate::Transport for Fate {
-    type Holonomy = crate::ScalarLoss;
+    type Holonomy = crate::Dropped<usize>;
     fn transport(
         &self,
         state: &[f64; FEATURE_DIM],
-    ) -> crate::Imperfect<[f64; FEATURE_DIM], std::convert::Infallible, crate::ScalarLoss> {
+    ) -> crate::Imperfect<[f64; FEATURE_DIM], std::convert::Infallible, crate::Dropped<usize>> {
         #[cfg(feature = "lapack")]
         {
             self.transport_fortran(state)
@@ -587,23 +590,23 @@ impl Fate {
     fn transport_rust(
         &self,
         state: &[f64; FEATURE_DIM],
-    ) -> crate::Imperfect<[f64; FEATURE_DIM], std::convert::Infallible, crate::ScalarLoss> {
+    ) -> crate::Imperfect<[f64; FEATURE_DIM], std::convert::Infallible, crate::Dropped<usize>> {
         let spec = &self.kernel_spec;
         let mut compressed = [0.0f64; FEATURE_DIM];
-        let mut loss = 0.0f64;
+        let mut dropped = Vec::new();
 
         for i in 0..FEATURE_DIM {
             if spec.dimensions.contains(&i) {
                 compressed[i] = state[i];
-            } else {
-                loss += state[i].abs();
+            } else if state[i] != 0.0 {
+                dropped.push(i);
             }
         }
 
-        if loss == 0.0 {
+        if dropped.is_empty() {
             crate::Imperfect::Success(compressed)
         } else {
-            crate::Imperfect::Partial(compressed, crate::ScalarLoss::new(loss))
+            crate::Imperfect::Partial(compressed, crate::Dropped::new(dropped))
         }
     }
 
@@ -618,7 +621,7 @@ impl Fate {
     fn transport_fortran(
         &self,
         state: &[f64; FEATURE_DIM],
-    ) -> crate::Imperfect<[f64; FEATURE_DIM], std::convert::Infallible, crate::ScalarLoss> {
+    ) -> crate::Imperfect<[f64; FEATURE_DIM], std::convert::Infallible, crate::Dropped<usize>> {
         let projection = self.kernel_spec.projection_matrix(FEATURE_DIM);
         let state_slice: &[f64] = state;
 
@@ -628,24 +631,27 @@ impl Fate {
             .expect("FEATURE_DIM-shaped by construction")
         {
             Some(result) => {
-                // Compute loss: sum of absolute values of zeroed dimensions
-                let mut loss = 0.0f64;
+                // The loss: every dimension the projection moved, located.
                 let mut compressed = [0.0f64; FEATURE_DIM];
+                let mut dropped = Vec::new();
                 for i in 0..FEATURE_DIM {
                     compressed[i] = result[i];
-                    loss += (state[i] - result[i]).abs();
+                    if state[i] != result[i] {
+                        dropped.push(i);
+                    }
                 }
-                if loss == 0.0 {
+                if dropped.is_empty() {
                     crate::Imperfect::Success(compressed)
                 } else {
-                    crate::Imperfect::Partial(compressed, crate::ScalarLoss::new(loss))
+                    crate::Imperfect::Partial(compressed, crate::Dropped::new(dropped))
                 }
             }
             None => {
-                // Projection produced zero vector — total loss
+                // The projection produced the zero vector: every dimension
+                // that held something was dropped, each located.
                 crate::Imperfect::Partial(
                     [0.0f64; FEATURE_DIM],
-                    crate::ScalarLoss::new(state.iter().map(|x| x.abs()).sum()),
+                    crate::Dropped::new((0..FEATURE_DIM).filter(|&i| state[i] != 0.0)),
                 )
             }
         }
@@ -1154,8 +1160,8 @@ mod tests {
         for i in 4..FEATURE_DIM {
             assert_eq!(compressed[i], 0.0);
         }
-        // Loss = sum of |5| + |6| + ... + |16| = 5+6+7+8+9+10+11+12+13+14+15+16 = 126
-        assert!((loss.as_f64() - 126.0).abs() < 1e-10);
+        // The loss is dimensions 4..16, located (it read their mass, 126).
+        assert_eq!(loss, crate::Dropped::new(4..FEATURE_DIM));
     }
 
     #[test]
@@ -1249,9 +1255,11 @@ mod tests {
             result_wide.is_partial(),
             "expected Partial: {result_wide:?}"
         );
+        // The narrower spec drops every dimension the wider one drops, and more.
+        let (narrow, wide) = (result_narrow.loss(), result_wide.loss());
         assert!(
-            result_narrow.loss().as_f64() > result_wide.loss().as_f64(),
-            "narrower spec should have more loss"
+            wide.items().is_subset(narrow.items()) && narrow != wide,
+            "narrower spec should drop more: {narrow:?} vs {wide:?}"
         );
     }
 
@@ -1626,7 +1634,7 @@ mod tests {
 
     /// The Rust path, called directly (coverage builds `lapack`, where
     /// `transport` dispatches to Fortran): the kernel's dimensions pass, the
-    /// rest are charged by absolute value; a state inside the kernel is a
+    /// rest that held something are dropped, located; a state inside the kernel is a
     /// Success. It agrees with the path `transport` takes.
     #[test]
     fn transport_rust_keeps_the_kernel_and_charges_the_rest() {
@@ -1640,7 +1648,7 @@ mod tests {
         let state: Features = std::array::from_fn(|i| -((i + 1) as f64));
         let r = fate.transport_rust(&state);
         assert!(r.is_partial(), "{r:?}");
-        assert_eq!(r.loss().as_f64(), 126.0);
+        assert_eq!(r.loss(), crate::Dropped::new(4..FEATURE_DIM));
         assert_eq!(r, fate.transport(&state));
         let c = r.ok().expect("a Partial carries its value");
         assert_eq!(c[..4], [-1.0, -2.0, -3.0, -4.0]);
@@ -1657,7 +1665,7 @@ mod tests {
     /// it is the loss.
     #[cfg(feature = "lapack")]
     #[test]
-    fn transport_fortran_inside_is_success_and_orthogonal_is_total_loss() {
+    fn transport_fortran_inside_is_success_and_orthogonal_drops_its_dims() {
         let fate = Fate::untrained();
         let inside: Features = std::array::from_fn(|i| {
             if feature::ACTIVE.contains(&i) {
@@ -1676,7 +1684,10 @@ mod tests {
         outside[feature::DARK[1]] = 0.5;
         assert_eq!(
             fate.transport_fortran(&outside),
-            crate::Imperfect::Partial([0.0; FEATURE_DIM], crate::ScalarLoss::new(3.5))
+            crate::Imperfect::Partial(
+                [0.0; FEATURE_DIM],
+                crate::Dropped::new([feature::DARK[0], feature::DARK[1]])
+            )
         );
     }
 
