@@ -73,6 +73,17 @@ mod tests {
         assert_eq!(obs.chaos, Some(ScalarChaos::new(1.5)));
     }
 
+    /// standing-002 rule 1: a measured chaos is a reading under a named
+    /// ruler, never a bare number.
+    #[test]
+    fn measured_chaos_is_a_reading_under_a_named_ruler() {
+        fn of<C>(_: &Option<C>) -> &'static str {
+            std::any::type_name::<C>()
+        }
+        let obs: Observation<&[u8]> = Observation::new(vec![], None);
+        assert_eq!(of(&obs.chaos), std::any::type_name::<crate::Reading>());
+    }
+
     #[test]
     fn observation_assert_model_composes_to_assertion_per_alex_move_2() {
         let obs: Observation<&[u8]> = Observation::new(vec![Crystal::new(b"c")], None);

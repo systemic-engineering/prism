@@ -225,7 +225,7 @@ fn loss_laws_hold_except_known_violations() {
     for line in &v {
         eprintln!("{line}");
     }
-    let mut expected: BTreeSet<String> = BTreeSet::new();
-    expected.insert("ScalarLoss: not associative".into());
+    // ScalarLoss is retired (standing-002, P4): no known violation is left.
+    let expected: BTreeSet<String> = BTreeSet::new();
     assert_eq!(kinds(&v), expected);
 }
