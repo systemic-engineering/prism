@@ -1680,6 +1680,16 @@ mod tests {
         );
     }
 
+    /// P4 (standing-002): Fate's transport loses dimensions, located, never
+    /// their summed mass.
+    #[test]
+    fn fate_transport_loss_is_the_located_dropped_dims() {
+        assert_eq!(
+            std::any::type_name::<<Fate as crate::Transport>::Holonomy>(),
+            std::any::type_name::<crate::Dropped<usize>>()
+        );
+    }
+
     /// A manifold whose active diagonal is the Casimir eigenvalues and whose
     /// dark part is zero is observed without loss: the pipeline's focus is a
     /// Success carrying those eigenvalues.

@@ -892,6 +892,29 @@ mod tests {
         }
     }
 
+    /// P4 (standing-002): a transport that drops coordinates loses them,
+    /// located, never their summed mass.
+    #[test]
+    fn test_bundle_transport_loss_is_the_located_dropped_dims() {
+        assert_eq!(
+            std::any::type_name::<<TestBundle as Transport>::Holonomy>(),
+            std::any::type_name::<crate::Dropped<usize>>()
+        );
+    }
+
+    /// The fixtures' magnitudes name their ruler (rule 1).
+    #[test]
+    fn flux_and_perm_holonomies_are_magnitudes_under_named_rulers() {
+        assert_eq!(
+            std::any::type_name::<<FluxConstraint as Transport>::Holonomy>(),
+            std::any::type_name::<crate::Magnitude>()
+        );
+        assert_eq!(
+            std::any::type_name::<<PermBundle as Transport>::Holonomy>(),
+            std::any::type_name::<crate::Magnitude>()
+        );
+    }
+
     #[test]
     fn transport_returns_partial() {
         let b = make_bundle(3, true);

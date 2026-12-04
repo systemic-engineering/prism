@@ -49,7 +49,9 @@ pub mod luminosity;
 // The navigation floor: K3 (max, min) over Membership, K3-Datalog over
 // hyperedges; an unexplored edge reads maybe (prism-025 Addendum item 1;
 // Mara 052e5a13 §2). No feature, no float.
+pub mod holonomy;
 pub mod navigation;
+pub mod ruler;
 pub mod scalar_loss;
 pub mod substrate_ref;
 pub mod trace;
@@ -209,6 +211,7 @@ pub use bundle::{
 
 pub use beam::{Beam, Operation, Optic, OpticLoss, Unmatched};
 pub use coincidence::{coincidence_hash, Detector, HashPrism};
+pub use holonomy::{AbsoluteDifference, Dropped, Magnitude, SymmetricDifference};
 /// Re-export the `declaration!{}` function-like proc-macro — the
 /// `@code/rust/macro.shim_type` reception entry point (T23, per
 /// `mirror/shards/code/rust/macro.mirror` and
@@ -226,6 +229,7 @@ pub use prismqueer_projections::Lambda as DeriveLambda;
 /// Rust resolves these without collision. The `DerivePrism` alias is provided
 /// for explicit disambiguation when needed.
 pub use prismqueer_projections::Prism as DerivePrism;
+pub use ruler::{NamedRuler, Reading};
 pub use scalar_loss::{ScalarLoss, Unnamed};
 pub use substrate_ref::Ref;
 pub use terni::{Diagnostic, Imperfect, Loss, Metric, PropertyVerdict, Transparency};
