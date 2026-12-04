@@ -7,7 +7,7 @@
 mod reduce;
 mod typed;
 
-pub use reduce::{reduce_bounded, ReductionError, ReductionLoss};
+pub use reduce::{reduce_bounded, Budget, ReductionError, ReductionLoss};
 pub use typed::{Composed, LambdaFn};
 
 use crate::merkle::MerkleTree;
@@ -283,7 +283,7 @@ mod tests {
         let arg = Lambda::bind(Oid::hash(&Scope::public(), b"hello"));
         let app = Lambda::apply(id, arg.clone());
 
-        let result = reduce_bounded(app, 10);
+        let result = reduce_bounded(app, Budget::unsigned(10));
         assert!(result.is_ok());
         // Should reduce to just the argument
         assert_eq!(result.ok(), Some(arg));
@@ -385,7 +385,7 @@ mod tests {
         );
         let big_omega = Lambda::apply(omega.clone(), omega);
 
-        let result = reduce_bounded(big_omega, 100);
+        let result = reduce_bounded(big_omega, Budget::unsigned(100));
         assert!(result.is_err());
     }
 
@@ -402,7 +402,7 @@ mod tests {
 
         let arg = Lambda::bind(Oid::hash(&Scope::public(), b"hello"));
         let app = Lambda::apply(composed, arg);
-        let result = reduce_bounded(app, 100);
+        let result = reduce_bounded(app, Budget::unsigned(100));
         assert!(result.is_ok());
     }
 
@@ -424,7 +424,7 @@ mod tests {
     fn normal_form_is_success_with_zero_steps() {
         // A Bind is already in normal form — reduce should return Success
         let term = Lambda::<String>::bind(Oid::hash(&Scope::public(), b"x"));
-        let result = reduce_bounded(term.clone(), 10);
+        let result = reduce_bounded(term.clone(), Budget::unsigned(10));
         match result {
             terni::Imperfect::Success(v) => assert_eq!(v, term),
             _ => panic!("expected Success for normal form"),

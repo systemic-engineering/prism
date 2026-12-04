@@ -32,7 +32,7 @@ pub mod ranking;
 pub mod runtime;
 pub mod strategy;
 pub mod weights;
-pub use manifold::{ManifoldLoss, ManifoldState};
+pub use manifold::{ManifoldLoss, ManifoldState, ZeroBand, MANIFOLD_ZERO_BAND};
 pub use ranking::{
     order, Candidate, Direction, OrderRuler, Ranking, Refused, TieBreak, ORDER_RULER,
 };

@@ -66,10 +66,40 @@ pub fn manifold_diagonal(state: &ManifoldState) -> [f64; FEATURE_DIM] {
 // ManifoldLoss
 // ---------------------------------------------------------------------------
 
+/// The band below which a coupling's change reads as zero: a ruler
+/// (standing-002, rule 1: "the threshold below which a value counts as
+/// zero"), named, with who chose it, never hidden inside `is_zero`.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ZeroBand {
+    /// The band's name.
+    pub name: &'static str,
+    /// An entry with `|v| < width` reads as zero.
+    pub width: f64,
+    /// Who chose `width`. `None`: not recorded.
+    pub chooser: Option<&'static str>,
+    /// The band's standing.
+    pub note: &'static str,
+}
+
+/// The band [`ManifoldLoss::is_zero`] reads under. Nobody signed it.
+pub const MANIFOLD_ZERO_BAND: ZeroBand = ZeroBand {
+    name: "fate.manifold.zero-band",
+    width: 1e-12,
+    chooser: None,
+    note: "unsigned (standing-002), chooser: not recorded; it was the literal 1e-12 in is_zero",
+};
+
 /// Element-wise difference between two ManifoldStates — curvature tensor.
 ///
 /// Measures how much the connection geometry shifted between two spectral
-/// states. Implements `Loss` so it can be accumulated in Prism beams.
+/// states. Implements `Loss` so it can be accumulated in Prism beams. It
+/// reads as zero under [`MANIFOLD_ZERO_BAND`] ([`ManifoldLoss::zero_band`]).
+///
+/// **Open (P6, a design question for Alex):** `combine` adds the two deltas.
+/// For displacements that is composition (`between(a, b) + between(b, c) =
+/// between(a, c)`), not a netting of readings under two rulers, but it is
+/// the adding the loss law forbids. A list of deltas would keep each step
+/// and lose the telescoping. Not forced either way here.
 #[derive(Clone, Debug)]
 pub struct ManifoldLoss {
     pub delta: [[f64; FEATURE_DIM]; FEATURE_DIM],
@@ -96,6 +126,11 @@ impl ManifoldLoss {
             .map(|&v| v * v)
             .sum();
         sum_sq.sqrt()
+    }
+
+    /// The band this loss reads as zero under.
+    pub fn zero_band(&self) -> ZeroBand {
+        MANIFOLD_ZERO_BAND
     }
 
     /// Sum of delta[i][i] for active dimensions (0–5).
@@ -134,7 +169,7 @@ impl Loss for ManifoldLoss {
         self.delta
             .iter()
             .flat_map(|row| row.iter())
-            .all(|&v| v.abs() < 1e-12)
+            .all(|&v| v.abs() < MANIFOLD_ZERO_BAND.width)
     }
 
     fn combine(self, other: Self) -> Self {
@@ -155,6 +190,23 @@ impl Loss for ManifoldLoss {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// P5 (standing-002): is_zero reads under the named band, and every loss
+    /// says which: half the width is zero, the width itself is not.
+    #[test]
+    fn is_zero_reads_under_the_named_band() {
+        let at = |v: f64| {
+            let mut l = ManifoldLoss::zero();
+            l.delta[3][5] = v;
+            l
+        };
+        let band = ManifoldLoss::zero().zero_band();
+        assert_eq!(band, MANIFOLD_ZERO_BAND);
+        assert_eq!(band.chooser, None, "nobody signed it");
+        assert!(at(band.width / 2.0).is_zero());
+        assert!(!at(band.width).is_zero());
+        assert!(!at(-band.width).is_zero());
+    }
 
     #[test]
     fn manifold_zero_is_all_zeros() {

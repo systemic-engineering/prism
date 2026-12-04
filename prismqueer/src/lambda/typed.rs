@@ -83,7 +83,7 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::lambda::ReductionLoss;
+    use crate::lambda::{Budget, ReductionLoss};
 
     // -- Test types: a three-phase pipeline with typed stages --
 
@@ -130,10 +130,7 @@ mod tests {
         fn reduce(self, _input: ParsedAst) -> Imperfect<ResolvedAst, String, ReductionLoss> {
             Imperfect::Failure(
                 "resolve failed".into(),
-                ReductionLoss {
-                    steps: 1,
-                    budget_remaining: 0,
-                },
+                ReductionLoss::one(1, Budget::unsigned(1)),
             )
         }
     }
@@ -147,10 +144,7 @@ mod tests {
         fn reduce(self, input: SourceText) -> Imperfect<ParsedAst, String, ReductionLoss> {
             Imperfect::Partial(
                 ParsedAst(format!("partial({})", input.0)),
-                ReductionLoss {
-                    steps: 2,
-                    budget_remaining: 8,
-                },
+                ReductionLoss::one(2, Budget::unsigned(10)),
             )
         }
     }
@@ -200,10 +194,7 @@ mod tests {
             fn reduce(self, input: ParsedAst) -> Imperfect<ResolvedAst, String, ReductionLoss> {
                 Imperfect::Partial(
                     ResolvedAst(format!("resolved({})", input.0)),
-                    ReductionLoss {
-                        steps: 3,
-                        budget_remaining: 7,
-                    },
+                    ReductionLoss::one(3, Budget::unsigned(10)),
                 )
             }
         }
@@ -211,11 +202,11 @@ mod tests {
         let pipeline = TestPartialParse.then(PartialResolve);
         let result = pipeline.reduce(SourceText("x".into()));
         assert!(result.is_partial());
-        // Loss should be combined: steps 2 + 3 = 5
+        // The losses are joined, never added (it read 2 + 3 = 5 steps).
         match result {
             Imperfect::Partial(_, loss) => {
-                assert_eq!(loss.steps, 5);
-                assert_eq!(loss.budget_remaining, 7); // min(8, 7)
+                assert_eq!(loss.iter().map(|(s, _)| *s).collect::<Vec<_>>(), vec![2, 3]);
+                assert_eq!(loss.sum_under(&Budget::unsigned(10)), Some(5));
             }
             other => panic!("expected Partial, got {:?}", other),
         }
@@ -229,8 +220,13 @@ mod tests {
         match result {
             Imperfect::Failure(msg, loss) => {
                 assert_eq!(msg, "resolve failed");
-                assert_eq!(loss.steps, 3); // 2 + 1
-                assert_eq!(loss.budget_remaining, 0); // min(8, 0)
+                // joined: 2 under a budget of 10, 1 under a budget of 1
+                // (it read 2 + 1 = 3 steps and min(8, 0) left)
+                assert_eq!(
+                    loss,
+                    ReductionLoss::one(2, Budget::unsigned(10))
+                        .combine(ReductionLoss::one(1, Budget::unsigned(1)))
+                );
             }
             other => panic!("expected Failure, got {:?}", other),
         }

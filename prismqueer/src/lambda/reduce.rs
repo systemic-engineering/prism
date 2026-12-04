@@ -4,7 +4,7 @@
 //! Success (normal form reached, zero steps), Partial (normal form reached
 //! after steps), Failure (budget exhausted or stuck).
 
-use terni::{Imperfect, Loss};
+use terni::{Imperfect, Readings};
 
 use crate::oid::{Oid, Scope};
 
@@ -64,42 +64,11 @@ impl Budget {
 // ReductionLoss
 // ---------------------------------------------------------------------------
 
-/// The [`Loss`] type emitted by [`reduce_bounded`]. Records the work
-/// done and the budget left over.
-#[derive(Clone, Debug, PartialEq, Default)]
-pub struct ReductionLoss {
-    /// How many beta-reduction steps were taken.
-    pub steps: usize,
-    /// How much of the budget remained when reduction finished.
-    pub budget_remaining: usize,
-}
-
-impl Loss for ReductionLoss {
-    fn zero() -> Self {
-        ReductionLoss {
-            steps: 0,
-            budget_remaining: usize::MAX,
-        }
-    }
-
-    fn total() -> Self {
-        ReductionLoss {
-            steps: usize::MAX,
-            budget_remaining: 0,
-        }
-    }
-
-    fn is_zero(&self) -> bool {
-        self.steps == 0
-    }
-
-    fn combine(self, other: Self) -> Self {
-        ReductionLoss {
-            steps: self.steps.saturating_add(other.steps),
-            budget_remaining: self.budget_remaining.min(other.budget_remaining),
-        }
-    }
-}
+/// The [`Loss`](terni::Loss) emitted by [`reduce_bounded`]: the steps
+/// taken, read under the [`Budget`] they were counted against. `combine`
+/// joins readings and never adds steps (P5, standing-002); what is left of a
+/// budget is `budget.steps - steps`, read per reading.
+pub type ReductionLoss = Readings<usize, Budget>;
 
 // ---------------------------------------------------------------------------
 // Reduction
@@ -113,19 +82,16 @@ impl Loss for ReductionLoss {
 /// - `Failure(error, loss)` — budget exhausted or stuck.
 pub fn reduce_bounded<T: Clone + PartialEq>(
     term: Lambda<T>,
-    budget: usize,
+    budget: Budget,
 ) -> Imperfect<Lambda<T>, ReductionError, ReductionLoss> {
     let mut current = term;
     let mut steps = 0;
 
     loop {
-        if steps >= budget {
+        if steps >= budget.steps {
             return Imperfect::Failure(
                 ReductionError::BudgetExhausted { steps_taken: steps },
-                ReductionLoss {
-                    steps,
-                    budget_remaining: 0,
-                },
+                Readings::one(steps, budget),
             );
         }
 
@@ -136,14 +102,10 @@ pub fn reduce_bounded<T: Clone + PartialEq>(
             }
             None => {
                 // Normal form reached
-                let loss = ReductionLoss {
-                    steps,
-                    budget_remaining: budget - steps,
-                };
                 if steps == 0 {
                     return Imperfect::Success(current);
                 } else {
-                    return Imperfect::Partial(current, loss);
+                    return Imperfect::Partial(current, Readings::one(steps, budget));
                 }
             }
         }
@@ -221,6 +183,7 @@ mod tests {
     use super::*;
     use crate::lambda::Pattern;
     use crate::oid::{Oid, Scope};
+    use terni::Loss;
 
     /// P5 (standing-002): a reduction's loss is its steps, each reading
     /// under the budget it was counted against, joined and never added.
@@ -230,6 +193,16 @@ mod tests {
             std::any::type_name::<ReductionLoss>(),
             std::any::type_name::<terni::Readings<usize, Budget>>()
         );
+        use terni::Loss;
+        let twice = ReductionLoss::one(1, Budget::unsigned(2))
+            .combine(ReductionLoss::one(1, Budget::unsigned(2)));
+        assert_eq!(twice.len(), 2, "two reductions, not one of two steps");
+    }
+
+    #[test]
+    fn a_signed_budget_names_its_chooser() {
+        assert_eq!(Budget::signed(4, "Alex").chooser, Some("Alex"));
+        assert_eq!(Budget::unsigned(4).chooser, None);
     }
 
     #[test]
@@ -243,18 +216,16 @@ mod tests {
     }
 
     #[test]
-    fn reduction_loss_combine_adds_steps() {
-        let a = ReductionLoss {
-            steps: 3,
-            budget_remaining: 10,
-        };
-        let b = ReductionLoss {
-            steps: 5,
-            budget_remaining: 7,
-        };
+    fn reduction_loss_combine_joins_steps_never_adds() {
+        let a = ReductionLoss::one(3, Budget::unsigned(13));
+        let b = ReductionLoss::one(5, Budget::unsigned(12));
         let combined = a.combine(b);
-        assert_eq!(combined.steps, 8);
-        assert_eq!(combined.budget_remaining, 7); // min
+        // it read 8 steps and 7 left (a sum and a min across two budgets)
+        assert_eq!(
+            combined.iter().cloned().collect::<Vec<_>>(),
+            vec![(3, Budget::unsigned(13)), (5, Budget::unsigned(12))]
+        );
+        assert_eq!(combined.sum_under(&Budget::unsigned(13)), None);
     }
 
     #[test]
@@ -265,7 +236,7 @@ mod tests {
         let arg = Lambda::bind(Oid::hash(&Scope::public(), b"hello"));
         let app = Lambda::apply(id, arg.clone());
 
-        let result = reduce_bounded(app, 10);
+        let result = reduce_bounded(app, Budget::unsigned(10));
         assert_eq!(result.ok(), Some(arg));
     }
 
@@ -280,7 +251,7 @@ mod tests {
         let b = Lambda::bind(Oid::hash(&Scope::public(), b"b"));
         let app = Lambda::apply(Lambda::apply(konst, a.clone()), b);
 
-        let result = reduce_bounded(app, 10);
+        let result = reduce_bounded(app, Budget::unsigned(10));
         assert_eq!(result.ok(), Some(a));
     }
 
@@ -294,12 +265,12 @@ mod tests {
         );
         let big_omega = Lambda::apply(omega.clone(), omega);
 
-        let result = reduce_bounded(big_omega, 5);
+        let result = reduce_bounded(big_omega, Budget::unsigned(5));
         assert!(result.is_err());
         match result {
             Imperfect::Failure(ReductionError::BudgetExhausted { steps_taken }, loss) => {
                 assert_eq!(steps_taken, 5);
-                assert_eq!(loss.budget_remaining, 0);
+                assert_eq!(loss, ReductionLoss::one(5, Budget::unsigned(5)));
             }
             other => panic!("expected BudgetExhausted, got {:?}", other),
         }
@@ -309,7 +280,7 @@ mod tests {
     fn normal_form_zero_budget_is_success() {
         // A bind is already normal form
         let term = Lambda::<String>::bind(Oid::hash(&Scope::public(), b"x"));
-        let result = reduce_bounded(term.clone(), 0);
+        let result = reduce_bounded(term.clone(), Budget::unsigned(0));
         // Budget 0 but term is already normal — should succeed
         // Actually with budget 0, the loop checks steps >= budget first (0 >= 0 = true),
         // so this returns BudgetExhausted. That's correct — you asked for 0 steps.
@@ -325,7 +296,7 @@ mod tests {
         let a = Lambda::bind(Oid::hash(&Scope::public(), b"a"));
         let app = Lambda::apply(shadowed, a);
 
-        let result = reduce_bounded(app, 10);
+        let result = reduce_bounded(app, Budget::unsigned(10));
         let expected = Lambda::<String>::abs(
             Oid::hash(&Scope::public(), b"x"),
             Lambda::bind(Oid::hash(&Scope::public(), b"x")),
@@ -345,7 +316,7 @@ mod tests {
         let a = Lambda::bind(Oid::hash(&Scope::public(), b"a"));
         let app = Lambda::apply(abs, a.clone());
 
-        let result = reduce_bounded(app, 10);
+        let result = reduce_bounded(app, Budget::unsigned(10));
         let expected = Lambda::<String>::case(a.clone(), vec![(Pattern::Any, a)]);
         assert_eq!(result.ok(), Some(expected));
     }
@@ -362,7 +333,7 @@ mod tests {
         );
         let outer = Lambda::abs(y, inner);
 
-        let result = reduce_bounded(outer, 10);
+        let result = reduce_bounded(outer, Budget::unsigned(10));
         let expected = Lambda::<String>::abs(Oid::hash(&Scope::public(), b"y"), Lambda::bind(z));
         assert_eq!(result.ok(), Some(expected));
     }
@@ -375,11 +346,11 @@ mod tests {
         let arg = Lambda::bind(Oid::hash(&Scope::public(), b"hello"));
         let app = Lambda::apply(id, arg);
 
-        let result = reduce_bounded(app, 10);
+        let result = reduce_bounded(app, Budget::unsigned(10));
         match result {
             Imperfect::Partial(_, loss) => {
-                assert_eq!(loss.steps, 1);
-                assert_eq!(loss.budget_remaining, 9);
+                // one step, under a budget of 10 (9 left)
+                assert_eq!(loss, ReductionLoss::one(1, Budget::unsigned(10)));
             }
             other => panic!("expected Partial, got {:?}", other),
         }
