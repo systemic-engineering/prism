@@ -62,13 +62,91 @@ pub const FEATURE_DIM: usize = 16;
 /// A spectral state: what the models see.
 pub type Features = [f64; FEATURE_DIM];
 
-/// Fate's decision: which model, with what confidence.
+/// The ruler a selector's distribution is read under (standing-002, rule
+/// 1). Unsigned: it came with the fate crate.
+pub const SELECTOR_SOFTMAX: crate::NamedRuler = crate::NamedRuler::unsigned(
+    "fate.selector.softmax",
+    "softmax (base e) over one selector's logits, W·features + b + depth_w·depth: a probability per model, read beside the order",
+);
+
+/// The ruler of [`Decision::best_non_fate`]'s distribution: the selector's
+/// softmax with Fate's entry zeroed and the other four renormalised.
+pub const BEST_NON_FATE: crate::NamedRuler = crate::NamedRuler::unsigned(
+    "fate.best-non-fate",
+    "fate.selector.softmax, Fate's entry zeroed, the other four renormalised to sum 1 (left at 0 when they sum to 0)",
+);
+
+/// Fate's decision: which model, the order of all five, and the
+/// distribution they were ranked by, under the ruler it was read in.
+///
+/// There is no confidence: what Fate says is the order ([`Decision::order`];
+/// "fate chooses order, never truth", mirror-031 item 7). A probability is a
+/// reading beside it, under [`Decision::read_under`] (standing-002, rule 1).
 #[derive(Clone, Debug)]
 pub struct Decision {
     pub model: Model,
-    pub confidence: f64,
-    /// The full probability distribution over models.
+    /// The probability per model, in declaration order, read under
+    /// `read_under`.
     pub distribution: [f64; 5],
+    /// The ruler `distribution` was read under.
+    pub read_under: crate::NamedRuler,
+}
+
+/// How [`Fate::resolve`] ended: a status, never a number crossing a line
+/// (standing-002, rule 3: a stop is a fixed point).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Ending {
+    /// A non-Fate model led the order at `depth`.
+    Dispatched {
+        /// The depth it led at.
+        depth: usize,
+    },
+    /// Fate led twice in a row and its order did not change: the fixed
+    /// point, at `depth`. The best non-Fate model is dispatched.
+    FixedPoint {
+        /// The depth the order repeated at.
+        depth: usize,
+    },
+    /// `max_depth` passes without either: the best non-Fate model of the
+    /// full-depth pass.
+    Exhausted {
+        /// The passes run.
+        max_depth: usize,
+    },
+}
+
+/// A resolved decision and how the recursion ended.
+#[derive(Clone, Debug)]
+pub struct Resolved {
+    /// The decision dispatched.
+    pub decision: Decision,
+    /// How the recursion ended.
+    pub ending: Ending,
+}
+
+/// The cut [`Fate::update_connection`] keeps dimensions above: a declared
+/// ruler with who chose it (standing-002, rule 1). The kernel it shaped
+/// keeps it ([`Fate::connection_cut`]).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct WeightCut {
+    /// The cut's name.
+    pub name: &'static str,
+    /// A dimension is kept when Introject's strongest |weight| on it is
+    /// strictly above this.
+    pub above: f64,
+    /// Who chose `above`. `None`: unsigned (standing-002).
+    pub chooser: Option<&'static str>,
+}
+
+impl WeightCut {
+    /// A cut nobody signed.
+    pub const fn unsigned(name: &'static str, above: f64) -> Self {
+        WeightCut {
+            name,
+            above,
+            chooser: None,
+        }
+    }
 }
 
 impl Decision {
@@ -108,8 +186,8 @@ impl Decision {
         let best = argmax5(dist);
         Decision {
             model: MODELS[best],
-            confidence: dist[best],
             distribution: dist,
+            read_under: BEST_NON_FATE,
         }
     }
 }
@@ -119,6 +197,8 @@ impl Decision {
 pub struct FateOutput {
     pub model: Model,
     pub decision: Decision,
+    /// How the decision's recursion ended.
+    pub ending: Ending,
     pub kernel_spec: crate::KernelSpec,
     pub loss: ManifoldLoss,
     /// The candidates ranked, first is `model` ([`Decision::order`]).
@@ -156,6 +236,9 @@ pub struct Fate {
     /// Kernel specification: which dimensions to preserve and how.
     /// Derived from Introject's weight activation pattern via update_connection().
     pub kernel_spec: crate::KernelSpec,
+    /// The cut the kernel was derived under, if `update_connection` derived
+    /// it; `None` for the constructors' kernel (the active dimensions).
+    pub connection_cut: Option<WeightCut>,
     /// The bundle-tower Connection's Optic. Held as `IdentityPrism<Features>`
     /// per the prismqueer contract `type Optic: Prism` (`KernelSpec` is a data
     /// carrier, not a `Prism`). The `KernelSpec` above stays load-bearing for
@@ -184,7 +267,9 @@ fn softmax5(logits: [f64; 5]) -> [f64; 5] {
     exps
 }
 
-/// Shannon entropy of a probability distribution (base-2).
+/// Shannon entropy of a probability distribution (base-2). A reading the
+/// tests take; nothing in Fate stops on it (standing-002, rule 3).
+#[cfg(test)]
 fn entropy5(dist: &[f64; 5]) -> f64 {
     dist.iter()
         .filter(|&&p| p > 0.0)
@@ -225,8 +310,8 @@ impl ModelWeights {
         let best = argmax5(distribution);
         Decision {
             model: MODELS[best],
-            confidence: distribution[best],
             distribution,
+            read_under: SELECTOR_SOFTMAX,
         }
     }
 }
@@ -246,26 +331,44 @@ impl Fate {
     }
 
     /// The meta-loop: Fate selecting for itself, recursively,
-    /// until it decides to dispatch to a different model.
-    /// Uses depth axis + entropy-based exit: low entropy + Fate winning = overthinking.
+    /// until it decides to dispatch to a different model. See
+    /// [`Fate::resolve_ending`].
     pub fn resolve(&self, features: &Features, max_depth: usize) -> Decision {
-        let entropy_threshold = 1.0; // ~65% confidence on one model
+        self.resolve_ending(features, max_depth).decision
+    }
+
+    /// The meta-loop, with how it ended. At each depth the Fate-context
+    /// selector ranks the five: a non-Fate model leading is dispatched; Fate
+    /// leading with the same order as the depth before is the fixed point
+    /// (recursing further changes nothing), and the best non-Fate model is
+    /// dispatched; `max_depth` passes without either is exhausted. No
+    /// entropy, or any number, crosses a line (standing-002, rule 3; it
+    /// stopped on entropy < 1.0 before).
+    pub fn resolve_ending(&self, features: &Features, max_depth: usize) -> Resolved {
+        let mut last: Option<[Model; 5]> = None;
         for depth in 0..max_depth {
             let normalized_depth = depth as f64 / max_depth as f64;
             let decision = self.selectors[4].forward(features, normalized_depth);
             if decision.model != Model::Fate {
-                return decision;
+                return Resolved {
+                    decision,
+                    ending: Ending::Dispatched { depth },
+                };
             }
-            if depth > 0 {
-                let h = entropy5(&decision.distribution);
-                if h < entropy_threshold {
-                    return decision.best_non_fate();
-                }
+            let order = decision.order();
+            if last == Some(order) {
+                return Resolved {
+                    decision: decision.best_non_fate(),
+                    ending: Ending::FixedPoint { depth },
+                };
             }
+            last = Some(order);
         }
-        // Max depth fallback
         let decision = self.selectors[4].forward(features, 1.0);
-        decision.best_non_fate()
+        Resolved {
+            decision: decision.best_non_fate(),
+            ending: Ending::Exhausted { max_depth },
+        }
     }
 
     /// Create Fate with zero weights (uniform selection).
@@ -307,6 +410,7 @@ impl Fate {
                 crate::Precision::new(0.01),
             ),
             connection: crate::IdentityPrism::new(),
+            connection_cut: None,
         }
     }
 
@@ -380,13 +484,18 @@ impl Fate {
                 crate::Precision::new(0.01),
             ),
             connection: crate::IdentityPrism::new(),
+            connection_cut: None,
         }
     }
 
     /// Derive kernel spec from Introject's weight activation pattern.
     /// Iterates only over active dimensions (respects active/dark boundary).
-    /// Dimensions where the max absolute weight exceeds threshold are preserved.
-    pub fn update_connection(&mut self, threshold: f64) {
+    /// Dimensions where the max absolute weight is strictly above `cut.above`
+    /// are preserved; with none above, the strongest one is. The cut is a
+    /// declared ruler, kept beside the kernel it shaped
+    /// ([`Fate::connection_cut`]).
+    pub fn update_connection(&mut self, cut: WeightCut) {
+        let threshold = cut.above;
         let introject = &self.selectors[1];
         let mut dimensions = Vec::new();
         for &dim in &feature::ACTIVE {
@@ -415,6 +524,7 @@ impl Fate {
                 .unwrap();
             dimensions.push(best);
         }
+        self.connection_cut = Some(cut);
         self.kernel_spec = crate::KernelSpec::new(
             dimensions,
             crate::Decomposition::Eigenvalue,
@@ -451,12 +561,13 @@ impl Fate {
             result.into_focus();
 
         let loss = ManifoldLoss::between(&input_state, &output_state);
-        let decision = self.resolve(features, 5);
+        let Resolved { decision, ending } = self.resolve_ending(features, 5);
 
         FateOutput {
             model: decision.model,
             order: decision.order(),
             decision,
+            ending,
             kernel_spec: self.kernel_spec.clone(),
             loss: loss.clone(),
             holonomy_reading: feature::read_holonomy(loss, feature::HOLONOMY_RULER),
@@ -506,8 +617,8 @@ impl PrismTrait for Fate {
         let best = argmax5(distribution);
         beam.next(Decision {
             model: MODELS[best],
-            confidence: distribution[best],
             distribution,
+            read_under: SELECTOR_SOFTMAX,
         })
     }
 
@@ -876,6 +987,9 @@ mod tests {
         [0.0; FEATURE_DIM]
     }
 
+    /// The tests' cut: 1.0, as the fate crate's tests had it. Unsigned.
+    const CUT: WeightCut = WeightCut::unsigned("fate::tests: the fate crate's 1.0", 1.0);
+
     #[test]
     fn untrained_fate_selects_uniformly() {
         let fate = Fate::untrained();
@@ -922,7 +1036,9 @@ mod tests {
 
         let decision = weights.forward(&features, 0.0);
         assert_eq!(decision.model, Model::Cartographer);
-        assert!(decision.confidence > 0.5);
+        // the choice's probability, read under the selector's softmax
+        assert_eq!(decision.read_under, SELECTOR_SOFTMAX);
+        assert!(decision.distribution[2] > 0.5);
     }
 
     #[test]
@@ -1022,8 +1138,8 @@ mod tests {
         let projected3 = PrismTrait::project(&fate, focused3);
         let explored = fate.explore(projected3, |d| Decision {
             model: Model::Explorer,
-            confidence: d.confidence,
             distribution: d.distribution,
+            read_under: d.read_under,
         });
         assert_eq!(explored.result().ok().unwrap().model, Model::Explorer);
     }
@@ -1085,7 +1201,7 @@ mod tests {
         }
         let features = [1.0; FEATURE_DIM];
         let result = fate.resolve(&features, 100);
-        // Should exit before 100 via entropy floor, not burn max_depth
+        // Should exit before 100 at the order's fixed point, not burn max_depth
         assert_ne!(result.model, Model::Fate);
     }
 
@@ -1108,6 +1224,30 @@ mod tests {
         assert_eq!(d0.order(), d1.order(), "the fixture's order is fixed");
         assert!(entropy5(&d1.distribution) > 1.0, "and its entropy high");
         assert_eq!(fate.resolve(&zero_features(), 10).model, Model::Abyss);
+        assert_eq!(
+            fate.resolve_ending(&zero_features(), 10).ending,
+            Ending::FixedPoint { depth: 1 }
+        );
+    }
+
+    /// Each ending is reported: a dispatch at its depth, and a recursion
+    /// that runs out of depth before its order repeats.
+    #[test]
+    fn resolve_reports_how_it_ended() {
+        let mut fate = Fate::untrained();
+        fate.selectors[4].b[0] = 2.0;
+        assert_eq!(
+            fate.resolve_ending(&zero_features(), 10).ending,
+            Ending::Dispatched { depth: 0 }
+        );
+        let mut fate = Fate::untrained();
+        fate.selectors[4].b[4] = 2.0;
+        let one = fate.resolve_ending(&zero_features(), 1);
+        assert_eq!(one.ending, Ending::Exhausted { max_depth: 1 });
+        assert_ne!(one.decision.model, Model::Fate);
+        assert_eq!(one.decision.read_under, BEST_NON_FATE);
+        let out = fate.tick(&zero_features());
+        assert_eq!(out.ending, Ending::FixedPoint { depth: 1 });
     }
 
     #[test]
@@ -1132,11 +1272,12 @@ mod tests {
     fn best_non_fate_renormalizes() {
         let decision = Decision {
             model: Model::Fate,
-            confidence: 0.9,
             distribution: [0.025, 0.025, 0.025, 0.025, 0.9],
+            read_under: SELECTOR_SOFTMAX,
         };
         let forced = decision.best_non_fate();
-        assert!((forced.confidence - 0.25).abs() < 1e-9);
+        assert_eq!(forced.read_under, BEST_NON_FATE);
+        assert!((forced.distribution[0] - 0.25).abs() < 1e-9);
         let sum: f64 = forced.distribution.iter().sum();
         assert!((sum - 1.0).abs() < 1e-9);
         assert_eq!(forced.distribution[4], 0.0);
@@ -1219,12 +1360,15 @@ mod tests {
         // Set strong weights on Introject (selector[1]) for features 0 and 3
         fate.selectors[1].w[0][0] = 5.0;
         fate.selectors[1].w[2][3] = 3.0;
-        fate.update_connection(1.0); // threshold = 1.0
+        fate.update_connection(CUT); // above 1.0
                                      // Connection::connection() returns the trivial IdentityPrism<Features>
                                      // per the prismqueer contract. The KernelSpec is on Fate directly.
         let _optic = fate.connection();
         assert!(fate.kernel_spec.dimensions.contains(&0));
         assert!(fate.kernel_spec.dimensions.contains(&3));
+        // the cut is kept beside the kernel it shaped
+        assert_eq!(fate.connection_cut, Some(CUT));
+        assert_eq!(Fate::untrained().connection_cut, None);
         // Other dimensions with zero weights should NOT be included
         assert!(!fate.kernel_spec.dimensions.contains(&1));
     }
@@ -1235,7 +1379,7 @@ mod tests {
         let mut fate = Fate::untrained();
         fate.selectors[1].w[0][feature::TEMPORAL] = 5.0;
         fate.selectors[1].w[1][feature::CREATIVITY] = 10.0; // dark dim
-        fate.update_connection(1.0);
+        fate.update_connection(CUT);
         // Connection::connection() returns the trivial IdentityPrism<Features>.
         // KernelSpec assertions read from the field directly.
         let _optic = fate.connection();
@@ -1523,8 +1667,8 @@ mod tests {
     fn order_ranks_the_candidates_by_probability_ties_in_declaration_order() {
         let d = Decision {
             model: Model::Cartographer,
-            confidence: 0.4,
             distribution: [0.1, 0.2, 0.4, 0.2, 0.1],
+            read_under: SELECTOR_SOFTMAX,
         };
         assert_eq!(
             d.order(),
@@ -1560,18 +1704,17 @@ mod tests {
 
     /// Only Fate had weight: zeroed, nothing is left to renormalize, so the
     /// zero distribution stands and the pick is the first in declaration
-    /// order, at confidence 0.
+    /// order, at probability 0.
     #[test]
     fn best_non_fate_with_only_fate_weighted_keeps_the_zero_distribution() {
         let d = Decision {
             model: Model::Fate,
-            confidence: 1.0,
             distribution: [0.0, 0.0, 0.0, 0.0, 1.0],
+            read_under: SELECTOR_SOFTMAX,
         };
         let b = d.best_non_fate();
         assert_eq!(b.distribution, [0.0; 5]);
         assert_eq!(b.model, Model::Abyss);
-        assert_eq!(b.confidence, 0.0);
     }
 
     /// The one seed the spread sends to xorshift's zero state (seed ^ the
@@ -1595,7 +1738,10 @@ mod tests {
     #[test]
     fn update_connection_above_every_weight_keeps_the_strongest_active_dimension() {
         let mut fate = Fate::excited(7);
-        fate.update_connection(f64::INFINITY);
+        fate.update_connection(WeightCut::unsigned(
+            "fate::tests: above every weight",
+            f64::INFINITY,
+        ));
         let strength = |dim: usize| {
             fate.selectors[1]
                 .w
