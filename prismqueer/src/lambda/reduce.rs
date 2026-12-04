@@ -29,6 +29,38 @@ pub enum ReductionError {
 }
 
 // ---------------------------------------------------------------------------
+// Budget
+// ---------------------------------------------------------------------------
+
+/// The ruler a reduction's steps are counted under: the step budget, and
+/// who chose it (standing-002, rule 1). A larger budget is a new ruler.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct Budget {
+    /// How many β-steps the reduction may take.
+    pub steps: usize,
+    /// Who chose `steps`. `None`: unsigned (standing-002).
+    pub chooser: Option<&'static str>,
+}
+
+impl Budget {
+    /// A budget nobody signed.
+    pub const fn unsigned(steps: usize) -> Self {
+        Budget {
+            steps,
+            chooser: None,
+        }
+    }
+
+    /// A budget `chooser` signed.
+    pub const fn signed(steps: usize, chooser: &'static str) -> Self {
+        Budget {
+            steps,
+            chooser: Some(chooser),
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
 // ReductionLoss
 // ---------------------------------------------------------------------------
 
@@ -189,6 +221,16 @@ mod tests {
     use super::*;
     use crate::lambda::Pattern;
     use crate::oid::{Oid, Scope};
+
+    /// P5 (standing-002): a reduction's loss is its steps, each reading
+    /// under the budget it was counted against, joined and never added.
+    #[test]
+    fn the_loss_names_its_budget_and_never_adds() {
+        assert_eq!(
+            std::any::type_name::<ReductionLoss>(),
+            std::any::type_name::<terni::Readings<usize, Budget>>()
+        );
+    }
 
     #[test]
     fn reduction_loss_zero_is_zero() {
