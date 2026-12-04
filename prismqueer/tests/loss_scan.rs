@@ -44,8 +44,28 @@ const LISTED: [&str; 7] = [
 ];
 
 /// Breaches that are open design questions, with the law they break and
-/// why. Empty until one is named.
-const OPEN: [(&str, &str, &str); 0] = [];
+/// why. Each is a question for Alex, not a bug papered over; removing one
+/// here makes its law bite again.
+const OPEN: [(&str, &str, &str); 3] = [
+    (
+        "ManifoldLoss",
+        "combine never adds",
+        "a displacement matrix: combine is composition (between(a, b) + between(b, c) = \
+         between(a, c)), not readings netted under two rulers; a list of deltas would keep \
+         each step and lose the telescoping (standing-002 P6, prism-Reed 2026-12-04)",
+    ),
+    (
+        "Unmeasured",
+        "total is never zero",
+        "the trivial monoid of a step that measured nothing (prism-019 #1): one element, its \
+         own identity and absorber, by design; is_zero is false so it never reads lossless",
+    ),
+    (
+        "Unmeasured",
+        "zero is the identity",
+        "same: Unmeasured::zero() is Unmeasured and does not read zero, on purpose",
+    ),
+];
 
 const NUMERIC: [&str; 14] = [
     "f64", "f32", "u8", "u16", "u32", "u64", "u128", "usize", "i8", "i16", "i32", "i64", "i128",
@@ -208,6 +228,23 @@ fn no_loss_is_a_bare_number() {
             }
         }
     }
+}
+
+#[test]
+fn every_open_question_is_still_open() {
+    // An entry whose law now holds is stale: strike it.
+    for (ty, l, why) in OPEN {
+        assert!(!why.is_empty() && LISTED.contains(&ty), "{ty}: {l}");
+    }
+    let mut moved = ManifoldLoss::zero();
+    moved.delta[0][1] = 0.5;
+    assert!(law(Unmeasured, |a, b| a == b).contains(&"total is never zero"));
+    assert!(law(Unmeasured, |a, b| a == b).contains(&"zero is the identity"));
+    let doubled = moved.clone().combine(moved);
+    assert_eq!(
+        doubled.delta[0][1], 1.0,
+        "ManifoldLoss's combine still adds"
+    );
 }
 
 #[test]
