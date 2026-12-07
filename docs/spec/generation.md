@@ -1,6 +1,6 @@
 # Generation: the floor prism's QA stands on
 
-*prism-Reed, 2026-12-07, with Alex. Below `---` (laws, forms): prism's. Sources: the glass wall (Mara, corpus `practice/insights/cybernetics/2026-12-04-mara-the-glass-wall.md`, W1–W8); Mara's grade of beats and songs (corpus 2a2a75fc, `…/2026-12-07-mara-beats-songs-and-the-shape-of-the-product.md`, B1–B6); identity mirror-051 (2046529faed), prism-033 and prism-034 (Responses), Taut's scan (`tasks/handoffs/scout/scout-sql-flux-glass-wall.md`, 256d94a670e). Labels: PROVED, MEASURED, READING, OPEN. Nothing here is built unless the status table says so.*
+*prism-Reed, 2026-12-07, with Alex; corrected 2026-12-08 after Seam's model `models/song` (spectral.engineer main 523aabc, 52 commands, CHECKED-IN-SCOPE), struck text kept readable. Below `---` (laws, forms): prism's. Sources: the glass wall (Mara, corpus `practice/insights/cybernetics/2026-12-04-mara-the-glass-wall.md`, W1–W8); Mara's grade of beats and songs (corpus 2a2a75fc, `…/2026-12-07-mara-beats-songs-and-the-shape-of-the-product.md`, B1–B6); identity mirror-051 (2046529faed), prism-033 and prism-034 (Responses), Taut's scan (`tasks/handoffs/scout/scout-sql-flux-glass-wall.md`, 256d94a670e). Labels: PROVED, MEASURED, READING, OPEN. Nothing here is built unless the status table says so.*
 
 ## 1. The shape
 
@@ -23,7 +23,7 @@ Every record answers four slots (Alex): on which **facts** does which **observer
                 convergence_ci, bullet-up)
 ```
 
-Generation 0 is prism reducing its own test term to a normal form, the reducer's own tests included. A redex is a test whose reads changed; a step is running it; the normal form is "every record current". Fate is the reduction strategy, so **confluence (Church–Rosser) is Fate's floor**: order changes time, never the normal form. Two orders, or two platforms, from one commit must join (mirror-047's diamond); where they don't, that's a located comma.
+Generation 0 is prism reducing its own test term to a normal form, the reducer's own tests included. A redex is a test whose reads changed; a step is running it; the normal form is "every record current". Fate is the reduction strategy, so **confluence (Church–Rosser) is Fate's floor**: order changes time, never the normal form. Two orders, or two platforms, from one commit must reach the same **normal form** (mirror-047's diamond); where they don't, that's a located comma. ~~(said of records)~~ *For records, the join is per question (Seam, C2/C3): a sequencer may pick any order of concurrent beats iff, for that question, they commute pairwise **and** its ruler is a congruence for them. One pair can compose for Q₁ and be Contested for Q₂. Otherwise the order changes the answer, so the order is a ruler someone signs, and there is one sequencer (C5).*
 
 **Generation 0 is `maybe`, every generation.** The loop can't certify itself (Thompson); the second reader (§4) is what makes that honest rather than a leap.
 
@@ -36,9 +36,11 @@ Generation 0 is prism reducing its own test term to a normal form, the reducer's
 | kind | examples | lives | checked by |
 |---|---|---|---|
 | **derived** | a test's K3 result; convergence_ci's verdicts; the game's beats | the flux (a cache with provenance) | recomputing it |
-| **source** | `note`, `proposal`, `decided`, `struck`, a signed ruler, a hold | settled: git, appended (W7), addressed (W1) | countersigning only (I-sign) |
+| **source** | `note`, `proposal`, `decided`, `struck`, a signed ruler, ~~a hold~~ a hold a person or an agent writes | settled: git, appended (W7), addressed (W1) | countersigning only (I-sign) |
 
-prism's QA records are **derived**. They may be kept for speed, but they're a cache, never a source of truth; drop and recompute must give equal bytes. One line type, two homes: the label and the observer decide which side of the wall a line lives on.
+*A hold written by a deterministic engine with recorded reads (the game's `D_∅`) is derived (Seam). And ~~the label and the observer decide~~ the label alone isn't the partition (Seam, F3, FOUND): the flux admits a line iff it is `measured` **and** its observer is deterministic **and** its reads are recorded. A `measured` line from an agent reporting a number is lost on drop-and-refold.*
+
+prism's QA records are **derived**. They may be kept for speed, but they're a cache, never a source of truth; drop and recompute must give equal bytes. One line type, two homes: Proposition R's two conditions, with the label, decide which side of the wall a line lives on.
 
 ## 3. What must be true in every generation (the eight laws)
 
@@ -66,10 +68,10 @@ The shape under `echo` and `echo-independent`: a reader that sees the same bytes
 | **W1 faithful** | every answer re-hashes to its address |
 | **W2 sealed** | an answer depends only on (cut, question): no clock, environment, locale, case folding |
 | **W3 total** | every question returns a value of its type |
-| **W4 canonical** | one printing per value, **for every printer**, not one (Mara: Python's sorted JSON and JCS differ above U+FFFF and on numbers); malformed is refused, never repaired |
+| **W4 canonical** | one printing per value, **for every printer**, not one (Mara; Seam's reds: keys above U+FFFF, `1e16` and `-0.0` pass a Python-canonical verify, but RFC 8785 prints them differently); malformed is refused, never repaired, **including a line one printer calls canonical and another doesn't** |
 | **W8 no authority** | readings, never a verdict or trust; never "passed"; signers are an argument |
 | **I independent** | built from the files only; no shared dependency closure with the other chair |
-| **I-sign** | the relation "signs a ruler that judges" is **acyclic**, with any ring collapsed to one signer. A pairwise check isn't enough: A→B→C→A passes it (Mara, B5; Seam models `NoRingCover_k` at length 3) |
+| **I-sign** | ~~the relation "signs a ruler that judges" is acyclic, with any ring collapsed to one signer~~ *(vacuous: a graph with its rings collapsed is always acyclic; Seam, `I_Sign_CondensationAlwaysAcyclic`, PROVED)* **No signer reaches itself** through "signs a ruler that judges": `no ^covers & iden` (`I_Sign_AcyclicIffNoCollapsedSelfCover`, PROVED). A pairwise policy isn't enough: a ring of three passes it (`I_Sign_PairwiseRing`); ~~`NoRingCover_k`~~ |
 | **S conformant** | runs the shared case files and **refuses every broken variant** |
 
 W5 to W7 bind the store, not the reader; a chair meets W6 only if it accelerates (a shortcut must equal its definition). A derived line is checked by recomputing it; a source line can only be countersigned under I-sign.
@@ -106,5 +108,5 @@ Distributed (Mnesia):
 ## 6. Open
 
 - **Alex:** where the flux lives (Mnesia in bullet-up-011/014; C11 "three homes for Flux" unanswered; SQL makes four); whether the 05-26 three-tier spec's write-back into cold storage is struck (law 1 of §5 says it is).
-- **Mara's first breaks, for Seam:** I-sign at ring length 3; the per-question join (C3); W4 across printers on `just log`, red before anything else appends to it.
+- ~~**Mara's first breaks, for Seam:** I-sign at ring length 3; the per-question join (C3); W4 across printers on `just log`.~~ **Answered by Seam** (`models/song`, 523aabc): the ring of three passes a pairwise policy; C3 has an instance; D2/D3 (home and a stable question are different objects) and D6 (a workflow's stop is `maybe`) hold as Mara graded; E3: `split` must take the budget partition as an argument, because join forgets it. W4's reds on `just log` are Seam's, in identity `bin/test-shape-log`.
 - **prism next:** a canonical form in terni (law 2); `lambda/reduce.rs` made honest (law 5) before it reduces anything; the flux-port trait cut from `brain`, with `Memory` and sqlite as its first adapters, red first on rebuild equality; Taut's `dbhash` measurement before sqlite is committed to.
