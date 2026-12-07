@@ -321,11 +321,11 @@ mod tests {
     #[test]
     fn composition_table() {
         use crate::OpticKind::*;
-        assert_eq!(Lens.compose(Lens), Lens);
-        assert_eq!(Lens.compose(Prism), Prism);
-        assert_eq!(Prism.compose(Traversal), Traversal);
-        assert_eq!(Iso.compose(Lens), Lens);
-        assert_eq!(Fold.compose(Lens), Fold);
+        assert_eq!(Lens.compose(Lens), Ok(Lens));
+        assert_eq!(Lens.compose(Prism), Ok(AffineTraversal));
+        assert_eq!(Prism.compose(Traversal), Ok(Traversal));
+        assert_eq!(Iso.compose(Lens), Ok(Lens));
+        assert_eq!(Fold.compose(Lens), Ok(Fold));
     }
 
     #[test]

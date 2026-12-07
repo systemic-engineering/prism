@@ -1,18 +1,25 @@
 //! OpticKind — the taxonomy of optic field annotations.
 //!
-//! Six kinds form a lattice under composition (`then_*`):
+//! Seven kinds, ordered by generality (higher is more specific; composition
+//! only moves down):
 //!
 //! ```text
-//!     Iso
-//!    /   \
-//!  Lens  Prism
-//!    \   /
-//!   Traversal
-//!      |
-//!    Fold  Setter
+//!          Iso
+//!         /   \
+//!      Lens   Prism
+//!         \   /
+//!     AffineTraversal
+//!           |
+//!       Traversal
+//!         /   \
+//!      Fold   Setter
 //! ```
 //!
-//! The `compose` method implements the cross-tier composition table.
+//! `compose` is the join in that order. A lens and a prism compose to an
+//! affine traversal: it reads at most one focus and can't build the whole
+//! from the focus alone, so it has no lawful `review` (prism-032, Mara's O2).
+//! Fold and Setter have no join: one only reads, the other only writes, and
+//! their composite can do neither, so `compose` refuses it by name.
 
 /// The kind of optic a field is annotated with.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -23,12 +30,24 @@ pub enum OpticKind {
     Lens,
     /// Partial access. May be absent (`Option<T>`, `Result<T, E>`).
     Prism,
+    /// At most one target, and no `review`: a lens and a prism composed.
+    AffineTraversal,
     /// Multiple targets. `Vec<T>`, slices.
     Traversal,
     /// Read-only collapse. Cannot set back.
     Fold,
     /// Write-only. Cannot read.
     Setter,
+}
+
+/// Two kinds with no composite: `first` then `then` can neither read nor
+/// write (a fold and a setter, either way round).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Incomposable {
+    /// The kind applied first.
+    pub first: OpticKind,
+    /// The kind applied after it.
+    pub then: OpticKind,
 }
 
 /// Metadata for a single optic-annotated field.
@@ -41,40 +60,42 @@ pub struct FieldOptic {
 }
 
 impl OpticKind {
-    /// The `then_*` composition table. Returns the result of composing
-    /// `self` with `other` in sequence.
+    /// The `then_*` composition table: `self`, then `other`.
     ///
-    /// The rule: composition moves DOWN the lattice. Iso is identity.
-    /// Fold and Setter absorb everything.
-    pub fn compose(self, other: OpticKind) -> OpticKind {
+    /// Composition moves DOWN the order and never up. Iso is the identity.
+    /// Fold and Setter each absorb everything above them; together they
+    /// refuse.
+    pub fn compose(self, other: OpticKind) -> Result<OpticKind, Incomposable> {
         use OpticKind::*;
         match (self, other) {
             // Iso is the identity element
-            (Iso, x) | (x, Iso) => x,
+            (Iso, x) | (x, Iso) => Ok(x),
 
-            // Lens . Lens = Lens (total . total = total)
-            (Lens, Lens) => Lens,
+            // total . total = total; partial . partial = partial
+            (Lens, Lens) => Ok(Lens),
+            (Prism, Prism) => Ok(Prism),
 
-            // Lens . Prism or Prism . Lens = Prism (partial wins)
-            (Lens, Prism) | (Prism, Lens) => Prism,
+            // A lens with a prism (either way), or anything affine with
+            // either: at most one focus, no review.
+            (Lens | Prism | AffineTraversal, Lens | Prism | AffineTraversal) => Ok(AffineTraversal),
 
-            // Lens . Traversal or Traversal . Lens = Traversal
-            (Lens, Traversal) | (Traversal, Lens) => Traversal,
+            // Anything up to Traversal with a Traversal: many foci
+            (
+                Lens | Prism | AffineTraversal | Traversal,
+                Lens | Prism | AffineTraversal | Traversal,
+            ) => Ok(Traversal),
 
-            // Prism . Prism = Prism
-            (Prism, Prism) => Prism,
+            // Read-only then write-only, or the reverse: neither
+            (Fold, Setter) | (Setter, Fold) => Err(Incomposable {
+                first: self,
+                then: other,
+            }),
 
-            // Prism . Traversal or Traversal . Prism = Traversal
-            (Prism, Traversal) | (Traversal, Prism) => Traversal,
+            // Fold absorbs everything else
+            (Fold, _) | (_, Fold) => Ok(Fold),
 
-            // Traversal . Traversal = Traversal
-            (Traversal, Traversal) => Traversal,
-
-            // Fold absorbs everything
-            (Fold, _) | (_, Fold) => Fold,
-
-            // Setter absorbs everything
-            (Setter, _) | (_, Setter) => Setter,
+            // Setter absorbs everything else
+            (Setter, _) | (_, Setter) => Ok(Setter),
         }
     }
 }
@@ -86,61 +107,65 @@ mod tests {
     #[test]
     fn iso_is_identity() {
         use OpticKind::*;
-        for kind in [Iso, Lens, Prism, Traversal, Fold, Setter] {
-            assert_eq!(Iso.compose(kind), kind);
-            assert_eq!(kind.compose(Iso), kind);
+        for kind in ALL {
+            assert_eq!(Iso.compose(kind), Ok(kind));
+            assert_eq!(kind.compose(Iso), Ok(kind));
         }
     }
 
     #[test]
     fn lens_lens_is_lens() {
-        assert_eq!(OpticKind::Lens.compose(OpticKind::Lens), OpticKind::Lens);
+        assert_eq!(
+            OpticKind::Lens.compose(OpticKind::Lens),
+            Ok(OpticKind::Lens)
+        );
     }
 
     #[test]
-    fn lens_prism_is_prism() {
-        assert_eq!(OpticKind::Lens.compose(OpticKind::Prism), OpticKind::Prism);
-        assert_eq!(OpticKind::Prism.compose(OpticKind::Lens), OpticKind::Prism);
+    fn lens_prism_is_affine_traversal() {
+        use OpticKind::*;
+        assert_eq!(Lens.compose(Prism), Ok(AffineTraversal));
+        assert_eq!(Prism.compose(Lens), Ok(AffineTraversal));
     }
 
     #[test]
     fn prism_traversal_is_traversal() {
         assert_eq!(
             OpticKind::Prism.compose(OpticKind::Traversal),
-            OpticKind::Traversal
+            Ok(OpticKind::Traversal)
         );
         assert_eq!(
             OpticKind::Traversal.compose(OpticKind::Prism),
-            OpticKind::Traversal
+            Ok(OpticKind::Traversal)
         );
     }
 
     #[test]
-    fn fold_absorbs_all() {
+    fn fold_absorbs_all_but_setter() {
         use OpticKind::*;
-        for kind in [Iso, Lens, Prism, Traversal, Fold, Setter] {
-            assert_eq!(Fold.compose(kind), Fold);
-            assert_eq!(kind.compose(Fold), Fold);
+        for kind in ALL.into_iter().filter(|&k| k != Setter) {
+            assert_eq!(Fold.compose(kind), Ok(Fold));
+            assert_eq!(kind.compose(Fold), Ok(Fold));
         }
     }
 
     #[test]
-    fn setter_absorbs_all() {
+    fn setter_absorbs_all_but_fold() {
         use OpticKind::*;
-        for kind in [Iso, Lens, Prism, Traversal, Setter] {
-            assert_eq!(Setter.compose(kind), Setter);
-            assert_eq!(kind.compose(Setter), Setter);
+        for kind in ALL.into_iter().filter(|&k| k != Fold) {
+            assert_eq!(Setter.compose(kind), Ok(Setter));
+            assert_eq!(kind.compose(Setter), Ok(Setter));
         }
     }
 
     #[test]
     fn composition_table_full() {
         use OpticKind::*;
-        assert_eq!(Lens.compose(Lens), Lens);
-        assert_eq!(Lens.compose(Prism), Prism);
-        assert_eq!(Prism.compose(Traversal), Traversal);
-        assert_eq!(Iso.compose(Lens), Lens);
-        assert_eq!(Fold.compose(Lens), Fold);
+        assert_eq!(Lens.compose(Lens), Ok(Lens));
+        assert_eq!(Lens.compose(Prism), Ok(AffineTraversal));
+        assert_eq!(Prism.compose(Traversal), Ok(Traversal));
+        assert_eq!(Iso.compose(Lens), Ok(Lens));
+        assert_eq!(Fold.compose(Lens), Ok(Fold));
     }
 
     /// Mara's finite model (corpus `spectral-stack-sheaf.md`, section 4 3/4, O2):
@@ -185,9 +210,7 @@ mod tests {
             review: (T, T),
         ) -> bool {
             let review = |a: bool| if a { review.1 } else { review.0 };
-            [false, true]
-                .iter()
-                .all(|&a| preview(review(a)) == Some(a))
+            [false, true].iter().all(|&a| preview(review(a)) == Some(a))
                 && space.iter().all(|&s| match preview(s) {
                     Some(a) => review(a) == s,
                     None => true,
@@ -244,7 +267,7 @@ mod tests {
             (OpticKind::Lens, OpticKind::Prism),
             (OpticKind::Prism, OpticKind::Lens),
         ] {
-            let kind = first.compose(then);
+            let kind = first.compose(then).expect("a lens and a prism compose");
             assert!(
                 !promises_review(kind),
                 "{first:?} then {then:?} = {kind:?} promises a review that can't exist"
@@ -259,11 +282,7 @@ mod tests {
     fn fold_and_setter_do_not_compose() {
         use OpticKind::*;
         for (first, then) in [(Fold, Setter), (Setter, Fold)] {
-            let kind = first.compose(then);
-            assert!(
-                !matches!(kind, Fold | Setter),
-                "{first:?} then {then:?} = {kind:?}: it can neither read nor write"
-            );
+            assert_eq!(first.compose(then), Err(Incomposable { first, then }));
         }
     }
 
@@ -277,15 +296,87 @@ mod tests {
         assert_eq!(field.kind, OpticKind::Lens);
     }
 
-    /// The remaining pairs of the composition table: a lens and a traversal
-    /// either way is a traversal; a prism with a prism, a traversal with a
-    /// traversal, stays itself.
+    /// The pairs prism-032 names, and the rest of the table's corners.
     #[test]
     fn compose_closes_the_table() {
         use OpticKind::*;
-        assert_eq!(Lens.compose(Traversal), Traversal);
-        assert_eq!(Traversal.compose(Lens), Traversal);
-        assert_eq!(Prism.compose(Prism), Prism);
-        assert_eq!(Traversal.compose(Traversal), Traversal);
+        assert_eq!(Lens.compose(Traversal), Ok(Traversal));
+        assert_eq!(Traversal.compose(Lens), Ok(Traversal));
+        assert_eq!(Prism.compose(Prism), Ok(Prism));
+        assert_eq!(Traversal.compose(Traversal), Ok(Traversal));
+        for kind in [Lens, Prism, AffineTraversal] {
+            assert_eq!(AffineTraversal.compose(kind), Ok(AffineTraversal));
+            assert_eq!(kind.compose(AffineTraversal), Ok(AffineTraversal));
+        }
+        assert_eq!(AffineTraversal.compose(Traversal), Ok(Traversal));
+        assert_eq!(Traversal.compose(AffineTraversal), Ok(Traversal));
+        assert_eq!(AffineTraversal.compose(Fold), Ok(Fold));
+        assert_eq!(Setter.compose(AffineTraversal), Ok(Setter));
+    }
+
+    const ALL: [OpticKind; 7] = {
+        use OpticKind::*;
+        [Iso, Lens, Prism, AffineTraversal, Traversal, Fold, Setter]
+    };
+
+    /// The generality order, written apart from the table: every `specific`
+    /// is also a `general`. Seam audits this relation and the table against
+    /// each other.
+    fn generalizes(general: OpticKind, specific: OpticKind) -> bool {
+        use OpticKind::*;
+        general == specific
+            || specific == Iso
+            || matches!(
+                (general, specific),
+                (AffineTraversal, Lens | Prism)
+                    | (Traversal, Lens | Prism | AffineTraversal)
+                    | (Fold | Setter, Lens | Prism | AffineTraversal | Traversal)
+            )
+    }
+
+    /// Composition only moves down, and is the least such kind: the join
+    /// in `generalizes`. Where no kind generalizes both, it refuses.
+    #[test]
+    fn compose_is_the_join_of_the_order() {
+        for a in ALL {
+            for b in ALL {
+                let bounds: Vec<OpticKind> = ALL
+                    .into_iter()
+                    .filter(|&d| generalizes(d, a) && generalizes(d, b))
+                    .collect();
+                match a.compose(b) {
+                    Ok(c) => {
+                        assert!(bounds.contains(&c), "{a:?} then {b:?} = {c:?} moved up");
+                        for d in &bounds {
+                            assert!(
+                                generalizes(*d, c),
+                                "{a:?} then {b:?} = {c:?}, but {d:?} is lower and tighter"
+                            );
+                        }
+                    }
+                    Err(refused) => {
+                        assert_eq!(refused, Incomposable { first: a, then: b });
+                        assert!(
+                            bounds.is_empty(),
+                            "{a:?} then {b:?} refused, but {bounds:?} bound it"
+                        );
+                    }
+                }
+            }
+        }
+    }
+
+    /// (a then b) then c = a then (b then c), refusals included.
+    #[test]
+    fn compose_is_associative() {
+        for a in ALL {
+            for b in ALL {
+                for c in ALL {
+                    let left = a.compose(b).and_then(|ab| ab.compose(c)).ok();
+                    let right = b.compose(c).and_then(|bc| a.compose(bc)).ok();
+                    assert_eq!(left, right, "({a:?} {b:?}) {c:?}");
+                }
+            }
+        }
     }
 }
