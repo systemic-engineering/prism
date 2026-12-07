@@ -143,6 +143,130 @@ mod tests {
         assert_eq!(Fold.compose(Lens), Fold);
     }
 
+    /// Mara's finite model (corpus `spectral-stack-sheaf.md`, section 4 3/4, O2):
+    /// a text is a claim and a register; the register is plain or carries
+    /// a qualifier. A second route beside the table: it never reads `compose`.
+    mod finite_model {
+        #[derive(Clone, Copy, PartialEq, Eq, Debug)]
+        pub enum Register {
+            Plain,
+            Qualified(bool),
+        }
+
+        pub const REGISTERS: [Register; 3] = [
+            Register::Plain,
+            Register::Qualified(false),
+            Register::Qualified(true),
+        ];
+
+        /// The prism "has a qualifier".
+        pub fn qualifier(register: Register) -> Option<bool> {
+            match register {
+                Register::Qualified(q) => Some(q),
+                Register::Plain => None,
+            }
+        }
+
+        /// Every function `bool -> T` over a finite space, as (image of
+        /// false, image of true).
+        pub fn candidates<T: Copy>(space: &[T]) -> Vec<(T, T)> {
+            space
+                .iter()
+                .flat_map(|&f| space.iter().map(move |&t| (f, t)))
+                .collect()
+        }
+
+        /// The prism laws for a candidate `review` against a `preview`:
+        /// preview(review a) = Some a, and preview s = Some a implies
+        /// review a = s.
+        pub fn lawful<T: Copy + PartialEq>(
+            space: &[T],
+            preview: impl Fn(T) -> Option<bool>,
+            review: (T, T),
+        ) -> bool {
+            let review = |a: bool| if a { review.1 } else { review.0 };
+            [false, true]
+                .iter()
+                .all(|&a| preview(review(a)) == Some(a))
+                && space.iter().all(|&s| match preview(s) {
+                    Some(a) => review(a) == s,
+                    None => true,
+                })
+        }
+
+        pub fn count_lawful<T: Copy + PartialEq>(
+            space: &[T],
+            preview: impl Fn(T) -> Option<bool> + Copy,
+        ) -> usize {
+            candidates(space)
+                .into_iter()
+                .filter(|&c| lawful(space, preview, c))
+                .count()
+        }
+    }
+
+    /// Only `Iso` and `Prism` promise a `review` (build the whole from the
+    /// focus alone).
+    fn promises_review(kind: OpticKind) -> bool {
+        matches!(kind, OpticKind::Iso | OpticKind::Prism)
+    }
+
+    /// prism-032 (Mara's O2): a lens then a prism reads at most one focus
+    /// but can't build. The finite model finds no lawful `review` in either
+    /// order, so the table must not answer with a kind that promises one.
+    #[test]
+    fn lens_then_prism_admits_no_lawful_review() {
+        use finite_model::*;
+
+        // The prism alone has exactly one lawful review: the checker isn't
+        // vacuous.
+        assert_eq!(count_lawful(&REGISTERS, qualifier), 1);
+
+        // Lens (claim, register) -> register, then the prism.
+        let texts: Vec<(u8, Register)> = [0u8, 1]
+            .iter()
+            .flat_map(|&c| REGISTERS.iter().map(move |&r| (c, r)))
+            .collect();
+        assert_eq!(count_lawful(&texts, |(_, r)| qualifier(r)), 0);
+
+        // Prism Option<(claim, qualifier)> -> (claim, qualifier), then the
+        // lens onto the qualifier.
+        let marked: Vec<Option<(u8, bool)>> = std::iter::once(None)
+            .chain(
+                [0u8, 1]
+                    .iter()
+                    .flat_map(|&c| [false, true].iter().map(move |&q| Some((c, q)))),
+            )
+            .collect();
+        assert_eq!(count_lawful(&marked, |s| s.map(|(_, q)| q)), 0);
+
+        for (first, then) in [
+            (OpticKind::Lens, OpticKind::Prism),
+            (OpticKind::Prism, OpticKind::Lens),
+        ] {
+            let kind = first.compose(then);
+            assert!(
+                !promises_review(kind),
+                "{first:?} then {then:?} = {kind:?} promises a review that can't exist"
+            );
+        }
+    }
+
+    /// prism-032, the smaller finding: a fold reads and can't write, a
+    /// setter writes and can't read. Their composite can do neither, so the
+    /// table must not call it either.
+    #[test]
+    fn fold_and_setter_do_not_compose() {
+        use OpticKind::*;
+        for (first, then) in [(Fold, Setter), (Setter, Fold)] {
+            let kind = first.compose(then);
+            assert!(
+                !matches!(kind, Fold | Setter),
+                "{first:?} then {then:?} = {kind:?}: it can neither read nor write"
+            );
+        }
+    }
+
     #[test]
     fn field_optic_metadata() {
         let field = FieldOptic {
