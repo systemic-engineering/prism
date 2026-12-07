@@ -79,14 +79,16 @@ Both sides of the boundary are tested as exact comparisons. Note that "below 5.8
 
 ## 3. The gate's verdict over a sample
 
-`audit(N, n, drifted, p, c) -> Imperfect<(), Finding, Sampled>`:
+`audit(N, n, drifted, p, c) -> Imperfect<Finding, Refusal, Sampled>`:
 
 | Situation | Verdict |
 |---|---|
-| a recompute disagreed (`drifted > 0`) | `False(Drift { found, sampled })`: a located wrong item is red |
-| clean, n = N | `True(())`: only a full recompute (or a proved law) is green |
-| clean, n < N | `Maybe((), bound)`: **never `True`**. The loss names the `Bound { population, sampled, rate, confidence, established }` |
-| n > N, drifted > n, or p, c outside (0, 1) | `False(Refused(…))` with total loss: refused, not judged |
+| a recompute disagreed (`drifted > 0`) | `True(Drift { found, sampled })`: a located wrong item is red, and proved: the drift is its own witness. A refutation is a value, never `False` (Mara's grade on prism-034) |
+| clean, n = N | `True(Clean)`: only a full recompute (or a proved law) is green |
+| clean, n < N | `Maybe(Clean, bound)`: **never `True(Clean)`**. The loss names the `Bound { population, sampled, rate, confidence, established }` |
+| n > N, drifted > n, or p, c outside (0, 1) | `False(Refusal)` with total loss: refused, not judged |
+
+Green is `True(Clean)` and nothing else: the arm says whether the finding is proved, the `Finding` says whether it is green. A reader that maps the arm alone to an exit code reads `True(Drift)` as green; it must read the `Finding` too.
 
 `established` says whether the sample meets the claim. A clean sample too small for its claim is still `Maybe`, and says it didn't establish it.
 
@@ -99,4 +101,4 @@ In the gate's exit mapping (prism-020 Response §2, item 7), a clean sample is `
 - **Choose p and c.** That's a judgment, and it gets signed.
 - **Choose which items to sample.** Uniformity is assumed. A sampler that isn't uniform voids the bound, and checking the sampler is a separate audit.
 - **Cover changed items.** Mara's rule does that, at 100 %.
-- **Estimate the rate from a sample with drift in it.** A found drift is a `False` and goes to a human (the algedonic bypass). It isn't a number to average away.
+- **Estimate the rate from a sample with drift in it.** A found drift is a `True(Drift)`, red, and goes to a human (the algedonic bypass). It isn't a number to average away.

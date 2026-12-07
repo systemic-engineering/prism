@@ -15,7 +15,7 @@
 //! - [`smallest_sample`]: the least such n.
 //! - [`audit`]: the gate's verdict over a sample. A clean sample is
 //!   `Maybe`, carrying the [`Bound`] it stands on; only a full recompute is
-//!   `True`; a drifted item found is `False`.
+//!   `True(Clean)`; a drifted item found is `True(Drift)`, a proved red.
 //!
 //! **S3* bounds a drift rate. It doesn't catch a single wrong item:** at a
 //! 5 % sample one wrong item is missed 95 % of the time. Changed items are
@@ -210,32 +210,38 @@ impl Loss for Sampled {
     }
 }
 
-/// What turns an audit red.
+/// What an audit found: a value either way. A found drift is a refutation
+/// with its witness (the same kind of thing as `Membership::Out`), so it
+/// is carried in `True`, never in `False`; `False` is kept for a refusal
+/// (Mara's grade on prism-034).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Finding {
-    /// `found` of the `sampled` recomputes disagreed with the cache.
+    /// Every recompute agreed with the cache.
+    Clean,
+    /// `found` of the `sampled` recomputes disagreed with the cache. Red.
     Drift { found: u64, sampled: u64 },
-    /// The audit's own inputs were impossible or not a claim.
-    Refused(Refusal),
 }
 
 /// The gate's verdict over a sample: `sampled` of `population` unchanged
 /// items recomputed, `drifted` of them disagreeing with the cache, judged
 /// against the claim "drift rate < `p` at confidence `c`".
 ///
-/// - `drifted > 0`: `False(Drift)`. A located wrong item is red.
-/// - clean, `sampled == population`: `True`. Only a full recompute is.
-/// - clean, a proper sample: `Maybe`, naming its [`Bound`] (with whether
-///   the sample establishes the claim). **Never `True`.**
-/// - impossible inputs or a non-claim: `False(Refused)`, total loss.
+/// - `drifted > 0`: `True(Drift)`. A located wrong item is red, and it is
+///   proved: the drift is its own witness, whatever the sample's size.
+/// - clean, `sampled == population`: `True(Clean)`. Only a full recompute is.
+/// - clean, a proper sample: `Maybe(Clean)`, naming its [`Bound`] (with
+///   whether the sample establishes the claim). **Never `True(Clean)`.**
+/// - impossible inputs or a non-claim: `False(Refusal)`, total loss.
+///
+/// Green is `True(Clean)` and nothing else; `True(Drift)` is true and red.
 pub fn audit(
     population: u64,
     sampled: u64,
     drifted: u64,
     p: &BigRational,
     c: &BigRational,
-) -> Imperfect<(), Finding, Sampled> {
-    let refused = |r| Imperfect::False(Finding::Refused(r), Sampled::total());
+) -> Imperfect<Finding, Refusal, Sampled> {
+    let refused = |r| Imperfect::False(r, Sampled::total());
     if sampled > population {
         return refused(Refusal::SampleExceedsPopulation {
             sample: sampled,
@@ -252,19 +258,16 @@ pub fn audit(
         return refused(r);
     }
     if drifted > 0 {
-        return Imperfect::False(
-            Finding::Drift {
-                found: drifted,
-                sampled,
-            },
-            Sampled::zero(),
-        );
+        return Imperfect::True(Finding::Drift {
+            found: drifted,
+            sampled,
+        });
     }
     if sampled == population {
-        return Imperfect::True(());
+        return Imperfect::True(Finding::Clean);
     }
     Imperfect::Maybe(
-        (),
+        Finding::Clean,
         Sampled::of(Bound {
             population,
             sampled,

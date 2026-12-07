@@ -131,11 +131,7 @@ fn a_claim_outside_the_open_unit_interval_is_refused() {
         assert!(smallest_sample(&p, &c).is_err());
         // and the gate refuses it, whatever the sample
         let r = audit(100, 10, 0, &p, &c);
-        assert_eq!(
-            r.err(),
-            Some(Finding::Refused(Refusal::NotAClaim)),
-            "{p} {c}"
-        );
+        assert_eq!(r.err(), Some(Refusal::NotAClaim), "{p} {c}");
     }
 }
 
@@ -144,7 +140,7 @@ fn a_claim_outside_the_open_unit_interval_is_refused() {
 #[test]
 fn a_clean_sample_is_partial_and_names_its_bound() {
     match audit(1000, 50, 0, &q(582, 10_000), &q(19, 20)) {
-        Imperfect::Maybe((), loss) => assert_eq!(
+        Imperfect::Maybe(Finding::Clean, loss) => assert_eq!(
             loss.bounds(),
             &[Bound {
                 population: 1000,
@@ -161,7 +157,7 @@ fn a_clean_sample_is_partial_and_names_its_bound() {
 #[test]
 fn a_clean_sample_too_small_for_its_claim_is_partial_and_says_so() {
     match audit(1000, 50, 0, &q(581, 10_000), &q(19, 20)) {
-        Imperfect::Maybe((), loss) => assert!(!loss.bounds()[0].established),
+        Imperfect::Maybe(Finding::Clean, loss) => assert!(!loss.bounds()[0].established),
         other => panic!("expected Maybe, got {other:?}"),
     }
 }
@@ -170,18 +166,8 @@ fn a_clean_sample_too_small_for_its_claim_is_partial_and_says_so() {
 fn only_a_full_recompute_is_success() {
     assert!(matches!(
         audit(40, 40, 0, &q(1, 20), &q(19, 20)),
-        Imperfect::True(())
+        Imperfect::True(Finding::Clean)
     ));
-}
-
-#[test]
-fn a_drifted_item_in_the_sample_is_a_failure() {
-    match audit(1000, 50, 2, &q(1, 20), &q(19, 20)) {
-        Imperfect::False(Finding::Drift { found, sampled }, _) => {
-            assert_eq!((found, sampled), (2, 50));
-        }
-        other => panic!("expected False(Drift), got {other:?}"),
-    }
 }
 
 /// Mara's grade on prism-034: a found drift is a refutation with its
@@ -239,10 +225,10 @@ fn composing_audits_unions_their_bounds_lawfully() {
 fn an_impossible_audit_is_refused_not_judged() {
     assert!(matches!(
         audit(10, 11, 0, &q(1, 20), &q(19, 20)),
-        Imperfect::False(Finding::Refused(Refusal::SampleExceedsPopulation { .. }), _)
+        Imperfect::False(Refusal::SampleExceedsPopulation { .. }, _)
     ));
     assert!(matches!(
         audit(10, 5, 6, &q(1, 20), &q(19, 20)),
-        Imperfect::False(Finding::Refused(Refusal::DriftExceedsSample { .. }), _)
+        Imperfect::False(Refusal::DriftExceedsSample { .. }, _)
     ));
 }
