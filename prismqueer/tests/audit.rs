@@ -144,7 +144,7 @@ fn a_claim_outside_the_open_unit_interval_is_refused() {
 #[test]
 fn a_clean_sample_is_partial_and_names_its_bound() {
     match audit(1000, 50, 0, &q(582, 10_000), &q(19, 20)) {
-        Imperfect::Partial((), loss) => assert_eq!(
+        Imperfect::Maybe((), loss) => assert_eq!(
             loss.bounds(),
             &[Bound {
                 population: 1000,
@@ -154,15 +154,15 @@ fn a_clean_sample_is_partial_and_names_its_bound() {
                 established: true,
             }]
         ),
-        other => panic!("a sampled audit is never Success: {other:?}"),
+        other => panic!("a sampled audit is never True: {other:?}"),
     }
 }
 
 #[test]
 fn a_clean_sample_too_small_for_its_claim_is_partial_and_says_so() {
     match audit(1000, 50, 0, &q(581, 10_000), &q(19, 20)) {
-        Imperfect::Partial((), loss) => assert!(!loss.bounds()[0].established),
-        other => panic!("expected Partial, got {other:?}"),
+        Imperfect::Maybe((), loss) => assert!(!loss.bounds()[0].established),
+        other => panic!("expected Maybe, got {other:?}"),
     }
 }
 
@@ -170,17 +170,17 @@ fn a_clean_sample_too_small_for_its_claim_is_partial_and_says_so() {
 fn only_a_full_recompute_is_success() {
     assert!(matches!(
         audit(40, 40, 0, &q(1, 20), &q(19, 20)),
-        Imperfect::Success(())
+        Imperfect::True(())
     ));
 }
 
 #[test]
 fn a_drifted_item_in_the_sample_is_a_failure() {
     match audit(1000, 50, 2, &q(1, 20), &q(19, 20)) {
-        Imperfect::Failure(Finding::Drift { found, sampled }, _) => {
+        Imperfect::False(Finding::Drift { found, sampled }, _) => {
             assert_eq!((found, sampled), (2, 50));
         }
-        other => panic!("expected Failure(Drift), got {other:?}"),
+        other => panic!("expected False(Drift), got {other:?}"),
     }
 }
 
@@ -222,10 +222,10 @@ fn composing_audits_unions_their_bounds_lawfully() {
 fn an_impossible_audit_is_refused_not_judged() {
     assert!(matches!(
         audit(10, 11, 0, &q(1, 20), &q(19, 20)),
-        Imperfect::Failure(Finding::Refused(Refusal::SampleExceedsPopulation { .. }), _)
+        Imperfect::False(Finding::Refused(Refusal::SampleExceedsPopulation { .. }), _)
     ));
     assert!(matches!(
         audit(10, 5, 6, &q(1, 20), &q(19, 20)),
-        Imperfect::Failure(Finding::Refused(Refusal::DriftExceedsSample { .. }), _)
+        Imperfect::False(Finding::Refused(Refusal::DriftExceedsSample { .. }), _)
     ));
 }

@@ -1,7 +1,7 @@
 //! S1 (Mara constrained-inference-floor.md) and the standing question as a type.
 //!
-//! A search over seeds never returns Success: sampling cannot settle a
-//! universal claim. A clean run is Partial, carrying its coverage. A failure
+//! A search over seeds never returns True: sampling cannot settle a
+//! universal claim. A clean run is Maybe, carrying its coverage. A failure
 //! keeps its buffer, and the buffer replays to the failing value.
 //!
 //! Coverage is a Progression of takes under Polyphony: distinct takes commute
@@ -24,7 +24,7 @@ fn seeds(values: impl IntoIterator<Item = u64>) -> Vec<Vec<u8>> {
 #[test]
 fn a_clean_run_is_never_success_it_reports_coverage() {
     match search::<u64>(seeds(0..64), |_| true) {
-        Imperfect::Partial((), coverage) => {
+        Imperfect::Maybe((), coverage) => {
             assert_eq!(coverage.len(), Some(64), "every run is counted");
             assert_eq!(
                 coverage.height(),
@@ -32,14 +32,14 @@ fn a_clean_run_is_never_success_it_reports_coverage() {
                 "64 distinct takes commute into one chord"
             );
         }
-        other => panic!("a clean search must be Partial, got {other:?}"),
+        other => panic!("a clean search must be Maybe, got {other:?}"),
     }
 }
 
 #[test]
 fn repeated_takes_are_counted_not_merged() {
     match search::<u64>(seeds([5, 5, 9, 5]), |_| true) {
-        Imperfect::Partial((), coverage) => {
+        Imperfect::Maybe((), coverage) => {
             assert_eq!(coverage.len(), Some(4));
             assert_eq!(coverage.foata().unwrap()[0].len(), 2, "two distinct takes");
             assert_eq!(
@@ -48,14 +48,14 @@ fn repeated_takes_are_counted_not_merged() {
                 "take 5 was repeated three times"
             );
         }
-        other => panic!("expected Partial, got {other:?}"),
+        other => panic!("expected Maybe, got {other:?}"),
     }
 }
 
 #[test]
 fn a_failure_keeps_its_buffer_and_the_buffer_replays() {
     match search::<u64>(seeds(0..64), |x| x % 7 != 3) {
-        Imperfect::Failure(counterexample, coverage) => {
+        Imperfect::False(counterexample, coverage) => {
             let replayed = u64::arbitrary(&mut Sample::from_bytes(counterexample.buffer.clone()));
             assert_eq!(
                 replayed, 3,
@@ -67,7 +67,7 @@ fn a_failure_keeps_its_buffer_and_the_buffer_replays() {
                 "coverage counts the runs up to the failure"
             );
         }
-        other => panic!("expected Failure, got {other:?}"),
+        other => panic!("expected False, got {other:?}"),
     }
 }
 

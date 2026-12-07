@@ -328,11 +328,11 @@ pub struct Converged {
 ///   eigenvalue delta is strictly below it is a fixed point.
 /// - `damping`: mixing parameter (0..1). 1.0 = full replacement, 0.5 = half-and-half.
 ///
-/// Says which way it ended: `Success(fate)` when an iteration converged under
-/// `tolerance`; `Partial(fate, [Converged])` when the iterations ran out first
+/// Says which way it ended: `True(fate)` when an iteration converged under
+/// `tolerance`; `Maybe(fate, [Converged])` when the iterations ran out first
 /// (`iterations == max_iterations`), with the last delta and the tolerance it
 /// was read against. The loss is terni's `Located`: two runs' endings combine
-/// by keeping both, never by a max or a sum. Never `Failure`.
+/// by keeping both, never by a max or a sum. Never `False`.
 pub fn crystallize(
     compile_fn: impl Fn(&Fate) -> [[[f64; DARK_COUNT]; DARK_COUNT]; MODEL_COUNT],
     max_iterations: usize,
@@ -381,11 +381,11 @@ pub fn crystallize(
         ended.max_delta = Some(max_delta);
         ended.iterations = iter + 1;
         if max_delta < tolerance {
-            return Imperfect::Success(fate);
+            return Imperfect::True(fate);
         }
     }
 
-    Imperfect::Partial(fate, Located::new(vec![ended]))
+    Imperfect::Maybe(fate, Located::new(vec![ended]))
 }
 
 // ---------------------------------------------------------------------------
@@ -719,18 +719,18 @@ mod tests {
         }
     }
 
-    /// How a run ended: `None` for Success, the loss for Partial.
+    /// How a run ended: `None` for True, the loss for Maybe.
     fn ending(
         r: Imperfect<Fate, Infallible, Located<Vec<Converged>>>,
     ) -> Option<Located<Vec<Converged>>> {
-        r.is_partial().then(|| r.loss())
+        r.is_maybe().then(|| r.loss())
     }
 
     /// The Fate a run reached, however it ended.
     fn settled(r: Imperfect<Fate, Infallible, Located<Vec<Converged>>>) -> Fate {
         match r {
-            Imperfect::Success(fate) | Imperfect::Partial(fate, _) => fate,
-            Imperfect::Failure(never, _) => match never {},
+            Imperfect::True(fate) | Imperfect::Maybe(fate, _) => fate,
+            Imperfect::False(never, _) => match never {},
         }
     }
 
@@ -748,11 +748,11 @@ mod tests {
         couplings
     }
 
-    /// Iterations running out is Partial, and the loss says so: every
+    /// Iterations running out is Maybe, and the loss says so: every
     /// iteration ran, the last delta, and the tolerance it was read against.
     #[test]
     fn crystallize_exhausting_its_iterations_is_partial() {
-        let loss = ending(crystallize(drifting, 5, 1e-10, 1.0)).expect("Partial");
+        let loss = ending(crystallize(drifting, 5, 1e-10, 1.0)).expect("Maybe");
         assert!(!loss.is_all());
         let ended = loss.items();
         assert_eq!(ended.len(), 1, "one run, one ending: {ended:?}");
@@ -767,12 +767,12 @@ mod tests {
         );
     }
 
-    /// No iteration: Partial, nothing read (`max_delta: None`), never a
-    /// Success by default.
+    /// No iteration: Maybe, nothing read (`max_delta: None`), never a
+    /// True by default.
     #[test]
     fn crystallize_with_no_iterations_is_partial_and_unread() {
         let couplings = [[[1.0f64; DARK_COUNT]; DARK_COUNT]; MODEL_COUNT];
-        let loss = ending(crystallize(|_| couplings, 0, 1e-10, 1.0)).expect("Partial");
+        let loss = ending(crystallize(|_| couplings, 0, 1e-10, 1.0)).expect("Maybe");
         assert_eq!(
             loss.items(),
             &vec![Converged {
@@ -788,7 +788,7 @@ mod tests {
     #[test]
     fn crystallize_under_a_nan_tolerance_never_converges() {
         let couplings = [[[0.0f64; DARK_COUNT]; DARK_COUNT]; MODEL_COUNT];
-        let loss = ending(crystallize(|_| couplings, 3, f64::NAN, 1.0)).expect("Partial");
+        let loss = ending(crystallize(|_| couplings, 3, f64::NAN, 1.0)).expect("Maybe");
         assert_eq!(loss.items()[0].iterations, 3);
         assert!(loss.items()[0].tolerance.is_nan());
     }
@@ -797,8 +797,8 @@ mod tests {
     /// by a max of deltas or a sum of iterations.
     #[test]
     fn two_endings_combine_by_keeping_both() {
-        let a = ending(crystallize(drifting, 2, 1e-10, 1.0)).expect("Partial");
-        let b = ending(crystallize(drifting, 3, 1e-10, 1.0)).expect("Partial");
+        let a = ending(crystallize(drifting, 2, 1e-10, 1.0)).expect("Maybe");
+        let b = ending(crystallize(drifting, 3, 1e-10, 1.0)).expect("Maybe");
         let both = a.clone().combine(b.clone());
         assert_eq!(both.items().len(), 2);
         assert_eq!(both.items()[0], a.items()[0]);

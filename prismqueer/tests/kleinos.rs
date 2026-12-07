@@ -175,7 +175,7 @@ fn a_message_and_a_reply_read_as_not_make_one_bigon_with_one_comma() {
 
     // It feeds the hypothesis: one open loop, a menu for it.
     match p.hypothesize() {
-        Imperfect::Partial(h, open) => {
+        Imperfect::Maybe(h, open) => {
             assert_eq!(open.items().len(), 1);
             assert!(matches!(
                 open.items().iter().next(),
@@ -184,7 +184,7 @@ fn a_message_and_a_reply_read_as_not_make_one_bigon_with_one_comma() {
             assert_eq!(h.alternatives().len(), 1);
             assert_eq!(h.ground(), p.oid());
         }
-        other => panic!("expected Partial with one comma, got {other:?}"),
+        other => panic!("expected Maybe with one comma, got {other:?}"),
     }
 }
 
@@ -201,7 +201,7 @@ fn a_reply_read_as_sent_closes_the_bigon() {
     assert!(p.third()[0].holonomy().is_identity());
     assert!(!p.third()[0].is_comma());
     assert!(p.commas().is_empty(), "no comma");
-    assert!(matches!(p.hypothesize(), Imperfect::Success(_)));
+    assert!(matches!(p.hypothesize(), Imperfect::True(_)));
 }
 
 /// Falsifier 2: drop the reply. One span, a tree: zero loops.

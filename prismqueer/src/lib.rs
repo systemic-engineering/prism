@@ -19,9 +19,9 @@
 //! ```
 //!
 //! Algebraically: a Beam is a **semifunctor** — you can map over the carried
-//! value (`smap`), but the identity law may not hold because Failure beams
-//! break it (mapping over a Failure panics rather than returning the same
-//! Failure). A Prism is a **monoid** lifted into that semifunctor: prisms
+//! value (`smap`), but the identity law may not hold because False beams
+//! break it (mapping over a False panics rather than returning the same
+//! False). A Prism is a **monoid** lifted into that semifunctor: prisms
 //! compose associatively (`focus | project | settle` chains), and an identity
 //! prism exists (pass-through on all three stages). This means pipelines are
 //! type-safe by construction — the compiler enforces that each stage's output
@@ -328,7 +328,7 @@ pub fn apply<P: Prism>(prism: &P, beam: P::Input) -> P::Refracted {
 ///   output type and is dropped by `into_focus`.
 ///
 /// Returns `Imperfect<Out, E, L>` — the focus payload of the refracted
-/// beam: `Success(out)`, `Partial(out, loss)`, or `Failure(err, loss)`.
+/// beam: `True(out)`, `Maybe(out, loss)`, or `False(err, loss)`.
 ///
 /// ## Why this exists (and isn't just `apply(...).into_focus()`)
 ///
@@ -523,7 +523,7 @@ mod tests {
         let projected = seed("hello")
             .apply(Focus(&CountPrism))
             .apply(Project(&CountPrism));
-        let zoomed = projected.smap(|&n| Imperfect::success(n * 2));
+        let zoomed = projected.smap(|&n| Imperfect::r#true(n * 2));
         assert_eq!(zoomed.result().ok(), Some(&10));
     }
 
@@ -532,7 +532,7 @@ mod tests {
         let projected = seed("abc")
             .apply(Focus(&CountPrism))
             .apply(Project(&CountPrism));
-        let split = projected.smap(|&n| Imperfect::success((0..n as u32).collect::<Vec<_>>()));
+        let split = projected.smap(|&n| Imperfect::r#true((0..n as u32).collect::<Vec<_>>()));
         assert_eq!(split.result().ok(), Some(&vec![0, 1, 2]));
     }
 }

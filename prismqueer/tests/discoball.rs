@@ -253,7 +253,7 @@ fn an_odd_not_loop_is_a_horizontal_twist_at_exit_one_and_not_darkness() {
     assert!(report.triple().horizontal(), "an odd `not` loop twists");
     assert_eq!(checked_twist(report), 1, "one loop, one certificate");
     assert!(report.triple().findings().is_empty(), "no declaration");
-    assert_eq!(report.exit(), Exit::Uncertain, "twisted light, Partial");
+    assert_eq!(report.exit(), Exit::Uncertain, "twisted light, Maybe");
     assert_eq!(report.exit().code(), 1);
     assert_eq!(report.triple().lums(), 3, "twisted light is still light");
     assert!(reading.dark().is_empty(), "a twist is not darkness");
@@ -893,20 +893,20 @@ fn a_known_horizontal_twist_masked_by_darkness_surfaces_under_twist_first() {
     visits.push(dark(1, Received::Hole));
 
     // The parts, as the ball reads them: the stable facet clear, the odd
-    // `not` loop a Partial marked as a twist, the hole a Failure.
+    // `not` loop a Maybe marked as a twist, the hole a False.
     let mut ball = unlit_two();
     for v in &visits {
         ball.visit(v).expect("on the ball");
     }
     let parts = ball.measure(&NoDeclarations).parts();
     assert_eq!(parts.len(), 3);
-    assert!(matches!(parts[0], Imperfect::Success(_)));
-    assert!(matches!(&parts[1], Imperfect::Partial(_, l) if l.items().iter().any(Mark::is_twist)));
-    assert!(matches!(parts[2], Imperfect::Failure(_, _)));
+    assert!(matches!(parts[0], Imperfect::True(_)));
+    assert!(matches!(&parts[1], Imperfect::Maybe(_, l) if l.items().iter().any(Mark::is_twist)));
+    assert!(matches!(parts[2], Imperfect::False(_, _)));
 
     let joined = replay(&unlit_two(), &visits, &NoDeclarations, &TwistFirst).expect("on the ball");
     let (reports, loss) = match joined {
-        Imperfect::Partial(reports, loss) => (reports, loss),
+        Imperfect::Maybe(reports, loss) => (reports, loss),
         other => panic!("expected the twist to show, got {other:?}"),
     };
     let names: Vec<&str> = reports.iter().map(|r| r.name()).collect();
@@ -939,7 +939,7 @@ fn the_order_is_the_caller_s_under_darkness_first_the_darkness_shows() {
     let joined =
         replay(&unlit_two(), &visits, &NoDeclarations, &DarknessFirst).expect("on the ball");
     let (shown, loss) = match joined {
-        Imperfect::Failure(shown, loss) => (shown, loss),
+        Imperfect::False(shown, loss) => (shown, loss),
         other => panic!("expected the darkness to show, got {other:?}"),
     };
     assert_eq!(shown.dark(), DarkSpot::new(1, Received::Hole));
@@ -972,7 +972,7 @@ fn a_known_vertical_twist_masked_by_darkness_surfaces_the_same_way() {
     visits.push(dark(0, Received::Unreadable));
 
     match replay(&spec, &visits, &Functional, &TwistFirst).expect("on the ball") {
-        Imperfect::Partial(reports, loss) => {
+        Imperfect::Maybe(reports, loss) => {
             assert_eq!(reports[0].triple().findings(), &[(2, 3)]);
             assert!(!reports[0].triple().horizontal(), "no loop: vertical only");
             assert_eq!(
@@ -988,7 +988,7 @@ fn a_known_vertical_twist_masked_by_darkness_surfaces_the_same_way() {
         other => panic!("expected the paradox to show, got {other:?}"),
     }
     match replay(&spec, &visits, &Functional, &DarknessFirst).expect("on the ball") {
-        Imperfect::Failure(shown, loss) => {
+        Imperfect::False(shown, loss) => {
             assert_eq!(shown.dark(), DarkSpot::new(0, Received::Unreadable));
             assert_eq!(twists(&loss).len(), 1, "the paradox is kept");
         }
@@ -1015,7 +1015,7 @@ fn an_unknown_twist_is_not_surfaced_the_darkness_shows_and_keeps_exit_two() {
     let visits = [light(0, &[1]), dark(0, Received::Hole)];
 
     match replay(&spec, &visits, &NoDeclarations, &TwistFirst).expect("on the ball") {
-        Imperfect::Failure(shown, loss) => {
+        Imperfect::False(shown, loss) => {
             assert_eq!(shown.dark(), DarkSpot::new(0, Received::Hole));
             assert_eq!(shown.exit(), Some(DarkExit::Unknown), "still exit 2");
             assert!(twists(&loss).is_empty(), "replay invents no twist");
@@ -1075,7 +1075,7 @@ fn replay_is_deterministic_and_independent_visits_commute() {
     ba.extend([dark(2, Received::Budget), dark(1, Received::Hole)]);
     let shown =
         |visits: &[Visit]| match replay(&unlit_two(), visits, &NoDeclarations, &DarknessFirst) {
-            Ok(Imperfect::Failure(s, _)) => s.dark(),
+            Ok(Imperfect::False(s, _)) => s.dark(),
             other => panic!("expected darkness, got {other:?}"),
         };
     assert_eq!(shown(&ab), DarkSpot::new(1, Received::Hole));
@@ -1085,7 +1085,7 @@ fn replay_is_deterministic_and_independent_visits_commute() {
     // light is not monotone by fiat, so a reversed run is another run.
     let trace = |visits: &[Visit]| match replay(&unlit_two(), visits, &NoDeclarations, &TwistFirst)
     {
-        Ok(Imperfect::Partial(r, _)) => r[0].triple().lums_trace().to_vec(),
+        Ok(Imperfect::Maybe(r, _)) => r[0].triple().lums_trace().to_vec(),
         other => panic!("expected the twist to show, got {other:?}"),
     };
     let rising = [light(0, &[0]), light(0, &[0, 1]), light(1, &[2, 3])];

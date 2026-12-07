@@ -30,10 +30,10 @@
 //!   Unranked: a menu (ADO's Offer), with no ranking field. A ranking is a
 //!   separate record under a named ruler.
 //!
-//! [`hypothesize`] is `Success` when flat (nothing to hypothesise),
-//! `Partial` with the located loops and curved faces as its loss, and
-//! `Failure` only on a type error ([`CompositionError`]). The empty input
-//! is the unit of composition: `Success`, never `Failure`.
+//! [`hypothesize`] is `True` when flat (nothing to hypothesise),
+//! `Maybe` with the located loops and curved faces as its loss, and
+//! `False` only on a type error ([`CompositionError`]). The empty input
+//! is the unit of composition: `True`, never `False`.
 //!
 //! No metric is referenced anywhere on this path. Composition (H⁰,
 //! holonomy, located loops, curvature) needs none; a metric enters only
@@ -73,7 +73,7 @@
 //! use prism_laws::hypothesis::*;
 //! use prism_laws::room::Q;
 //! use terni::Imperfect;
-//! if let Imperfect::Success(h) = hypothesize::<Q>(&[], &[], &[]) {
+//! if let Imperfect::True(h) = hypothesize::<Q>(&[], &[], &[]) {
 //!     let _ = h.ranking();
 //! }
 //! ```
@@ -84,7 +84,7 @@
 //! use prism_laws::hypothesis::*;
 //! use prism_laws::room::Q;
 //! use terni::Imperfect;
-//! if let Imperfect::Success(h) = hypothesize::<Q>(&[], &[], &[]) {
+//! if let Imperfect::True(h) = hypothesize::<Q>(&[], &[], &[]) {
 //!     let _ = (h.ground(), h.alternatives());
 //! }
 //! ```
@@ -773,7 +773,7 @@ pub enum Closure {
     Bias(Oid),
 }
 
-/// What a `Partial` hypothesis leaves open: a located loop, or a declared
+/// What a `Maybe` hypothesis leaves open: a located loop, or a declared
 /// face that doesn't close.
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum Obstruction {
@@ -822,10 +822,10 @@ fn closures<R: Scalar>(l: &Located<R>) -> BTreeSet<Closure> {
     menu
 }
 
-/// Compose, then propose: `Success` when flat (no alternatives),
-/// `Partial` when loops are open or faces curved (the obstructions as its
-/// loss), `Failure` only on a type error. The empty input is the unit:
-/// `Success`.
+/// Compose, then propose: `True` when flat (no alternatives),
+/// `Maybe` when loops are open or faces curved (the obstructions as its
+/// loss), `False` only on a type error. The empty input is the unit:
+/// `True`.
 pub fn hypothesize<R: Scalar>(
     frames: &[Frame],
     relations: &[Relation<R>],
@@ -833,7 +833,7 @@ pub fn hypothesize<R: Scalar>(
 ) -> Imperfect<Hypothesis, CompositionError, terni::Located<BTreeSet<Obstruction>>> {
     let composite = match compose(frames, relations, faces) {
         Ok(c) => c,
-        Err(e) => return Imperfect::Failure(e, terni::Located::new(BTreeSet::new())),
+        Err(e) => return Imperfect::False(e, terni::Located::new(BTreeSet::new())),
     };
     let alternatives: BTreeMap<LoopId, BTreeSet<Closure>> = composite
         .holonomy
@@ -857,9 +857,9 @@ pub fn hypothesize<R: Scalar>(
         alternatives,
     };
     if open.is_empty() {
-        Imperfect::Success(hypothesis)
+        Imperfect::True(hypothesis)
     } else {
-        Imperfect::Partial(hypothesis, terni::Located::new(open))
+        Imperfect::Maybe(hypothesis, terni::Located::new(open))
     }
 }
 

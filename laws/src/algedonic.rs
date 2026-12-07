@@ -253,7 +253,7 @@ impl Enclosure {
     }
 }
 
-/// The interval order: `[a, b] ≤ [c, d]` iff `a ≤ c` and `b ≤ d`. Partial:
+/// The interval order: `[a, b] ≤ [c, d]` iff `a ≤ c` and `b ≤ d`. Maybe:
 /// `[0, 3]` and `[1, 2]` are incomparable.
 impl PartialOrd for Enclosure {
     fn partial_cmp(&self, other: &Self) -> Option<Ordering> {

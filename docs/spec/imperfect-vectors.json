@@ -3,11 +3,11 @@
     {
       "args": {},
       "expected": {
-        "status": "success",
+        "status": "true",
         "value": 3
       },
       "input": {
-        "status": "success",
+        "status": "true",
         "value": 2
       },
       "loss": "readings",
@@ -16,11 +16,11 @@
     {
       "args": {},
       "expected": {
-        "status": "success",
+        "status": "true",
         "value": 2
       },
       "input": {
-        "status": "success",
+        "status": "true",
         "value": 2
       },
       "loss": "readings",
@@ -33,7 +33,7 @@
         "readings": []
       },
       "input": {
-        "status": "success",
+        "status": "true",
         "value": 2
       },
       "loss": "readings",
@@ -43,7 +43,7 @@
       "args": {},
       "expected": 2,
       "input": {
-        "status": "success",
+        "status": "true",
         "value": 2
       },
       "loss": "readings",
@@ -53,7 +53,7 @@
       "args": {},
       "expected": null,
       "input": {
-        "status": "success",
+        "status": "true",
         "value": 2
       },
       "loss": "readings",
@@ -65,7 +65,7 @@
         "ok": 2
       },
       "input": {
-        "status": "success",
+        "status": "true",
         "value": 2
       },
       "loss": "readings",
@@ -76,11 +76,11 @@
         "default": 7
       },
       "expected": {
-        "status": "success",
+        "status": "true",
         "value": 2
       },
       "input": {
-        "status": "success",
+        "status": "true",
         "value": 2
       },
       "loss": "readings",
@@ -89,16 +89,16 @@
     {
       "args": {
         "next": {
-          "status": "success",
+          "status": "true",
           "value": 10
         }
       },
       "expected": {
-        "status": "success",
+        "status": "true",
         "value": 12
       },
       "input": {
-        "status": "success",
+        "status": "true",
         "value": 2
       },
       "loss": "readings",
@@ -107,16 +107,16 @@
     {
       "args": {
         "next": {
-          "status": "success",
+          "status": "true",
           "value": 10
         }
       },
       "expected": {
-        "status": "success",
+        "status": "true",
         "value": 2
       },
       "input": {
-        "status": "success",
+        "status": "true",
         "value": 2
       },
       "loss": "readings",
@@ -125,16 +125,16 @@
     {
       "args": {
         "next": {
-          "status": "success",
+          "status": "true",
           "value": 10
         }
       },
       "expected": {
-        "status": "success",
+        "status": "true",
         "value": 10
       },
       "input": {
-        "status": "success",
+        "status": "true",
         "value": 2
       },
       "loss": "readings",
@@ -152,7 +152,7 @@
               ]
             ]
           },
-          "status": "partial",
+          "status": "maybe",
           "value": 10
         }
       },
@@ -166,11 +166,11 @@
             ]
           ]
         },
-        "status": "partial",
+        "status": "maybe",
         "value": 12
       },
       "input": {
-        "status": "success",
+        "status": "true",
         "value": 2
       },
       "loss": "readings",
@@ -188,16 +188,16 @@
               ]
             ]
           },
-          "status": "partial",
+          "status": "maybe",
           "value": 10
         }
       },
       "expected": {
-        "status": "success",
+        "status": "true",
         "value": 2
       },
       "input": {
-        "status": "success",
+        "status": "true",
         "value": 2
       },
       "loss": "readings",
@@ -215,7 +215,7 @@
               ]
             ]
           },
-          "status": "partial",
+          "status": "maybe",
           "value": 10
         }
       },
@@ -229,11 +229,11 @@
             ]
           ]
         },
-        "status": "partial",
+        "status": "maybe",
         "value": 10
       },
       "input": {
-        "status": "success",
+        "status": "true",
         "value": 2
       },
       "loss": "readings",
@@ -246,7 +246,7 @@
             "all": false,
             "readings": []
           },
-          "status": "partial",
+          "status": "maybe",
           "value": 10
         }
       },
@@ -255,11 +255,11 @@
           "all": false,
           "readings": []
         },
-        "status": "partial",
+        "status": "maybe",
         "value": 12
       },
       "input": {
-        "status": "success",
+        "status": "true",
         "value": 2
       },
       "loss": "readings",
@@ -272,16 +272,16 @@
             "all": false,
             "readings": []
           },
-          "status": "partial",
+          "status": "maybe",
           "value": 10
         }
       },
       "expected": {
-        "status": "success",
+        "status": "true",
         "value": 2
       },
       "input": {
-        "status": "success",
+        "status": "true",
         "value": 2
       },
       "loss": "readings",
@@ -294,7 +294,7 @@
             "all": false,
             "readings": []
           },
-          "status": "partial",
+          "status": "maybe",
           "value": 10
         }
       },
@@ -303,11 +303,11 @@
           "all": false,
           "readings": []
         },
-        "status": "partial",
+        "status": "maybe",
         "value": 10
       },
       "input": {
-        "status": "success",
+        "status": "true",
         "value": 2
       },
       "loss": "readings",
@@ -326,7 +326,7 @@
               ]
             ]
           },
-          "status": "failure"
+          "status": "false"
         }
       },
       "expected": {
@@ -340,10 +340,10 @@
             ]
           ]
         },
-        "status": "failure"
+        "status": "false"
       },
       "input": {
-        "status": "success",
+        "status": "true",
         "value": 2
       },
       "loss": "readings",
@@ -362,15 +362,15 @@
               ]
             ]
           },
-          "status": "failure"
+          "status": "false"
         }
       },
       "expected": {
-        "status": "success",
+        "status": "true",
         "value": 2
       },
       "input": {
-        "status": "success",
+        "status": "true",
         "value": 2
       },
       "loss": "readings",
@@ -389,7 +389,7 @@
               ]
             ]
           },
-          "status": "failure"
+          "status": "false"
         }
       },
       "expected": {
@@ -403,10 +403,10 @@
             ]
           ]
         },
-        "status": "failure"
+        "status": "false"
       },
       "input": {
-        "status": "success",
+        "status": "true",
         "value": 2
       },
       "loss": "readings",
@@ -424,7 +424,7 @@
             ]
           ]
         },
-        "status": "partial",
+        "status": "maybe",
         "value": 3
       },
       "input": {
@@ -437,7 +437,7 @@
             ]
           ]
         },
-        "status": "partial",
+        "status": "maybe",
         "value": 2
       },
       "loss": "readings",
@@ -455,7 +455,7 @@
             ]
           ]
         },
-        "status": "partial",
+        "status": "maybe",
         "value": 2
       },
       "input": {
@@ -468,7 +468,7 @@
             ]
           ]
         },
-        "status": "partial",
+        "status": "maybe",
         "value": 2
       },
       "loss": "readings",
@@ -495,7 +495,7 @@
             ]
           ]
         },
-        "status": "partial",
+        "status": "maybe",
         "value": 2
       },
       "loss": "readings",
@@ -514,7 +514,7 @@
             ]
           ]
         },
-        "status": "partial",
+        "status": "maybe",
         "value": 2
       },
       "loss": "readings",
@@ -533,7 +533,7 @@
             ]
           ]
         },
-        "status": "partial",
+        "status": "maybe",
         "value": 2
       },
       "loss": "readings",
@@ -554,7 +554,7 @@
             ]
           ]
         },
-        "status": "partial",
+        "status": "maybe",
         "value": 2
       },
       "loss": "readings",
@@ -574,7 +574,7 @@
             ]
           ]
         },
-        "status": "partial",
+        "status": "maybe",
         "value": 2
       },
       "input": {
@@ -587,7 +587,7 @@
             ]
           ]
         },
-        "status": "partial",
+        "status": "maybe",
         "value": 2
       },
       "loss": "readings",
@@ -596,7 +596,7 @@
     {
       "args": {
         "next": {
-          "status": "success",
+          "status": "true",
           "value": 10
         }
       },
@@ -610,7 +610,7 @@
             ]
           ]
         },
-        "status": "partial",
+        "status": "maybe",
         "value": 12
       },
       "input": {
@@ -623,7 +623,7 @@
             ]
           ]
         },
-        "status": "partial",
+        "status": "maybe",
         "value": 2
       },
       "loss": "readings",
@@ -632,7 +632,7 @@
     {
       "args": {
         "next": {
-          "status": "success",
+          "status": "true",
           "value": 10
         }
       },
@@ -646,7 +646,7 @@
             ]
           ]
         },
-        "status": "partial",
+        "status": "maybe",
         "value": 2
       },
       "input": {
@@ -659,7 +659,7 @@
             ]
           ]
         },
-        "status": "partial",
+        "status": "maybe",
         "value": 2
       },
       "loss": "readings",
@@ -668,7 +668,7 @@
     {
       "args": {
         "next": {
-          "status": "success",
+          "status": "true",
           "value": 10
         }
       },
@@ -682,7 +682,7 @@
             ]
           ]
         },
-        "status": "partial",
+        "status": "maybe",
         "value": 10
       },
       "input": {
@@ -695,7 +695,7 @@
             ]
           ]
         },
-        "status": "partial",
+        "status": "maybe",
         "value": 2
       },
       "loss": "readings",
@@ -713,7 +713,7 @@
               ]
             ]
           },
-          "status": "partial",
+          "status": "maybe",
           "value": 10
         }
       },
@@ -731,7 +731,7 @@
             ]
           ]
         },
-        "status": "partial",
+        "status": "maybe",
         "value": 12
       },
       "input": {
@@ -744,7 +744,7 @@
             ]
           ]
         },
-        "status": "partial",
+        "status": "maybe",
         "value": 2
       },
       "loss": "readings",
@@ -762,7 +762,7 @@
               ]
             ]
           },
-          "status": "partial",
+          "status": "maybe",
           "value": 10
         }
       },
@@ -776,7 +776,7 @@
             ]
           ]
         },
-        "status": "partial",
+        "status": "maybe",
         "value": 2
       },
       "input": {
@@ -789,7 +789,7 @@
             ]
           ]
         },
-        "status": "partial",
+        "status": "maybe",
         "value": 2
       },
       "loss": "readings",
@@ -807,7 +807,7 @@
               ]
             ]
           },
-          "status": "partial",
+          "status": "maybe",
           "value": 10
         }
       },
@@ -825,7 +825,7 @@
             ]
           ]
         },
-        "status": "partial",
+        "status": "maybe",
         "value": 10
       },
       "input": {
@@ -838,7 +838,7 @@
             ]
           ]
         },
-        "status": "partial",
+        "status": "maybe",
         "value": 2
       },
       "loss": "readings",
@@ -851,7 +851,7 @@
             "all": false,
             "readings": []
           },
-          "status": "partial",
+          "status": "maybe",
           "value": 10
         }
       },
@@ -865,7 +865,7 @@
             ]
           ]
         },
-        "status": "partial",
+        "status": "maybe",
         "value": 12
       },
       "input": {
@@ -878,7 +878,7 @@
             ]
           ]
         },
-        "status": "partial",
+        "status": "maybe",
         "value": 2
       },
       "loss": "readings",
@@ -891,7 +891,7 @@
             "all": false,
             "readings": []
           },
-          "status": "partial",
+          "status": "maybe",
           "value": 10
         }
       },
@@ -905,7 +905,7 @@
             ]
           ]
         },
-        "status": "partial",
+        "status": "maybe",
         "value": 2
       },
       "input": {
@@ -918,7 +918,7 @@
             ]
           ]
         },
-        "status": "partial",
+        "status": "maybe",
         "value": 2
       },
       "loss": "readings",
@@ -931,7 +931,7 @@
             "all": false,
             "readings": []
           },
-          "status": "partial",
+          "status": "maybe",
           "value": 10
         }
       },
@@ -945,7 +945,7 @@
             ]
           ]
         },
-        "status": "partial",
+        "status": "maybe",
         "value": 10
       },
       "input": {
@@ -958,7 +958,7 @@
             ]
           ]
         },
-        "status": "partial",
+        "status": "maybe",
         "value": 2
       },
       "loss": "readings",
@@ -977,7 +977,7 @@
               ]
             ]
           },
-          "status": "failure"
+          "status": "false"
         }
       },
       "expected": {
@@ -995,7 +995,7 @@
             ]
           ]
         },
-        "status": "failure"
+        "status": "false"
       },
       "input": {
         "loss": {
@@ -1007,7 +1007,7 @@
             ]
           ]
         },
-        "status": "partial",
+        "status": "maybe",
         "value": 2
       },
       "loss": "readings",
@@ -1026,7 +1026,7 @@
               ]
             ]
           },
-          "status": "failure"
+          "status": "false"
         }
       },
       "expected": {
@@ -1039,7 +1039,7 @@
             ]
           ]
         },
-        "status": "partial",
+        "status": "maybe",
         "value": 2
       },
       "input": {
@@ -1052,7 +1052,7 @@
             ]
           ]
         },
-        "status": "partial",
+        "status": "maybe",
         "value": 2
       },
       "loss": "readings",
@@ -1071,7 +1071,7 @@
               ]
             ]
           },
-          "status": "failure"
+          "status": "false"
         }
       },
       "expected": {
@@ -1089,7 +1089,7 @@
             ]
           ]
         },
-        "status": "failure"
+        "status": "false"
       },
       "input": {
         "loss": {
@@ -1101,7 +1101,7 @@
             ]
           ]
         },
-        "status": "partial",
+        "status": "maybe",
         "value": 2
       },
       "loss": "readings",
@@ -1114,7 +1114,7 @@
           "all": false,
           "readings": []
         },
-        "status": "partial",
+        "status": "maybe",
         "value": 3
       },
       "input": {
@@ -1122,7 +1122,7 @@
           "all": false,
           "readings": []
         },
-        "status": "partial",
+        "status": "maybe",
         "value": 2
       },
       "loss": "readings",
@@ -1135,7 +1135,7 @@
           "all": false,
           "readings": []
         },
-        "status": "partial",
+        "status": "maybe",
         "value": 2
       },
       "input": {
@@ -1143,7 +1143,7 @@
           "all": false,
           "readings": []
         },
-        "status": "partial",
+        "status": "maybe",
         "value": 2
       },
       "loss": "readings",
@@ -1160,7 +1160,7 @@
           "all": false,
           "readings": []
         },
-        "status": "partial",
+        "status": "maybe",
         "value": 2
       },
       "loss": "readings",
@@ -1174,7 +1174,7 @@
           "all": false,
           "readings": []
         },
-        "status": "partial",
+        "status": "maybe",
         "value": 2
       },
       "loss": "readings",
@@ -1188,7 +1188,7 @@
           "all": false,
           "readings": []
         },
-        "status": "partial",
+        "status": "maybe",
         "value": 2
       },
       "loss": "readings",
@@ -1204,7 +1204,7 @@
           "all": false,
           "readings": []
         },
-        "status": "partial",
+        "status": "maybe",
         "value": 2
       },
       "loss": "readings",
@@ -1219,7 +1219,7 @@
           "all": false,
           "readings": []
         },
-        "status": "partial",
+        "status": "maybe",
         "value": 2
       },
       "input": {
@@ -1227,7 +1227,7 @@
           "all": false,
           "readings": []
         },
-        "status": "partial",
+        "status": "maybe",
         "value": 2
       },
       "loss": "readings",
@@ -1236,7 +1236,7 @@
     {
       "args": {
         "next": {
-          "status": "success",
+          "status": "true",
           "value": 10
         }
       },
@@ -1245,7 +1245,7 @@
           "all": false,
           "readings": []
         },
-        "status": "partial",
+        "status": "maybe",
         "value": 12
       },
       "input": {
@@ -1253,7 +1253,7 @@
           "all": false,
           "readings": []
         },
-        "status": "partial",
+        "status": "maybe",
         "value": 2
       },
       "loss": "readings",
@@ -1262,7 +1262,7 @@
     {
       "args": {
         "next": {
-          "status": "success",
+          "status": "true",
           "value": 10
         }
       },
@@ -1271,7 +1271,7 @@
           "all": false,
           "readings": []
         },
-        "status": "partial",
+        "status": "maybe",
         "value": 2
       },
       "input": {
@@ -1279,7 +1279,7 @@
           "all": false,
           "readings": []
         },
-        "status": "partial",
+        "status": "maybe",
         "value": 2
       },
       "loss": "readings",
@@ -1288,7 +1288,7 @@
     {
       "args": {
         "next": {
-          "status": "success",
+          "status": "true",
           "value": 10
         }
       },
@@ -1297,7 +1297,7 @@
           "all": false,
           "readings": []
         },
-        "status": "partial",
+        "status": "maybe",
         "value": 10
       },
       "input": {
@@ -1305,7 +1305,7 @@
           "all": false,
           "readings": []
         },
-        "status": "partial",
+        "status": "maybe",
         "value": 2
       },
       "loss": "readings",
@@ -1323,7 +1323,7 @@
               ]
             ]
           },
-          "status": "partial",
+          "status": "maybe",
           "value": 10
         }
       },
@@ -1337,7 +1337,7 @@
             ]
           ]
         },
-        "status": "partial",
+        "status": "maybe",
         "value": 12
       },
       "input": {
@@ -1345,7 +1345,7 @@
           "all": false,
           "readings": []
         },
-        "status": "partial",
+        "status": "maybe",
         "value": 2
       },
       "loss": "readings",
@@ -1363,7 +1363,7 @@
               ]
             ]
           },
-          "status": "partial",
+          "status": "maybe",
           "value": 10
         }
       },
@@ -1372,7 +1372,7 @@
           "all": false,
           "readings": []
         },
-        "status": "partial",
+        "status": "maybe",
         "value": 2
       },
       "input": {
@@ -1380,7 +1380,7 @@
           "all": false,
           "readings": []
         },
-        "status": "partial",
+        "status": "maybe",
         "value": 2
       },
       "loss": "readings",
@@ -1398,7 +1398,7 @@
               ]
             ]
           },
-          "status": "partial",
+          "status": "maybe",
           "value": 10
         }
       },
@@ -1412,7 +1412,7 @@
             ]
           ]
         },
-        "status": "partial",
+        "status": "maybe",
         "value": 10
       },
       "input": {
@@ -1420,7 +1420,7 @@
           "all": false,
           "readings": []
         },
-        "status": "partial",
+        "status": "maybe",
         "value": 2
       },
       "loss": "readings",
@@ -1433,7 +1433,7 @@
             "all": false,
             "readings": []
           },
-          "status": "partial",
+          "status": "maybe",
           "value": 10
         }
       },
@@ -1442,7 +1442,7 @@
           "all": false,
           "readings": []
         },
-        "status": "partial",
+        "status": "maybe",
         "value": 12
       },
       "input": {
@@ -1450,7 +1450,7 @@
           "all": false,
           "readings": []
         },
-        "status": "partial",
+        "status": "maybe",
         "value": 2
       },
       "loss": "readings",
@@ -1463,7 +1463,7 @@
             "all": false,
             "readings": []
           },
-          "status": "partial",
+          "status": "maybe",
           "value": 10
         }
       },
@@ -1472,7 +1472,7 @@
           "all": false,
           "readings": []
         },
-        "status": "partial",
+        "status": "maybe",
         "value": 2
       },
       "input": {
@@ -1480,7 +1480,7 @@
           "all": false,
           "readings": []
         },
-        "status": "partial",
+        "status": "maybe",
         "value": 2
       },
       "loss": "readings",
@@ -1493,7 +1493,7 @@
             "all": false,
             "readings": []
           },
-          "status": "partial",
+          "status": "maybe",
           "value": 10
         }
       },
@@ -1502,7 +1502,7 @@
           "all": false,
           "readings": []
         },
-        "status": "partial",
+        "status": "maybe",
         "value": 10
       },
       "input": {
@@ -1510,7 +1510,7 @@
           "all": false,
           "readings": []
         },
-        "status": "partial",
+        "status": "maybe",
         "value": 2
       },
       "loss": "readings",
@@ -1529,7 +1529,7 @@
               ]
             ]
           },
-          "status": "failure"
+          "status": "false"
         }
       },
       "expected": {
@@ -1543,14 +1543,14 @@
             ]
           ]
         },
-        "status": "failure"
+        "status": "false"
       },
       "input": {
         "loss": {
           "all": false,
           "readings": []
         },
-        "status": "partial",
+        "status": "maybe",
         "value": 2
       },
       "loss": "readings",
@@ -1569,7 +1569,7 @@
               ]
             ]
           },
-          "status": "failure"
+          "status": "false"
         }
       },
       "expected": {
@@ -1577,7 +1577,7 @@
           "all": false,
           "readings": []
         },
-        "status": "partial",
+        "status": "maybe",
         "value": 2
       },
       "input": {
@@ -1585,7 +1585,7 @@
           "all": false,
           "readings": []
         },
-        "status": "partial",
+        "status": "maybe",
         "value": 2
       },
       "loss": "readings",
@@ -1604,7 +1604,7 @@
               ]
             ]
           },
-          "status": "failure"
+          "status": "false"
         }
       },
       "expected": {
@@ -1618,14 +1618,14 @@
             ]
           ]
         },
-        "status": "failure"
+        "status": "false"
       },
       "input": {
         "loss": {
           "all": false,
           "readings": []
         },
-        "status": "partial",
+        "status": "maybe",
         "value": 2
       },
       "loss": "readings",
@@ -1644,7 +1644,7 @@
             ]
           ]
         },
-        "status": "failure"
+        "status": "false"
       },
       "input": {
         "error": "boom",
@@ -1657,7 +1657,7 @@
             ]
           ]
         },
-        "status": "failure"
+        "status": "false"
       },
       "loss": "readings",
       "op": "map"
@@ -1675,7 +1675,7 @@
             ]
           ]
         },
-        "status": "failure"
+        "status": "false"
       },
       "input": {
         "error": "boom",
@@ -1688,7 +1688,7 @@
             ]
           ]
         },
-        "status": "failure"
+        "status": "false"
       },
       "loss": "readings",
       "op": "map_err"
@@ -1715,7 +1715,7 @@
             ]
           ]
         },
-        "status": "failure"
+        "status": "false"
       },
       "loss": "readings",
       "op": "loss"
@@ -1734,7 +1734,7 @@
             ]
           ]
         },
-        "status": "failure"
+        "status": "false"
       },
       "loss": "readings",
       "op": "ok"
@@ -1753,7 +1753,7 @@
             ]
           ]
         },
-        "status": "failure"
+        "status": "false"
       },
       "loss": "readings",
       "op": "err"
@@ -1774,7 +1774,7 @@
             ]
           ]
         },
-        "status": "failure"
+        "status": "false"
       },
       "loss": "readings",
       "op": "into_result"
@@ -1793,7 +1793,7 @@
             ]
           ]
         },
-        "status": "partial",
+        "status": "maybe",
         "value": 7
       },
       "input": {
@@ -1807,7 +1807,7 @@
             ]
           ]
         },
-        "status": "failure"
+        "status": "false"
       },
       "loss": "readings",
       "op": "unwrap_or"
@@ -1815,7 +1815,7 @@
     {
       "args": {
         "next": {
-          "status": "success",
+          "status": "true",
           "value": 10
         }
       },
@@ -1830,7 +1830,7 @@
             ]
           ]
         },
-        "status": "failure"
+        "status": "false"
       },
       "input": {
         "error": "boom",
@@ -1843,7 +1843,7 @@
             ]
           ]
         },
-        "status": "failure"
+        "status": "false"
       },
       "loss": "readings",
       "op": "eh"
@@ -1851,7 +1851,7 @@
     {
       "args": {
         "next": {
-          "status": "success",
+          "status": "true",
           "value": 10
         }
       },
@@ -1865,7 +1865,7 @@
             ]
           ]
         },
-        "status": "partial",
+        "status": "maybe",
         "value": 10
       },
       "input": {
@@ -1879,7 +1879,7 @@
             ]
           ]
         },
-        "status": "failure"
+        "status": "false"
       },
       "loss": "readings",
       "op": "recover"
@@ -1887,7 +1887,7 @@
     {
       "args": {
         "next": {
-          "status": "success",
+          "status": "true",
           "value": 10
         }
       },
@@ -1902,7 +1902,7 @@
             ]
           ]
         },
-        "status": "failure"
+        "status": "false"
       },
       "input": {
         "error": "boom",
@@ -1915,7 +1915,7 @@
             ]
           ]
         },
-        "status": "failure"
+        "status": "false"
       },
       "loss": "readings",
       "op": "compose"
@@ -1932,7 +1932,7 @@
               ]
             ]
           },
-          "status": "partial",
+          "status": "maybe",
           "value": 10
         }
       },
@@ -1947,7 +1947,7 @@
             ]
           ]
         },
-        "status": "failure"
+        "status": "false"
       },
       "input": {
         "error": "boom",
@@ -1960,7 +1960,7 @@
             ]
           ]
         },
-        "status": "failure"
+        "status": "false"
       },
       "loss": "readings",
       "op": "eh"
@@ -1977,7 +1977,7 @@
               ]
             ]
           },
-          "status": "partial",
+          "status": "maybe",
           "value": 10
         }
       },
@@ -1995,7 +1995,7 @@
             ]
           ]
         },
-        "status": "partial",
+        "status": "maybe",
         "value": 10
       },
       "input": {
@@ -2009,7 +2009,7 @@
             ]
           ]
         },
-        "status": "failure"
+        "status": "false"
       },
       "loss": "readings",
       "op": "recover"
@@ -2026,7 +2026,7 @@
               ]
             ]
           },
-          "status": "partial",
+          "status": "maybe",
           "value": 10
         }
       },
@@ -2041,7 +2041,7 @@
             ]
           ]
         },
-        "status": "failure"
+        "status": "false"
       },
       "input": {
         "error": "boom",
@@ -2054,7 +2054,7 @@
             ]
           ]
         },
-        "status": "failure"
+        "status": "false"
       },
       "loss": "readings",
       "op": "compose"
@@ -2066,7 +2066,7 @@
             "all": false,
             "readings": []
           },
-          "status": "partial",
+          "status": "maybe",
           "value": 10
         }
       },
@@ -2081,7 +2081,7 @@
             ]
           ]
         },
-        "status": "failure"
+        "status": "false"
       },
       "input": {
         "error": "boom",
@@ -2094,7 +2094,7 @@
             ]
           ]
         },
-        "status": "failure"
+        "status": "false"
       },
       "loss": "readings",
       "op": "eh"
@@ -2106,7 +2106,7 @@
             "all": false,
             "readings": []
           },
-          "status": "partial",
+          "status": "maybe",
           "value": 10
         }
       },
@@ -2120,7 +2120,7 @@
             ]
           ]
         },
-        "status": "partial",
+        "status": "maybe",
         "value": 10
       },
       "input": {
@@ -2134,7 +2134,7 @@
             ]
           ]
         },
-        "status": "failure"
+        "status": "false"
       },
       "loss": "readings",
       "op": "recover"
@@ -2146,7 +2146,7 @@
             "all": false,
             "readings": []
           },
-          "status": "partial",
+          "status": "maybe",
           "value": 10
         }
       },
@@ -2161,7 +2161,7 @@
             ]
           ]
         },
-        "status": "failure"
+        "status": "false"
       },
       "input": {
         "error": "boom",
@@ -2174,7 +2174,7 @@
             ]
           ]
         },
-        "status": "failure"
+        "status": "false"
       },
       "loss": "readings",
       "op": "compose"
@@ -2192,7 +2192,7 @@
               ]
             ]
           },
-          "status": "failure"
+          "status": "false"
         }
       },
       "expected": {
@@ -2206,7 +2206,7 @@
             ]
           ]
         },
-        "status": "failure"
+        "status": "false"
       },
       "input": {
         "error": "boom",
@@ -2219,7 +2219,7 @@
             ]
           ]
         },
-        "status": "failure"
+        "status": "false"
       },
       "loss": "readings",
       "op": "eh"
@@ -2237,7 +2237,7 @@
               ]
             ]
           },
-          "status": "failure"
+          "status": "false"
         }
       },
       "expected": {
@@ -2255,7 +2255,7 @@
             ]
           ]
         },
-        "status": "failure"
+        "status": "false"
       },
       "input": {
         "error": "boom",
@@ -2268,7 +2268,7 @@
             ]
           ]
         },
-        "status": "failure"
+        "status": "false"
       },
       "loss": "readings",
       "op": "recover"
@@ -2286,7 +2286,7 @@
               ]
             ]
           },
-          "status": "failure"
+          "status": "false"
         }
       },
       "expected": {
@@ -2300,7 +2300,7 @@
             ]
           ]
         },
-        "status": "failure"
+        "status": "false"
       },
       "input": {
         "error": "boom",
@@ -2313,7 +2313,7 @@
             ]
           ]
         },
-        "status": "failure"
+        "status": "false"
       },
       "loss": "readings",
       "op": "compose"
@@ -2321,7 +2321,7 @@
     {
       "args": {},
       "expected": {
-        "status": "success",
+        "status": "true",
         "value": 5
       },
       "input": {
@@ -2338,7 +2338,7 @@
           "all": false,
           "readings": []
         },
-        "status": "failure"
+        "status": "false"
       },
       "input": {
         "err": "nope"
@@ -2349,7 +2349,7 @@
     {
       "args": {},
       "expected": {
-        "status": "success",
+        "status": "true",
         "value": 5
       },
       "input": 5,
@@ -2364,7 +2364,7 @@
           "all": false,
           "readings": []
         },
-        "status": "failure"
+        "status": "false"
       },
       "input": null,
       "loss": "readings",
@@ -2376,7 +2376,7 @@
         "steps": []
       },
       "expected": {
-        "status": "success",
+        "status": "true",
         "value": 1
       },
       "input": null,
@@ -2388,13 +2388,13 @@
         "finish": 1,
         "steps": [
           {
-            "status": "success",
+            "status": "true",
             "value": 1
           }
         ]
       },
       "expected": {
-        "status": "success",
+        "status": "true",
         "value": 1
       },
       "input": null,
@@ -2415,7 +2415,7 @@
                 ]
               ]
             },
-            "status": "partial",
+            "status": "maybe",
             "value": 1
           }
         ]
@@ -2430,7 +2430,7 @@
             ]
           ]
         },
-        "status": "partial",
+        "status": "maybe",
         "value": 1
       },
       "input": null,
@@ -2446,7 +2446,7 @@
               "all": false,
               "readings": []
             },
-            "status": "partial",
+            "status": "maybe",
             "value": 1
           }
         ]
@@ -2456,7 +2456,7 @@
           "all": false,
           "readings": []
         },
-        "status": "partial",
+        "status": "maybe",
         "value": 1
       },
       "input": null,
@@ -2477,11 +2477,11 @@
                 ]
               ]
             },
-            "status": "partial",
+            "status": "maybe",
             "value": 1
           },
           {
-            "status": "success",
+            "status": "true",
             "value": 1
           },
           {
@@ -2494,7 +2494,7 @@
                 ]
               ]
             },
-            "status": "partial",
+            "status": "maybe",
             "value": 1
           }
         ]
@@ -2513,7 +2513,7 @@
             ]
           ]
         },
-        "status": "partial",
+        "status": "maybe",
         "value": 1
       },
       "input": null,
@@ -2533,7 +2533,7 @@
                 ]
               ]
             },
-            "status": "partial",
+            "status": "maybe",
             "value": 1
           },
           {
@@ -2547,7 +2547,7 @@
                 ]
               ]
             },
-            "status": "failure"
+            "status": "false"
           }
         ]
       },
@@ -2805,11 +2805,11 @@
     {
       "args": {},
       "expected": {
-        "status": "success",
+        "status": "true",
         "value": 3
       },
       "input": {
-        "status": "success",
+        "status": "true",
         "value": 2
       },
       "loss": "located",
@@ -2818,11 +2818,11 @@
     {
       "args": {},
       "expected": {
-        "status": "success",
+        "status": "true",
         "value": 2
       },
       "input": {
-        "status": "success",
+        "status": "true",
         "value": 2
       },
       "loss": "located",
@@ -2835,7 +2835,7 @@
         "items": []
       },
       "input": {
-        "status": "success",
+        "status": "true",
         "value": 2
       },
       "loss": "located",
@@ -2845,7 +2845,7 @@
       "args": {},
       "expected": 2,
       "input": {
-        "status": "success",
+        "status": "true",
         "value": 2
       },
       "loss": "located",
@@ -2855,7 +2855,7 @@
       "args": {},
       "expected": null,
       "input": {
-        "status": "success",
+        "status": "true",
         "value": 2
       },
       "loss": "located",
@@ -2867,7 +2867,7 @@
         "ok": 2
       },
       "input": {
-        "status": "success",
+        "status": "true",
         "value": 2
       },
       "loss": "located",
@@ -2878,11 +2878,11 @@
         "default": 7
       },
       "expected": {
-        "status": "success",
+        "status": "true",
         "value": 2
       },
       "input": {
-        "status": "success",
+        "status": "true",
         "value": 2
       },
       "loss": "located",
@@ -2891,16 +2891,16 @@
     {
       "args": {
         "next": {
-          "status": "success",
+          "status": "true",
           "value": 10
         }
       },
       "expected": {
-        "status": "success",
+        "status": "true",
         "value": 12
       },
       "input": {
-        "status": "success",
+        "status": "true",
         "value": 2
       },
       "loss": "located",
@@ -2909,16 +2909,16 @@
     {
       "args": {
         "next": {
-          "status": "success",
+          "status": "true",
           "value": 10
         }
       },
       "expected": {
-        "status": "success",
+        "status": "true",
         "value": 2
       },
       "input": {
-        "status": "success",
+        "status": "true",
         "value": 2
       },
       "loss": "located",
@@ -2927,16 +2927,16 @@
     {
       "args": {
         "next": {
-          "status": "success",
+          "status": "true",
           "value": 10
         }
       },
       "expected": {
-        "status": "success",
+        "status": "true",
         "value": 10
       },
       "input": {
-        "status": "success",
+        "status": "true",
         "value": 2
       },
       "loss": "located",
@@ -2951,7 +2951,7 @@
               "field 'date' dropped"
             ]
           },
-          "status": "partial",
+          "status": "maybe",
           "value": 10
         }
       },
@@ -2962,11 +2962,11 @@
             "field 'date' dropped"
           ]
         },
-        "status": "partial",
+        "status": "maybe",
         "value": 12
       },
       "input": {
-        "status": "success",
+        "status": "true",
         "value": 2
       },
       "loss": "located",
@@ -2981,16 +2981,16 @@
               "field 'date' dropped"
             ]
           },
-          "status": "partial",
+          "status": "maybe",
           "value": 10
         }
       },
       "expected": {
-        "status": "success",
+        "status": "true",
         "value": 2
       },
       "input": {
-        "status": "success",
+        "status": "true",
         "value": 2
       },
       "loss": "located",
@@ -3005,7 +3005,7 @@
               "field 'date' dropped"
             ]
           },
-          "status": "partial",
+          "status": "maybe",
           "value": 10
         }
       },
@@ -3016,11 +3016,11 @@
             "field 'date' dropped"
           ]
         },
-        "status": "partial",
+        "status": "maybe",
         "value": 10
       },
       "input": {
-        "status": "success",
+        "status": "true",
         "value": 2
       },
       "loss": "located",
@@ -3033,7 +3033,7 @@
             "all": false,
             "items": []
           },
-          "status": "partial",
+          "status": "maybe",
           "value": 10
         }
       },
@@ -3042,11 +3042,11 @@
           "all": false,
           "items": []
         },
-        "status": "partial",
+        "status": "maybe",
         "value": 12
       },
       "input": {
-        "status": "success",
+        "status": "true",
         "value": 2
       },
       "loss": "located",
@@ -3059,16 +3059,16 @@
             "all": false,
             "items": []
           },
-          "status": "partial",
+          "status": "maybe",
           "value": 10
         }
       },
       "expected": {
-        "status": "success",
+        "status": "true",
         "value": 2
       },
       "input": {
-        "status": "success",
+        "status": "true",
         "value": 2
       },
       "loss": "located",
@@ -3081,7 +3081,7 @@
             "all": false,
             "items": []
           },
-          "status": "partial",
+          "status": "maybe",
           "value": 10
         }
       },
@@ -3090,11 +3090,11 @@
           "all": false,
           "items": []
         },
-        "status": "partial",
+        "status": "maybe",
         "value": 10
       },
       "input": {
-        "status": "success",
+        "status": "true",
         "value": 2
       },
       "loss": "located",
@@ -3110,7 +3110,7 @@
               "field 'date' dropped"
             ]
           },
-          "status": "failure"
+          "status": "false"
         }
       },
       "expected": {
@@ -3121,10 +3121,10 @@
             "field 'date' dropped"
           ]
         },
-        "status": "failure"
+        "status": "false"
       },
       "input": {
-        "status": "success",
+        "status": "true",
         "value": 2
       },
       "loss": "located",
@@ -3140,15 +3140,15 @@
               "field 'date' dropped"
             ]
           },
-          "status": "failure"
+          "status": "false"
         }
       },
       "expected": {
-        "status": "success",
+        "status": "true",
         "value": 2
       },
       "input": {
-        "status": "success",
+        "status": "true",
         "value": 2
       },
       "loss": "located",
@@ -3164,7 +3164,7 @@
               "field 'date' dropped"
             ]
           },
-          "status": "failure"
+          "status": "false"
         }
       },
       "expected": {
@@ -3175,10 +3175,10 @@
             "field 'date' dropped"
           ]
         },
-        "status": "failure"
+        "status": "false"
       },
       "input": {
-        "status": "success",
+        "status": "true",
         "value": 2
       },
       "loss": "located",
@@ -3193,7 +3193,7 @@
             "line 4 not parsed"
           ]
         },
-        "status": "partial",
+        "status": "maybe",
         "value": 3
       },
       "input": {
@@ -3203,7 +3203,7 @@
             "line 4 not parsed"
           ]
         },
-        "status": "partial",
+        "status": "maybe",
         "value": 2
       },
       "loss": "located",
@@ -3218,7 +3218,7 @@
             "line 4 not parsed"
           ]
         },
-        "status": "partial",
+        "status": "maybe",
         "value": 2
       },
       "input": {
@@ -3228,7 +3228,7 @@
             "line 4 not parsed"
           ]
         },
-        "status": "partial",
+        "status": "maybe",
         "value": 2
       },
       "loss": "located",
@@ -3249,7 +3249,7 @@
             "line 4 not parsed"
           ]
         },
-        "status": "partial",
+        "status": "maybe",
         "value": 2
       },
       "loss": "located",
@@ -3265,7 +3265,7 @@
             "line 4 not parsed"
           ]
         },
-        "status": "partial",
+        "status": "maybe",
         "value": 2
       },
       "loss": "located",
@@ -3281,7 +3281,7 @@
             "line 4 not parsed"
           ]
         },
-        "status": "partial",
+        "status": "maybe",
         "value": 2
       },
       "loss": "located",
@@ -3299,7 +3299,7 @@
             "line 4 not parsed"
           ]
         },
-        "status": "partial",
+        "status": "maybe",
         "value": 2
       },
       "loss": "located",
@@ -3316,7 +3316,7 @@
             "line 4 not parsed"
           ]
         },
-        "status": "partial",
+        "status": "maybe",
         "value": 2
       },
       "input": {
@@ -3326,7 +3326,7 @@
             "line 4 not parsed"
           ]
         },
-        "status": "partial",
+        "status": "maybe",
         "value": 2
       },
       "loss": "located",
@@ -3335,7 +3335,7 @@
     {
       "args": {
         "next": {
-          "status": "success",
+          "status": "true",
           "value": 10
         }
       },
@@ -3346,7 +3346,7 @@
             "line 4 not parsed"
           ]
         },
-        "status": "partial",
+        "status": "maybe",
         "value": 12
       },
       "input": {
@@ -3356,7 +3356,7 @@
             "line 4 not parsed"
           ]
         },
-        "status": "partial",
+        "status": "maybe",
         "value": 2
       },
       "loss": "located",
@@ -3365,7 +3365,7 @@
     {
       "args": {
         "next": {
-          "status": "success",
+          "status": "true",
           "value": 10
         }
       },
@@ -3376,7 +3376,7 @@
             "line 4 not parsed"
           ]
         },
-        "status": "partial",
+        "status": "maybe",
         "value": 2
       },
       "input": {
@@ -3386,7 +3386,7 @@
             "line 4 not parsed"
           ]
         },
-        "status": "partial",
+        "status": "maybe",
         "value": 2
       },
       "loss": "located",
@@ -3395,7 +3395,7 @@
     {
       "args": {
         "next": {
-          "status": "success",
+          "status": "true",
           "value": 10
         }
       },
@@ -3406,7 +3406,7 @@
             "line 4 not parsed"
           ]
         },
-        "status": "partial",
+        "status": "maybe",
         "value": 10
       },
       "input": {
@@ -3416,7 +3416,7 @@
             "line 4 not parsed"
           ]
         },
-        "status": "partial",
+        "status": "maybe",
         "value": 2
       },
       "loss": "located",
@@ -3431,7 +3431,7 @@
               "field 'date' dropped"
             ]
           },
-          "status": "partial",
+          "status": "maybe",
           "value": 10
         }
       },
@@ -3443,7 +3443,7 @@
             "field 'date' dropped"
           ]
         },
-        "status": "partial",
+        "status": "maybe",
         "value": 12
       },
       "input": {
@@ -3453,7 +3453,7 @@
             "line 4 not parsed"
           ]
         },
-        "status": "partial",
+        "status": "maybe",
         "value": 2
       },
       "loss": "located",
@@ -3468,7 +3468,7 @@
               "field 'date' dropped"
             ]
           },
-          "status": "partial",
+          "status": "maybe",
           "value": 10
         }
       },
@@ -3479,7 +3479,7 @@
             "line 4 not parsed"
           ]
         },
-        "status": "partial",
+        "status": "maybe",
         "value": 2
       },
       "input": {
@@ -3489,7 +3489,7 @@
             "line 4 not parsed"
           ]
         },
-        "status": "partial",
+        "status": "maybe",
         "value": 2
       },
       "loss": "located",
@@ -3504,7 +3504,7 @@
               "field 'date' dropped"
             ]
           },
-          "status": "partial",
+          "status": "maybe",
           "value": 10
         }
       },
@@ -3516,7 +3516,7 @@
             "field 'date' dropped"
           ]
         },
-        "status": "partial",
+        "status": "maybe",
         "value": 10
       },
       "input": {
@@ -3526,7 +3526,7 @@
             "line 4 not parsed"
           ]
         },
-        "status": "partial",
+        "status": "maybe",
         "value": 2
       },
       "loss": "located",
@@ -3539,7 +3539,7 @@
             "all": false,
             "items": []
           },
-          "status": "partial",
+          "status": "maybe",
           "value": 10
         }
       },
@@ -3550,7 +3550,7 @@
             "line 4 not parsed"
           ]
         },
-        "status": "partial",
+        "status": "maybe",
         "value": 12
       },
       "input": {
@@ -3560,7 +3560,7 @@
             "line 4 not parsed"
           ]
         },
-        "status": "partial",
+        "status": "maybe",
         "value": 2
       },
       "loss": "located",
@@ -3573,7 +3573,7 @@
             "all": false,
             "items": []
           },
-          "status": "partial",
+          "status": "maybe",
           "value": 10
         }
       },
@@ -3584,7 +3584,7 @@
             "line 4 not parsed"
           ]
         },
-        "status": "partial",
+        "status": "maybe",
         "value": 2
       },
       "input": {
@@ -3594,7 +3594,7 @@
             "line 4 not parsed"
           ]
         },
-        "status": "partial",
+        "status": "maybe",
         "value": 2
       },
       "loss": "located",
@@ -3607,7 +3607,7 @@
             "all": false,
             "items": []
           },
-          "status": "partial",
+          "status": "maybe",
           "value": 10
         }
       },
@@ -3618,7 +3618,7 @@
             "line 4 not parsed"
           ]
         },
-        "status": "partial",
+        "status": "maybe",
         "value": 10
       },
       "input": {
@@ -3628,7 +3628,7 @@
             "line 4 not parsed"
           ]
         },
-        "status": "partial",
+        "status": "maybe",
         "value": 2
       },
       "loss": "located",
@@ -3644,7 +3644,7 @@
               "field 'date' dropped"
             ]
           },
-          "status": "failure"
+          "status": "false"
         }
       },
       "expected": {
@@ -3656,7 +3656,7 @@
             "field 'date' dropped"
           ]
         },
-        "status": "failure"
+        "status": "false"
       },
       "input": {
         "loss": {
@@ -3665,7 +3665,7 @@
             "line 4 not parsed"
           ]
         },
-        "status": "partial",
+        "status": "maybe",
         "value": 2
       },
       "loss": "located",
@@ -3681,7 +3681,7 @@
               "field 'date' dropped"
             ]
           },
-          "status": "failure"
+          "status": "false"
         }
       },
       "expected": {
@@ -3691,7 +3691,7 @@
             "line 4 not parsed"
           ]
         },
-        "status": "partial",
+        "status": "maybe",
         "value": 2
       },
       "input": {
@@ -3701,7 +3701,7 @@
             "line 4 not parsed"
           ]
         },
-        "status": "partial",
+        "status": "maybe",
         "value": 2
       },
       "loss": "located",
@@ -3717,7 +3717,7 @@
               "field 'date' dropped"
             ]
           },
-          "status": "failure"
+          "status": "false"
         }
       },
       "expected": {
@@ -3729,7 +3729,7 @@
             "field 'date' dropped"
           ]
         },
-        "status": "failure"
+        "status": "false"
       },
       "input": {
         "loss": {
@@ -3738,7 +3738,7 @@
             "line 4 not parsed"
           ]
         },
-        "status": "partial",
+        "status": "maybe",
         "value": 2
       },
       "loss": "located",
@@ -3751,7 +3751,7 @@
           "all": false,
           "items": []
         },
-        "status": "partial",
+        "status": "maybe",
         "value": 3
       },
       "input": {
@@ -3759,7 +3759,7 @@
           "all": false,
           "items": []
         },
-        "status": "partial",
+        "status": "maybe",
         "value": 2
       },
       "loss": "located",
@@ -3772,7 +3772,7 @@
           "all": false,
           "items": []
         },
-        "status": "partial",
+        "status": "maybe",
         "value": 2
       },
       "input": {
@@ -3780,7 +3780,7 @@
           "all": false,
           "items": []
         },
-        "status": "partial",
+        "status": "maybe",
         "value": 2
       },
       "loss": "located",
@@ -3797,7 +3797,7 @@
           "all": false,
           "items": []
         },
-        "status": "partial",
+        "status": "maybe",
         "value": 2
       },
       "loss": "located",
@@ -3811,7 +3811,7 @@
           "all": false,
           "items": []
         },
-        "status": "partial",
+        "status": "maybe",
         "value": 2
       },
       "loss": "located",
@@ -3825,7 +3825,7 @@
           "all": false,
           "items": []
         },
-        "status": "partial",
+        "status": "maybe",
         "value": 2
       },
       "loss": "located",
@@ -3841,7 +3841,7 @@
           "all": false,
           "items": []
         },
-        "status": "partial",
+        "status": "maybe",
         "value": 2
       },
       "loss": "located",
@@ -3856,7 +3856,7 @@
           "all": false,
           "items": []
         },
-        "status": "partial",
+        "status": "maybe",
         "value": 2
       },
       "input": {
@@ -3864,7 +3864,7 @@
           "all": false,
           "items": []
         },
-        "status": "partial",
+        "status": "maybe",
         "value": 2
       },
       "loss": "located",
@@ -3873,7 +3873,7 @@
     {
       "args": {
         "next": {
-          "status": "success",
+          "status": "true",
           "value": 10
         }
       },
@@ -3882,7 +3882,7 @@
           "all": false,
           "items": []
         },
-        "status": "partial",
+        "status": "maybe",
         "value": 12
       },
       "input": {
@@ -3890,7 +3890,7 @@
           "all": false,
           "items": []
         },
-        "status": "partial",
+        "status": "maybe",
         "value": 2
       },
       "loss": "located",
@@ -3899,7 +3899,7 @@
     {
       "args": {
         "next": {
-          "status": "success",
+          "status": "true",
           "value": 10
         }
       },
@@ -3908,7 +3908,7 @@
           "all": false,
           "items": []
         },
-        "status": "partial",
+        "status": "maybe",
         "value": 2
       },
       "input": {
@@ -3916,7 +3916,7 @@
           "all": false,
           "items": []
         },
-        "status": "partial",
+        "status": "maybe",
         "value": 2
       },
       "loss": "located",
@@ -3925,7 +3925,7 @@
     {
       "args": {
         "next": {
-          "status": "success",
+          "status": "true",
           "value": 10
         }
       },
@@ -3934,7 +3934,7 @@
           "all": false,
           "items": []
         },
-        "status": "partial",
+        "status": "maybe",
         "value": 10
       },
       "input": {
@@ -3942,7 +3942,7 @@
           "all": false,
           "items": []
         },
-        "status": "partial",
+        "status": "maybe",
         "value": 2
       },
       "loss": "located",
@@ -3957,7 +3957,7 @@
               "field 'date' dropped"
             ]
           },
-          "status": "partial",
+          "status": "maybe",
           "value": 10
         }
       },
@@ -3968,7 +3968,7 @@
             "field 'date' dropped"
           ]
         },
-        "status": "partial",
+        "status": "maybe",
         "value": 12
       },
       "input": {
@@ -3976,7 +3976,7 @@
           "all": false,
           "items": []
         },
-        "status": "partial",
+        "status": "maybe",
         "value": 2
       },
       "loss": "located",
@@ -3991,7 +3991,7 @@
               "field 'date' dropped"
             ]
           },
-          "status": "partial",
+          "status": "maybe",
           "value": 10
         }
       },
@@ -4000,7 +4000,7 @@
           "all": false,
           "items": []
         },
-        "status": "partial",
+        "status": "maybe",
         "value": 2
       },
       "input": {
@@ -4008,7 +4008,7 @@
           "all": false,
           "items": []
         },
-        "status": "partial",
+        "status": "maybe",
         "value": 2
       },
       "loss": "located",
@@ -4023,7 +4023,7 @@
               "field 'date' dropped"
             ]
           },
-          "status": "partial",
+          "status": "maybe",
           "value": 10
         }
       },
@@ -4034,7 +4034,7 @@
             "field 'date' dropped"
           ]
         },
-        "status": "partial",
+        "status": "maybe",
         "value": 10
       },
       "input": {
@@ -4042,7 +4042,7 @@
           "all": false,
           "items": []
         },
-        "status": "partial",
+        "status": "maybe",
         "value": 2
       },
       "loss": "located",
@@ -4055,7 +4055,7 @@
             "all": false,
             "items": []
           },
-          "status": "partial",
+          "status": "maybe",
           "value": 10
         }
       },
@@ -4064,7 +4064,7 @@
           "all": false,
           "items": []
         },
-        "status": "partial",
+        "status": "maybe",
         "value": 12
       },
       "input": {
@@ -4072,7 +4072,7 @@
           "all": false,
           "items": []
         },
-        "status": "partial",
+        "status": "maybe",
         "value": 2
       },
       "loss": "located",
@@ -4085,7 +4085,7 @@
             "all": false,
             "items": []
           },
-          "status": "partial",
+          "status": "maybe",
           "value": 10
         }
       },
@@ -4094,7 +4094,7 @@
           "all": false,
           "items": []
         },
-        "status": "partial",
+        "status": "maybe",
         "value": 2
       },
       "input": {
@@ -4102,7 +4102,7 @@
           "all": false,
           "items": []
         },
-        "status": "partial",
+        "status": "maybe",
         "value": 2
       },
       "loss": "located",
@@ -4115,7 +4115,7 @@
             "all": false,
             "items": []
           },
-          "status": "partial",
+          "status": "maybe",
           "value": 10
         }
       },
@@ -4124,7 +4124,7 @@
           "all": false,
           "items": []
         },
-        "status": "partial",
+        "status": "maybe",
         "value": 10
       },
       "input": {
@@ -4132,7 +4132,7 @@
           "all": false,
           "items": []
         },
-        "status": "partial",
+        "status": "maybe",
         "value": 2
       },
       "loss": "located",
@@ -4148,7 +4148,7 @@
               "field 'date' dropped"
             ]
           },
-          "status": "failure"
+          "status": "false"
         }
       },
       "expected": {
@@ -4159,14 +4159,14 @@
             "field 'date' dropped"
           ]
         },
-        "status": "failure"
+        "status": "false"
       },
       "input": {
         "loss": {
           "all": false,
           "items": []
         },
-        "status": "partial",
+        "status": "maybe",
         "value": 2
       },
       "loss": "located",
@@ -4182,7 +4182,7 @@
               "field 'date' dropped"
             ]
           },
-          "status": "failure"
+          "status": "false"
         }
       },
       "expected": {
@@ -4190,7 +4190,7 @@
           "all": false,
           "items": []
         },
-        "status": "partial",
+        "status": "maybe",
         "value": 2
       },
       "input": {
@@ -4198,7 +4198,7 @@
           "all": false,
           "items": []
         },
-        "status": "partial",
+        "status": "maybe",
         "value": 2
       },
       "loss": "located",
@@ -4214,7 +4214,7 @@
               "field 'date' dropped"
             ]
           },
-          "status": "failure"
+          "status": "false"
         }
       },
       "expected": {
@@ -4225,14 +4225,14 @@
             "field 'date' dropped"
           ]
         },
-        "status": "failure"
+        "status": "false"
       },
       "input": {
         "loss": {
           "all": false,
           "items": []
         },
-        "status": "partial",
+        "status": "maybe",
         "value": 2
       },
       "loss": "located",
@@ -4248,7 +4248,7 @@
             "line 4 not parsed"
           ]
         },
-        "status": "failure"
+        "status": "false"
       },
       "input": {
         "error": "boom",
@@ -4258,7 +4258,7 @@
             "line 4 not parsed"
           ]
         },
-        "status": "failure"
+        "status": "false"
       },
       "loss": "located",
       "op": "map"
@@ -4273,7 +4273,7 @@
             "line 4 not parsed"
           ]
         },
-        "status": "failure"
+        "status": "false"
       },
       "input": {
         "error": "boom",
@@ -4283,7 +4283,7 @@
             "line 4 not parsed"
           ]
         },
-        "status": "failure"
+        "status": "false"
       },
       "loss": "located",
       "op": "map_err"
@@ -4304,7 +4304,7 @@
             "line 4 not parsed"
           ]
         },
-        "status": "failure"
+        "status": "false"
       },
       "loss": "located",
       "op": "loss"
@@ -4320,7 +4320,7 @@
             "line 4 not parsed"
           ]
         },
-        "status": "failure"
+        "status": "false"
       },
       "loss": "located",
       "op": "ok"
@@ -4336,7 +4336,7 @@
             "line 4 not parsed"
           ]
         },
-        "status": "failure"
+        "status": "false"
       },
       "loss": "located",
       "op": "err"
@@ -4354,7 +4354,7 @@
             "line 4 not parsed"
           ]
         },
-        "status": "failure"
+        "status": "false"
       },
       "loss": "located",
       "op": "into_result"
@@ -4370,7 +4370,7 @@
             "line 4 not parsed"
           ]
         },
-        "status": "partial",
+        "status": "maybe",
         "value": 7
       },
       "input": {
@@ -4381,7 +4381,7 @@
             "line 4 not parsed"
           ]
         },
-        "status": "failure"
+        "status": "false"
       },
       "loss": "located",
       "op": "unwrap_or"
@@ -4389,7 +4389,7 @@
     {
       "args": {
         "next": {
-          "status": "success",
+          "status": "true",
           "value": 10
         }
       },
@@ -4401,7 +4401,7 @@
             "line 4 not parsed"
           ]
         },
-        "status": "failure"
+        "status": "false"
       },
       "input": {
         "error": "boom",
@@ -4411,7 +4411,7 @@
             "line 4 not parsed"
           ]
         },
-        "status": "failure"
+        "status": "false"
       },
       "loss": "located",
       "op": "eh"
@@ -4419,7 +4419,7 @@
     {
       "args": {
         "next": {
-          "status": "success",
+          "status": "true",
           "value": 10
         }
       },
@@ -4430,7 +4430,7 @@
             "line 4 not parsed"
           ]
         },
-        "status": "partial",
+        "status": "maybe",
         "value": 10
       },
       "input": {
@@ -4441,7 +4441,7 @@
             "line 4 not parsed"
           ]
         },
-        "status": "failure"
+        "status": "false"
       },
       "loss": "located",
       "op": "recover"
@@ -4449,7 +4449,7 @@
     {
       "args": {
         "next": {
-          "status": "success",
+          "status": "true",
           "value": 10
         }
       },
@@ -4461,7 +4461,7 @@
             "line 4 not parsed"
           ]
         },
-        "status": "failure"
+        "status": "false"
       },
       "input": {
         "error": "boom",
@@ -4471,7 +4471,7 @@
             "line 4 not parsed"
           ]
         },
-        "status": "failure"
+        "status": "false"
       },
       "loss": "located",
       "op": "compose"
@@ -4485,7 +4485,7 @@
               "field 'date' dropped"
             ]
           },
-          "status": "partial",
+          "status": "maybe",
           "value": 10
         }
       },
@@ -4497,7 +4497,7 @@
             "line 4 not parsed"
           ]
         },
-        "status": "failure"
+        "status": "false"
       },
       "input": {
         "error": "boom",
@@ -4507,7 +4507,7 @@
             "line 4 not parsed"
           ]
         },
-        "status": "failure"
+        "status": "false"
       },
       "loss": "located",
       "op": "eh"
@@ -4521,7 +4521,7 @@
               "field 'date' dropped"
             ]
           },
-          "status": "partial",
+          "status": "maybe",
           "value": 10
         }
       },
@@ -4533,7 +4533,7 @@
             "field 'date' dropped"
           ]
         },
-        "status": "partial",
+        "status": "maybe",
         "value": 10
       },
       "input": {
@@ -4544,7 +4544,7 @@
             "line 4 not parsed"
           ]
         },
-        "status": "failure"
+        "status": "false"
       },
       "loss": "located",
       "op": "recover"
@@ -4558,7 +4558,7 @@
               "field 'date' dropped"
             ]
           },
-          "status": "partial",
+          "status": "maybe",
           "value": 10
         }
       },
@@ -4570,7 +4570,7 @@
             "line 4 not parsed"
           ]
         },
-        "status": "failure"
+        "status": "false"
       },
       "input": {
         "error": "boom",
@@ -4580,7 +4580,7 @@
             "line 4 not parsed"
           ]
         },
-        "status": "failure"
+        "status": "false"
       },
       "loss": "located",
       "op": "compose"
@@ -4592,7 +4592,7 @@
             "all": false,
             "items": []
           },
-          "status": "partial",
+          "status": "maybe",
           "value": 10
         }
       },
@@ -4604,7 +4604,7 @@
             "line 4 not parsed"
           ]
         },
-        "status": "failure"
+        "status": "false"
       },
       "input": {
         "error": "boom",
@@ -4614,7 +4614,7 @@
             "line 4 not parsed"
           ]
         },
-        "status": "failure"
+        "status": "false"
       },
       "loss": "located",
       "op": "eh"
@@ -4626,7 +4626,7 @@
             "all": false,
             "items": []
           },
-          "status": "partial",
+          "status": "maybe",
           "value": 10
         }
       },
@@ -4637,7 +4637,7 @@
             "line 4 not parsed"
           ]
         },
-        "status": "partial",
+        "status": "maybe",
         "value": 10
       },
       "input": {
@@ -4648,7 +4648,7 @@
             "line 4 not parsed"
           ]
         },
-        "status": "failure"
+        "status": "false"
       },
       "loss": "located",
       "op": "recover"
@@ -4660,7 +4660,7 @@
             "all": false,
             "items": []
           },
-          "status": "partial",
+          "status": "maybe",
           "value": 10
         }
       },
@@ -4672,7 +4672,7 @@
             "line 4 not parsed"
           ]
         },
-        "status": "failure"
+        "status": "false"
       },
       "input": {
         "error": "boom",
@@ -4682,7 +4682,7 @@
             "line 4 not parsed"
           ]
         },
-        "status": "failure"
+        "status": "false"
       },
       "loss": "located",
       "op": "compose"
@@ -4697,7 +4697,7 @@
               "field 'date' dropped"
             ]
           },
-          "status": "failure"
+          "status": "false"
         }
       },
       "expected": {
@@ -4708,7 +4708,7 @@
             "line 4 not parsed"
           ]
         },
-        "status": "failure"
+        "status": "false"
       },
       "input": {
         "error": "boom",
@@ -4718,7 +4718,7 @@
             "line 4 not parsed"
           ]
         },
-        "status": "failure"
+        "status": "false"
       },
       "loss": "located",
       "op": "eh"
@@ -4733,7 +4733,7 @@
               "field 'date' dropped"
             ]
           },
-          "status": "failure"
+          "status": "false"
         }
       },
       "expected": {
@@ -4745,7 +4745,7 @@
             "field 'date' dropped"
           ]
         },
-        "status": "failure"
+        "status": "false"
       },
       "input": {
         "error": "boom",
@@ -4755,7 +4755,7 @@
             "line 4 not parsed"
           ]
         },
-        "status": "failure"
+        "status": "false"
       },
       "loss": "located",
       "op": "recover"
@@ -4770,7 +4770,7 @@
               "field 'date' dropped"
             ]
           },
-          "status": "failure"
+          "status": "false"
         }
       },
       "expected": {
@@ -4781,7 +4781,7 @@
             "line 4 not parsed"
           ]
         },
-        "status": "failure"
+        "status": "false"
       },
       "input": {
         "error": "boom",
@@ -4791,7 +4791,7 @@
             "line 4 not parsed"
           ]
         },
-        "status": "failure"
+        "status": "false"
       },
       "loss": "located",
       "op": "compose"
@@ -4799,7 +4799,7 @@
     {
       "args": {},
       "expected": {
-        "status": "success",
+        "status": "true",
         "value": 5
       },
       "input": {
@@ -4816,7 +4816,7 @@
           "all": false,
           "items": []
         },
-        "status": "failure"
+        "status": "false"
       },
       "input": {
         "err": "nope"
@@ -4827,7 +4827,7 @@
     {
       "args": {},
       "expected": {
-        "status": "success",
+        "status": "true",
         "value": 5
       },
       "input": 5,
@@ -4842,7 +4842,7 @@
           "all": false,
           "items": []
         },
-        "status": "failure"
+        "status": "false"
       },
       "input": null,
       "loss": "located",
@@ -4854,7 +4854,7 @@
         "steps": []
       },
       "expected": {
-        "status": "success",
+        "status": "true",
         "value": 1
       },
       "input": null,
@@ -4866,13 +4866,13 @@
         "finish": 1,
         "steps": [
           {
-            "status": "success",
+            "status": "true",
             "value": 1
           }
         ]
       },
       "expected": {
-        "status": "success",
+        "status": "true",
         "value": 1
       },
       "input": null,
@@ -4890,7 +4890,7 @@
                 "line 4 not parsed"
               ]
             },
-            "status": "partial",
+            "status": "maybe",
             "value": 1
           }
         ]
@@ -4902,7 +4902,7 @@
             "line 4 not parsed"
           ]
         },
-        "status": "partial",
+        "status": "maybe",
         "value": 1
       },
       "input": null,
@@ -4918,7 +4918,7 @@
               "all": false,
               "items": []
             },
-            "status": "partial",
+            "status": "maybe",
             "value": 1
           }
         ]
@@ -4928,7 +4928,7 @@
           "all": false,
           "items": []
         },
-        "status": "partial",
+        "status": "maybe",
         "value": 1
       },
       "input": null,
@@ -4946,11 +4946,11 @@
                 "line 4 not parsed"
               ]
             },
-            "status": "partial",
+            "status": "maybe",
             "value": 1
           },
           {
-            "status": "success",
+            "status": "true",
             "value": 1
           },
           {
@@ -4960,7 +4960,7 @@
                 "field 'date' dropped"
               ]
             },
-            "status": "partial",
+            "status": "maybe",
             "value": 1
           }
         ]
@@ -4973,7 +4973,7 @@
             "field 'date' dropped"
           ]
         },
-        "status": "partial",
+        "status": "maybe",
         "value": 1
       },
       "input": null,
@@ -4990,7 +4990,7 @@
                 "line 4 not parsed"
               ]
             },
-            "status": "partial",
+            "status": "maybe",
             "value": 1
           },
           {
@@ -5001,7 +5001,7 @@
                 "field 'date' dropped"
               ]
             },
-            "status": "failure"
+            "status": "false"
           }
         ]
       },
@@ -5210,7 +5210,7 @@
     "compose": "args.next",
     "eh": "v -> args.next with its value increased by v",
     "eh_context": "feed each step to one context, then finish(args.finish)",
-    "eh_context_failure": "feed each step; the Failure step returns its error; report the accumulated loss",
+    "eh_context_failure": "feed each step; the False step returns its error; report the accumulated loss",
     "map": "v -> v + 1",
     "map_err": "e -> e + \"!\"",
     "recover": "e -> args.next",

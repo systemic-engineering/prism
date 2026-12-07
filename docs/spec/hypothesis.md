@@ -38,15 +38,15 @@
 
 `-> Imperfect<Hypothesis, CompositionError, BTreeSet<Obstruction>>` (terni's arms: the loss is what stays open).
 
-- **Success** when flat: no open loop, no curved face. The alternatives are empty.
-- **Partial** otherwise. The loss names each open loop (`Obstruction::Loop`, which has alternatives) and each curved reported face (`Obstruction::Face`, an answer, which has none).
-- **Failure** only on a type error: a frame named twice at two dimensions, an unknown frame, related frames of different dimension, a transport larger than its frames, a face whose sides aren't single relations.
-- **The empty input is the unit**: `Success`, never `Failure`.
+- **True** when flat: no open loop, no curved face. The alternatives are empty.
+- **Maybe** otherwise. The loss names each open loop (`Obstruction::Loop`, which has alternatives) and each curved reported face (`Obstruction::Face`, an answer, which has none).
+- **False** only on a type error: a frame named twice at two dimensions, an unknown frame, related frames of different dimension, a transport larger than its frames, a face whose sides aren't single relations.
+- **The empty input is the unit**: `True`, never `False`.
 
 ## The tests (Mara's first red test and falsifiers)
 
 - **Main**: A→B = I, B→C = I, C→A = R = [[3/5, −4/5], [4/5, 3/5]]. Agreement 0; one loop with holonomy R (or D·R·D⁻¹ = R⁻¹, by orientation), certificate ∂z = 0, tree of two; 11 alternatives; no metric (signature, plus a scan of `gl.rs` and `hypothesis.rs`).
-- **F1** R → I: Success, agreement 2. **F2** gauge at B: same loop, charpoly bytes identical. **F3** shear: one loop at trace 2. **F4** singular / non-unit refused. **F5** a face reported by C: curvature on the face, no open loop. **F6** averaging control (P5a, a test, not an API): trees {AB, AC} and {AB, BC} give (4/15, 4/5) and (2/3, 2/3); flat, they agree.
+- **F1** R → I: True, agreement 2. **F2** gauge at B: same loop, charpoly bytes identical. **F3** shear: one loop at trace 2. **F4** singular / non-unit refused. **F5** a face reported by C: curvature on the face, no open loop. **F6** averaging control (P5a, a test, not an API): trees {AB, AC} and {AB, BC} give (4/15, 4/5) and (2/3, 2/3); flat, they agree.
 
 ## Not here yet
 

@@ -28,7 +28,7 @@ pub enum OpticKind {
     Iso,
     /// Total, bidirectional access. Always present.
     Lens,
-    /// Partial access. May be absent (`Option<T>`, `Result<T, E>`).
+    /// Maybe access. May be absent (`Option<T>`, `Result<T, E>`).
     Prism,
     /// At most one target, and no `review`: a lens and a prism composed.
     AffineTraversal,

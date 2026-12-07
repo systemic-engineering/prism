@@ -13,7 +13,7 @@
 //! reading beside it.
 //!
 //! Stop: the search stops moving when the chord of distinct graphs stops
-//! growing. A clean search is Partial, never Success.
+//! growing. A clean search is Maybe, never True.
 
 #![cfg(all(feature = "lapack", feature = "bundle"))]
 
@@ -106,7 +106,7 @@ fn betti(f: &Field) -> (usize, usize) {
 fn kernel_is_tonics_plus_commas(f: &Field) -> bool {
     let (b0, b1) = betti(f);
     Instrument::of(&f.graph())
-        .map(|d| d.kernel_dimension() == Imperfect::Success(b0 + b1))
+        .map(|d| d.kernel_dimension() == Imperfect::True(b0 + b1))
         .unwrap_or(false)
 }
 
@@ -259,7 +259,7 @@ fn steering_by_the_spectrum_beats_blind_sampling() {
         |s| s.0.graph().oid(),
     );
     match steered {
-        Imperfect::Partial(run, coverage) => {
+        Imperfect::Maybe(run, coverage) => {
             let best = run.best_score.expect("scored");
             eprintln!(
                 "blind best {:.4}; steered best {:.4} after {:?} runs, {:?}",
@@ -285,8 +285,8 @@ fn steering_by_the_spectrum_beats_blind_sampling() {
                 "did not reach the path"
             );
         }
-        Imperfect::Failure(cx, _) => panic!("kernel != b0 + b1 on {:?}", cx.buffer),
-        Imperfect::Success(_) => panic!("a search must never be Success"),
+        Imperfect::False(cx, _) => panic!("kernel != b0 + b1 on {:?}", cx.buffer),
+        Imperfect::True(_) => panic!("a search must never be True"),
     }
 }
 
@@ -305,13 +305,13 @@ fn the_steered_search_does_not_read_the_last_bit() {
         |s| kernel_is_tonics_plus_commas(&s.0),
         |s| s.0.graph().oid(),
     ) {
-        Imperfect::Partial(run, coverage) => format!(
+        Imperfect::Maybe(run, coverage) => format!(
             "{:?} {:?} {:?} {coverage:?}",
             run.best,
             run.best_score.map(|q| q.exact),
             run.stop
         ),
-        other => panic!("expected a clean Partial, got {other:?}"),
+        other => panic!("expected a clean Maybe, got {other:?}"),
     };
     let still = run(Wobble::Still);
     for salt in 0..16 {
@@ -353,7 +353,7 @@ fn the_search_stops_moving_when_nothing_new_appears() {
             a
         },
     ) {
-        Imperfect::Partial(run, coverage) => {
+        Imperfect::Maybe(run, coverage) => {
             assert_eq!(
                 run.stop,
                 Stop::Saturated,
@@ -385,7 +385,7 @@ fn the_search_stops_moving_when_nothing_new_appears() {
                 runs.len()
             );
         }
-        other => panic!("expected a saturated Partial, got {other:?}"),
+        other => panic!("expected a saturated Maybe, got {other:?}"),
     }
 }
 
@@ -406,12 +406,12 @@ fn among_tied_scores_the_least_address_is_kept() {
         |_| true,
         hash,
     ) {
-        Imperfect::Partial(run, _) => {
+        Imperfect::Maybe(run, _) => {
             assert_eq!(run.best, Some(least.to_le_bytes().to_vec()));
             assert_eq!(run.best_score, Some(1));
             assert_eq!(run.stop, Stop::Budget);
         }
-        other => panic!("expected a clean Partial, got {other:?}"),
+        other => panic!("expected a clean Maybe, got {other:?}"),
     }
 }
 
@@ -427,10 +427,10 @@ fn among_tied_scores_and_addresses_the_first_seen_is_kept() {
         |_| true,
         |_| one.clone(),
     ) {
-        Imperfect::Partial(run, _) => {
+        Imperfect::Maybe(run, _) => {
             assert_eq!(run.best, Some(0u64.to_le_bytes().to_vec()));
         }
-        other => panic!("expected a clean Partial, got {other:?}"),
+        other => panic!("expected a clean Maybe, got {other:?}"),
     }
 }
 
@@ -450,12 +450,12 @@ fn a_search_that_keeps_finding_new_values_runs_out_of_budget() {
             prismqueer::oid::Oid::hash(&prismqueer::oid::Scope::public(), &fresh.to_le_bytes())
         },
     ) {
-        Imperfect::Partial(run, coverage) => {
+        Imperfect::Maybe(run, coverage) => {
             assert_eq!(run.stop, Stop::Budget, "new values kept appearing");
             assert_eq!(coverage.len(), Some(40), "every run of the budget ran");
             assert_eq!(coverage.foata().expect("known")[0].len(), 40);
         }
-        other => panic!("expected a budget-stopped Partial, got {other:?}"),
+        other => panic!("expected a budget-stopped Maybe, got {other:?}"),
     }
 }
 
@@ -470,14 +470,14 @@ fn a_failure_is_kept_and_replays() {
         |s| betti(&s.0).1 == 0,
         |s| s.0.graph().oid(),
     ) {
-        Imperfect::Failure(cx, _) => {
+        Imperfect::False(cx, _) => {
             let replayed = Seven::arbitrary(&mut Sample::from_bytes(cx.buffer.clone()));
             assert!(
                 betti(&replayed.0).1 > 0,
                 "the kept buffer must replay to a graph with a comma"
             );
         }
-        other => panic!("expected Failure, got {other:?}"),
+        other => panic!("expected False, got {other:?}"),
     }
 }
 

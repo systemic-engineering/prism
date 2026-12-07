@@ -140,19 +140,19 @@ pub enum WhichSide {
 /// can have `Red`, `Green` and `Yellow` literally as outputs. Color coded repo
 /// state." Maps to `Imperfect<T, E, L>` ternary functor:
 ///
-///   - **Green** = `Imperfect::Success(Composition)` — all 4 PAPER §3.6
+///   - **Green** = `Imperfect::True(Composition)` — all 4 PAPER §3.6
 ///     properties Pass; compose emitted cleanly.
-///   - **Yellow** = `Imperfect::Partial(Composition, ConvergenceLoss)` —
+///   - **Yellow** = `Imperfect::Maybe(Composition, ConvergenceLoss)` —
 ///     compose emitted but with measured loss (e.g., Fiedler climb marginal
 ///     below some threshold, refactor-needed diagnostic). Reserved for Phase 2+.
-///   - **Red** = `Imperfect::Failure(Red, ConvergenceLoss)` — compose refused;
+///   - **Red** = `Imperfect::False(Red, ConvergenceLoss)` — compose refused;
 ///     `Red` value = `Transparency<Property>` carrying the Fail-dominated
 ///     property-violation map.
 ///
 /// Retires prior `RedGaugeWitness` naming + `Result<Composition, ...>` binary
 /// return per Alex 2026-09-02 "Result is binary wearing a trenchcoat. We're
 /// doing ternary here, Reed. All the way up. All the way down." Substrate is
-/// ternary at every altitude (PropertyVerdict::{Pass, Partial, Fail} + Transparency
+/// ternary at every altitude (PropertyVerdict::{Pass, Maybe, Fail} + Transparency
 /// {Clear, Opaque} + this Imperfect return); binary Result violates the
 /// substrate-scale-invariance per Rec #92.
 pub type Red = Transparency<Property>;
@@ -386,7 +386,7 @@ pub(crate) fn laplacian_spectrum(graph: &Graph) -> Result<Vec<f64>, Fault> {
 /// composed sheaf verifying the four PAPER §3.6 properties as ONE sheaf-
 /// morphism check per Hansen-Ghrist 2019 sheaf Laplacian L_F discipline.
 /// Property verification composes as coordinates of `Transparency<Property>`
-/// LOVE-monoid per Rec #92 (Fail-dominates absorbs into `Imperfect::Failure(Red, loss)`).
+/// LOVE-monoid per Rec #92 (Fail-dominates absorbs into `Imperfect::False(Red, loss)`).
 ///
 /// # Body composition invariant
 ///
@@ -432,8 +432,8 @@ pub fn join(sheaf_a: &Graph, sheaf_b: &Graph) -> Imperfect<Green, Red, Convergen
         lambda_composed,
     );
 
-    // LOVE-monoid Fail-dominates absorbs into Imperfect::Failure(Red, loss).
-    // Transparency::Clear → Imperfect::Success(Green). Ternary all the way.
+    // LOVE-monoid Fail-dominates absorbs into Imperfect::False(Red, loss).
+    // Transparency::Clear → Imperfect::True(Green). Ternary all the way.
     into_imperfect(candidate, lambda_composed, verdict)
 }
 
@@ -583,7 +583,7 @@ fn verify_all_four_properties(
 
     // Compose LOVE-monoid via Loss::combine per Rec #92 substrate-scale-
     // invariance. Clear is identity; Pass verdicts are Clear-adjacent (no
-    // opacity added); Partial/Fail verdicts combine via Transparency::single
+    // opacity added); Maybe/Fail verdicts combine via Transparency::single
     // + Loss::combine (Fail-dominates absorbs).
     Transparency::clear()
         .combine(as_transparency(Property::Sovereignty, sovereignty))
@@ -593,7 +593,7 @@ fn verify_all_four_properties(
 }
 
 /// Lift per-property verdict into `Transparency<Property>` per Rec #92.
-/// Pass → Clear (identity in LOVE-monoid); Partial/Fail → single opacity.
+/// Pass → Clear (identity in LOVE-monoid); Maybe/Fail → single opacity.
 fn as_transparency(property: Property, verdict: PropertyVerdict) -> Transparency<Property> {
     match verdict {
         PropertyVerdict::Pass => Transparency::clear(),
@@ -687,11 +687,11 @@ fn verify_fusion_refusal(sheaf_a: &Graph, sheaf_b: &Graph) -> PropertyVerdict {
     }
 }
 
-/// Final result construction: LOVE-monoid Clear → Green (Imperfect::Success
-/// with cached Fiedler); Opaque map → Red (Imperfect::Failure with zero
+/// Final result construction: LOVE-monoid Clear → Green (Imperfect::True
+/// with cached Fiedler); Opaque map → Red (Imperfect::False with zero
 /// ConvergenceLoss for atomic compose). Ternary per Alex 2026-09-02.
 ///
-/// Yellow (Imperfect::Partial) reserved for Phase 2+ when compose emits with
+/// Yellow (Imperfect::Maybe) reserved for Phase 2+ when compose emits with
 /// measured loss (e.g., Fiedler climb marginal below some threshold triggers
 /// refactor-needed diagnostic without full refusal).
 fn into_imperfect(
@@ -702,9 +702,9 @@ fn into_imperfect(
     match &verdict {
         Transparency::Clear => {
             candidate.fiedler = Measurement::here(lambda_composed, FIEDLER_METHOD);
-            Imperfect::Success(candidate)
+            Imperfect::True(candidate)
         }
-        Transparency::Opaque(_) => Imperfect::Failure(verdict, ConvergenceLoss::zero()),
+        Transparency::Opaque(_) => Imperfect::False(verdict, ConvergenceLoss::zero()),
     }
 }
 
@@ -747,10 +747,7 @@ mod tests {
 
     fn green(a: &Graph, b: &Graph) -> Composition {
         let r = join(a, b);
-        assert!(
-            matches!(r, Imperfect::Success(_)),
-            "expected Green, got {r:?}"
-        );
+        assert!(matches!(r, Imperfect::True(_)), "expected Green, got {r:?}");
         r.ok().expect("Green")
     }
 

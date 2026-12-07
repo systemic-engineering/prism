@@ -138,7 +138,7 @@ fn a_fault_is_an_imperfect_failure() {
         ffi::eigenvalues(2, &[1.0]).into();
     assert!(matches!(
         measured,
-        Imperfect::Failure(
+        Imperfect::False(
             Fault::Shape {
                 routine: Routine::Dsyev,
                 expected: 4,

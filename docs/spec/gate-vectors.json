@@ -8,83 +8,83 @@
       "name": "green after a confirming round",
       "budget": 4,
       "rounds": [
-        { "draft": "d1", "observers": { "a": { "status": "success", "value": null }, "b": { "status": "success", "value": null } } },
-        { "draft": "d1", "observers": { "a": { "status": "success", "value": null }, "b": { "status": "success", "value": null } } }
+        { "draft": "d1", "observers": { "a": { "status": "true", "value": null }, "b": { "status": "true", "value": null } } },
+        { "draft": "d1", "observers": { "a": { "status": "true", "value": null }, "b": { "status": "true", "value": null } } }
       ],
-      "expected": { "status": "success", "value": "d1" }
+      "expected": { "status": "true", "value": "d1" }
     },
     {
       "name": "a kept disagreement (comma) is not green",
       "budget": 4,
       "rounds": [
-        { "draft": "d1", "observers": { "a": { "status": "partial", "value": null, "loss": ["tone too formal"] }, "b": { "status": "success", "value": null } } },
-        { "draft": "d1", "observers": { "a": { "status": "partial", "value": null, "loss": ["tone too formal"] }, "b": { "status": "success", "value": null } } }
+        { "draft": "d1", "observers": { "a": { "status": "maybe", "value": null, "loss": ["tone too formal"] }, "b": { "status": "true", "value": null } } },
+        { "draft": "d1", "observers": { "a": { "status": "maybe", "value": null, "loss": ["tone too formal"] }, "b": { "status": "true", "value": null } } }
       ],
-      "expected": { "status": "partial", "value": "d1", "loss": { "kept": ["a: tone too formal"] } }
+      "expected": { "status": "maybe", "value": "d1", "loss": { "kept": ["a: tone too formal"] } }
     },
     {
       "name": "resolved, then confirmed",
       "budget": 4,
       "rounds": [
-        { "draft": "d1", "observers": { "a": { "status": "partial", "value": null, "loss": ["tone too formal"] }, "b": { "status": "success", "value": null } } },
-        { "draft": "d2", "observers": { "a": { "status": "success", "value": null }, "b": { "status": "success", "value": null } } },
-        { "draft": "d2", "observers": { "a": { "status": "success", "value": null }, "b": { "status": "success", "value": null } } }
+        { "draft": "d1", "observers": { "a": { "status": "maybe", "value": null, "loss": ["tone too formal"] }, "b": { "status": "true", "value": null } } },
+        { "draft": "d2", "observers": { "a": { "status": "true", "value": null }, "b": { "status": "true", "value": null } } },
+        { "draft": "d2", "observers": { "a": { "status": "true", "value": null }, "b": { "status": "true", "value": null } } }
       ],
-      "expected": { "status": "success", "value": "d2" }
+      "expected": { "status": "true", "value": "d2" }
     },
     {
       "name": "still moving when the budget runs out",
       "budget": 3,
       "rounds": [
-        { "draft": "d1", "observers": { "a": { "status": "partial", "value": null, "loss": ["x"] }, "b": { "status": "success", "value": null } } },
-        { "draft": "d2", "observers": { "a": { "status": "partial", "value": null, "loss": ["y"] }, "b": { "status": "success", "value": null } } },
-        { "draft": "d3", "observers": { "a": { "status": "partial", "value": null, "loss": ["z"] }, "b": { "status": "success", "value": null } } }
+        { "draft": "d1", "observers": { "a": { "status": "maybe", "value": null, "loss": ["x"] }, "b": { "status": "true", "value": null } } },
+        { "draft": "d2", "observers": { "a": { "status": "maybe", "value": null, "loss": ["y"] }, "b": { "status": "true", "value": null } } },
+        { "draft": "d3", "observers": { "a": { "status": "maybe", "value": null, "loss": ["z"] }, "b": { "status": "true", "value": null } } }
       ],
-      "expected": { "status": "partial", "value": "d3", "loss": { "moving": ["a: z"] } }
+      "expected": { "status": "maybe", "value": "d3", "loss": { "moving": ["a: z"] } }
     },
     {
       "name": "an observer that could not review is never dropped",
       "budget": 4,
       "rounds": [
-        { "draft": "d1", "observers": { "a": { "status": "success", "value": null }, "b": { "status": "failure", "error": "timeout", "loss": [] } } },
-        { "draft": "d1", "observers": { "a": { "status": "success", "value": null }, "b": { "status": "failure", "error": "timeout", "loss": [] } } }
+        { "draft": "d1", "observers": { "a": { "status": "true", "value": null }, "b": { "status": "false", "error": "timeout", "loss": [] } } },
+        { "draft": "d1", "observers": { "a": { "status": "true", "value": null }, "b": { "status": "false", "error": "timeout", "loss": [] } } }
       ],
-      "expected": { "status": "partial", "value": "d1", "loss": { "kept": ["b: did not review (timeout)"] } }
+      "expected": { "status": "maybe", "value": "d1", "loss": { "kept": ["b: did not review (timeout)"] } }
     },
     {
       "name": "nobody could review: fail closed",
       "budget": 4,
       "rounds": [
-        { "draft": "d1", "observers": { "a": { "status": "failure", "error": "timeout", "loss": [] }, "b": { "status": "failure", "error": "refused", "loss": [] } } }
+        { "draft": "d1", "observers": { "a": { "status": "false", "error": "timeout", "loss": [] }, "b": { "status": "false", "error": "refused", "loss": [] } } }
       ],
-      "expected": { "status": "failure", "error": "unmeasured", "loss": { "unmeasured": ["a: did not review (timeout)", "b: did not review (refused)"] } }
+      "expected": { "status": "false", "error": "unmeasured", "loss": { "unmeasured": ["a: did not review (timeout)", "b: did not review (refused)"] } }
     },
     {
       "name": "one round is not a fixed point",
       "budget": 1,
       "rounds": [
-        { "draft": "d1", "observers": { "a": { "status": "success", "value": null }, "b": { "status": "success", "value": null } } }
+        { "draft": "d1", "observers": { "a": { "status": "true", "value": null }, "b": { "status": "true", "value": null } } }
       ],
-      "expected": { "status": "partial", "value": "d1", "loss": { "moving": [] } }
+      "expected": { "status": "maybe", "value": "d1", "loss": { "moving": [] } }
     },
     {
       "name": "a reworded objection counts as change",
       "budget": 4,
       "rounds": [
-        { "draft": "d1", "observers": { "a": { "status": "partial", "value": null, "loss": ["tone too formal"] }, "b": { "status": "success", "value": null } } },
-        { "draft": "d1", "observers": { "a": { "status": "partial", "value": null, "loss": ["the tone is too formal"] }, "b": { "status": "success", "value": null } } },
-        { "draft": "d1", "observers": { "a": { "status": "partial", "value": null, "loss": ["the tone is too formal"] }, "b": { "status": "success", "value": null } } }
+        { "draft": "d1", "observers": { "a": { "status": "maybe", "value": null, "loss": ["tone too formal"] }, "b": { "status": "true", "value": null } } },
+        { "draft": "d1", "observers": { "a": { "status": "maybe", "value": null, "loss": ["the tone is too formal"] }, "b": { "status": "true", "value": null } } },
+        { "draft": "d1", "observers": { "a": { "status": "maybe", "value": null, "loss": ["the tone is too formal"] }, "b": { "status": "true", "value": null } } }
       ],
-      "expected": { "status": "partial", "value": "d1", "loss": { "kept": ["a: the tone is too formal"] } }
+      "expected": { "status": "maybe", "value": "d1", "loss": { "kept": ["a: the tone is too formal"] } }
     },
     {
       "name": "different spacing is not change (word-level ids)",
       "budget": 4,
       "rounds": [
-        { "draft": "d1", "observers": { "a": { "status": "partial", "value": null, "loss": ["tone too formal"] }, "b": { "status": "success", "value": null } } },
-        { "draft": "d1", "observers": { "a": { "status": "partial", "value": null, "loss": ["  tone   too\nformal "] }, "b": { "status": "success", "value": null } } }
+        { "draft": "d1", "observers": { "a": { "status": "maybe", "value": null, "loss": ["tone too formal"] }, "b": { "status": "true", "value": null } } },
+        { "draft": "d1", "observers": { "a": { "status": "maybe", "value": null, "loss": ["  tone   too\nformal "] }, "b": { "status": "true", "value": null } } }
       ],
-      "expected": { "status": "partial", "value": "d1", "loss": { "kept": ["a: tone too formal"] } }
+      "expected": { "status": "maybe", "value": "d1", "loss": { "kept": ["a: tone too formal"] } }
     }
   ]
 }

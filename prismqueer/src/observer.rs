@@ -140,7 +140,7 @@ impl<const N: usize> Observer<N> {
     /// Recursion.tick() per Move 8+9 pipeline; this method is the outer entry point.
     ///
     /// Every shard of a fractured reality is observed; an empty fracture is
-    /// `Failure(EmptyFracture, Unmeasured)`. See [`crate::recursion::Recursion::tick`].
+    /// `False(EmptyFracture, Unmeasured)`. See [`crate::recursion::Recursion::tick`].
     pub fn observe<T>(self, reality: crate::reality::Reality<T>) -> crate::recursion::Tick<T>
     where
         T: AsRef<[u8]> + Clone,

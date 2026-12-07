@@ -6,7 +6,7 @@
 pub enum Luminosity {
     /// Full signal. Zero holonomy. Crystal.
     Light,
-    /// Partial signal. Nonzero holonomy. Oscillating.
+    /// Maybe signal. Nonzero holonomy. Oscillating.
     Dimmed(f64),
     /// No signal. Error and loss propagate. Fixpoint.
     Dark,
@@ -17,7 +17,7 @@ impl Luminosity {
     pub fn is_light(&self) -> bool {
         matches!(self, Luminosity::Light)
     }
-    /// Partial signal — the `Dimmed(_)` variant.
+    /// Maybe signal — the `Dimmed(_)` variant.
     pub fn is_dimmed(&self) -> bool {
         matches!(self, Luminosity::Dimmed(_))
     }

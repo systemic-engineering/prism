@@ -200,7 +200,7 @@ pub mod pillar {
     /// - Fail otherwise, with a Diagnostic naming which byte-visible
     ///   check failed.
     ///
-    /// Rice-safe binary: Pass or Fail only. No Partial. No threshold.
+    /// Rice-safe binary: Pass or Fail only. No Maybe. No threshold.
     /// Composes over four simple `bool`/`usize` checks so callers can
     /// use this without importing the whole Bundle tower.
     pub fn dispatch_ambiguity(
@@ -238,7 +238,7 @@ pub mod pillar {
     /// Uses `PropertyVerdict::merge_with` starting from `Pass`.
     /// Semantics: `Fail` dominates (any `Fail` in the sequence →
     /// unified `Fail`); `Pass` is the neutral element; two
-    /// `Partial`s take min confidence + union diagnostics.
+    /// `Maybe`s take min confidence + union diagnostics.
     ///
     /// Empty input → `Pass` (the neutral element).
     ///
@@ -256,7 +256,7 @@ pub mod pillar {
 
     /// **Pillar II — the algedonic threshold, split** (Mara 2739e94c §9
     /// A3). The old pillar put "certified below" and "can't tell" into one
-    /// `Partial` with an unsigned `confidence: 0.5`, and read zero as "no
+    /// `Maybe` with an unsigned `confidence: 0.5`, and read zero as "no
     /// signal". It is two functions now, in [`crate::algedonic`]:
     ///
     /// - [`cross`]`(enclosure, region)`: T1, In | Out | Undecided. A
@@ -621,9 +621,9 @@ pub mod pillar {
 
     /// Search a property over explicit seeds.
     ///
-    /// Never `Success`: sampling cannot settle a universal claim. A clean
-    /// search is `Partial` with its coverage; the first failure is
-    /// `Failure` with its replayable buffer and the coverage up to it.
+    /// Never `True`: sampling cannot settle a universal claim. A clean
+    /// search is `Maybe` with its coverage; the first failure is
+    /// `False` with its replayable buffer and the coverage up to it.
     pub fn search<T: Arbitrary>(
         seeds: impl IntoIterator<Item = Vec<u8>>,
         mut holds: impl FnMut(&T) -> bool,
@@ -636,10 +636,10 @@ pub mod pillar {
             let consumed = sample.consumed().to_vec();
             coverage.push(Take::of(&consumed));
             if !holds(&value) {
-                return terni::Imperfect::Failure(Counterexample { buffer: consumed }, coverage);
+                return terni::Imperfect::False(Counterexample { buffer: consumed }, coverage);
             }
         }
-        terni::Imperfect::Partial((), coverage)
+        terni::Imperfect::Maybe((), coverage)
     }
 
     /// How many runs a search may make.
@@ -700,8 +700,8 @@ pub mod pillar {
     /// lowest-scoring buffer seen, aiming at where the measure says the
     /// property is hardest.
     ///
-    /// Never `Success`. Stops with `Failure` at the first value that breaks
-    /// `holds` (buffer kept, replayable), or with `Partial` when `Patience`
+    /// Never `True`. Stops with `False` at the first value that breaks
+    /// `holds` (buffer kept, replayable), or with `Maybe` when `Patience`
     /// runs in a row brought no new address (the recursion stopped moving)
     /// or the `Budget` ran out. Deterministic: mutations come from a fixed
     /// sample.
@@ -748,7 +748,7 @@ pub mod pillar {
             let here = address(&value);
             coverage.push(Take::at(here.clone()));
             if !holds(&value) {
-                return terni::Imperfect::Failure(Counterexample { buffer: consumed }, coverage);
+                return terni::Imperfect::False(Counterexample { buffer: consumed }, coverage);
             }
             let score = measure(&value);
             if best
@@ -763,10 +763,10 @@ pub mod pillar {
                 quiet + 1
             };
             if quiet >= patience.0 {
-                return terni::Imperfect::Partial(clean(best, Stop::Saturated), coverage);
+                return terni::Imperfect::Maybe(clean(best, Stop::Saturated), coverage);
             }
         }
-        terni::Imperfect::Partial(clean(best, Stop::Budget), coverage)
+        terni::Imperfect::Maybe(clean(best, Stop::Budget), coverage)
     }
 
     /// The property-based-testing runner.
@@ -783,7 +783,7 @@ pub mod pillar {
     /// Semantics (inherited from `merge_with`):
     /// - `Fail` dominates: any counterexample → unified `Fail`
     /// - `Pass` is the neutral element
-    /// - Two `Partial`s take min confidence + union diagnostics
+    /// - Two `Maybe`s take min confidence + union diagnostics
     ///
     /// Composes cleanly with all other pillar primitives: the
     /// per-iteration verdict `f(value)` can invoke
@@ -861,8 +861,8 @@ pub mod pillar {
         fn steer_with_no_seed_stops_at_once() {
             let at = |v: &u64| Oid::hash(&Scope::public(), &v.to_le_bytes());
             let r = steer::<u64, u64>(Vec::new(), Budget(10), Patience(3), |v| *v, |_| true, at);
-            assert!(r.is_partial(), "{r:?}");
-            let steered = r.ok().expect("a Partial carries its value");
+            assert!(r.is_maybe(), "{r:?}");
+            let steered = r.ok().expect("a Maybe carries its value");
             assert_eq!(
                 (steered.best, steered.best_score, steered.stop),
                 (None, None, Stop::Budget)

@@ -1,8 +1,8 @@
 //! Reduction engine for Lambda terms.
 //!
 //! Beta reduction with a step budget. Returns Imperfect — three outcomes:
-//! Success (normal form reached, zero steps), Partial (normal form reached
-//! after steps), Failure (budget exhausted or stuck).
+//! True (normal form reached, zero steps), Maybe (normal form reached
+//! after steps), False (budget exhausted or stuck).
 
 use terni::{Imperfect, Readings};
 
@@ -77,9 +77,9 @@ pub type ReductionLoss = Readings<usize, Budget>;
 /// Reduce a lambda term with a step budget.
 ///
 /// Three outcomes:
-/// - `Success(term)` — already in normal form (zero steps).
-/// - `Partial(term, loss)` — normal form reached after some steps.
-/// - `Failure(error, loss)` — budget exhausted or stuck.
+/// - `True(term)` — already in normal form (zero steps).
+/// - `Maybe(term, loss)` — normal form reached after some steps.
+/// - `False(error, loss)` — budget exhausted or stuck.
 pub fn reduce_bounded<T: Clone + PartialEq>(
     term: Lambda<T>,
     budget: Budget,
@@ -89,7 +89,7 @@ pub fn reduce_bounded<T: Clone + PartialEq>(
 
     loop {
         if steps >= budget.steps {
-            return Imperfect::Failure(
+            return Imperfect::False(
                 ReductionError::BudgetExhausted { steps_taken: steps },
                 Readings::one(steps, budget),
             );
@@ -103,9 +103,9 @@ pub fn reduce_bounded<T: Clone + PartialEq>(
             None => {
                 // Normal form reached
                 if steps == 0 {
-                    return Imperfect::Success(current);
+                    return Imperfect::True(current);
                 } else {
-                    return Imperfect::Partial(current, Readings::one(steps, budget));
+                    return Imperfect::Maybe(current, Readings::one(steps, budget));
                 }
             }
         }
@@ -268,7 +268,7 @@ mod tests {
         let result = reduce_bounded(big_omega, Budget::unsigned(5));
         assert!(result.is_err());
         match result {
-            Imperfect::Failure(ReductionError::BudgetExhausted { steps_taken }, loss) => {
+            Imperfect::False(ReductionError::BudgetExhausted { steps_taken }, loss) => {
                 assert_eq!(steps_taken, 5);
                 assert_eq!(loss, ReductionLoss::one(5, Budget::unsigned(5)));
             }
@@ -340,7 +340,7 @@ mod tests {
 
     #[test]
     fn partial_result_has_loss() {
-        // One step of reduction should give Partial with steps=1
+        // One step of reduction should give Maybe with steps=1
         let x = Oid::hash(&Scope::public(), b"x");
         let id = Lambda::<String>::abs(x.clone(), Lambda::bind(x));
         let arg = Lambda::bind(Oid::hash(&Scope::public(), b"hello"));
@@ -348,11 +348,11 @@ mod tests {
 
         let result = reduce_bounded(app, Budget::unsigned(10));
         match result {
-            Imperfect::Partial(_, loss) => {
+            Imperfect::Maybe(_, loss) => {
                 // one step, under a budget of 10 (9 left)
                 assert_eq!(loss, ReductionLoss::one(1, Budget::unsigned(10)));
             }
-            other => panic!("expected Partial, got {:?}", other),
+            other => panic!("expected Maybe, got {:?}", other),
         }
     }
 }

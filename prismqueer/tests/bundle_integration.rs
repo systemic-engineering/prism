@@ -66,9 +66,9 @@ impl Transport for Spectral {
             *x = 0.0;
         }
         if dropped.is_empty() {
-            Imperfect::Success(compressed)
+            Imperfect::True(compressed)
         } else {
-            Imperfect::Partial(compressed, Dropped::new(dropped))
+            Imperfect::Maybe(compressed, Dropped::new(dropped))
         }
     }
 }
@@ -100,7 +100,7 @@ where
 {
     let state = B::State::default();
     let result = b.transport(&state);
-    result.is_ok() || result.is_partial()
+    result.is_ok() || result.is_maybe()
 }
 
 #[test]
@@ -117,8 +117,8 @@ fn transport_with_nonzero_state_returns_partial() {
     state[15] = 3.0;
     let result = s.transport(&state);
     match result {
-        Imperfect::Partial(_, loss) => assert_eq!(loss, Dropped::new([10, 15])),
-        _ => panic!("expected Partial for nonzero upper half"),
+        Imperfect::Maybe(_, loss) => assert_eq!(loss, Dropped::new([10, 15])),
+        _ => panic!("expected Maybe for nonzero upper half"),
     }
 }
 

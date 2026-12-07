@@ -436,7 +436,7 @@ fn generate_accessors(
                 if let Some(inner) = inner_ty {
                     if is_option_type(&field.ty) {
                         tokens.extend(quote! {
-                            /// Prism accessor for field `#field_name`. Partial access.
+                            /// Prism accessor for field `#field_name`. Maybe access.
                             pub struct #accessor_name;
 
                             impl #accessor_name {
@@ -462,7 +462,7 @@ fn generate_accessors(
                         // Non-Option prism: direct access with Option wrapping
                         let field_ty = &field.ty;
                         tokens.extend(quote! {
-                            /// Prism accessor for field `#field_name`. Partial access.
+                            /// Prism accessor for field `#field_name`. Maybe access.
                             pub struct #accessor_name;
 
                             impl #accessor_name {

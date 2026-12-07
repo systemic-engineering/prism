@@ -4,11 +4,11 @@
 
 ## The rule in one paragraph
 
-A draft goes through review rounds. In each round every observer returns an `Imperfect`: `Success` (no objection), `Partial` with a list of objections, or `Failure` (it couldn't review). The round's **state** is the draft's address plus the set of everything still open: every objection from every observer, and every observer that couldn't review. Nothing is averaged and nothing is voted away: one observer's objection is enough to keep an item open. The review has **converged** when a round's state is exactly the previous round's state. Converged with nothing open is **green**. Converged with something open is a **kept disagreement (a comma)**: not green, and it goes to Alex as a question. Out of rounds while the state is still changing is **still moving**: not green, also a question. If nobody could review at all, the gate **fails closed**.
+A draft goes through review rounds. In each round every observer returns an `Imperfect`: `True` (no objection), `Maybe` with a list of objections, or `False` (it couldn't review). The round's **state** is the draft's address plus the set of everything still open: every objection from every observer, and every observer that couldn't review. Nothing is averaged and nothing is voted away: one observer's objection is enough to keep an item open. The review has **converged** when a round's state is exactly the previous round's state. Converged with nothing open is **green**. Converged with something open is a **kept disagreement (a comma)**: not green, and it goes to Alex as a question. Out of rounds while the state is still changing is **still moving**: not green, also a question. If nobody could review at all, the gate **fails closed**.
 
 ## Definitions
 
-- **Observer result:** `Success`, `Partial(_, items)`, or `Failure(error, _)`.
+- **Observer result:** `True`, `Maybe(_, items)`, or `False(error, _)`.
 - **Open items of a round:** `"<observer>: <item>"` for every objection, and `"<observer>: did not review (<error>)"` for every observer that failed. A set: order doesn't matter, duplicates count once.
 - **State of a round:** (draft address, open items).
 - **No further change:** this round's state equals the previous round's state, exactly.
@@ -18,12 +18,12 @@ A draft goes through review rounds. In each round every observer returns an `Imp
 
 | Situation | Gate result | Green? | Goes to Alex as |
 |---|---|---|---|
-| converged, nothing open | `Success(draft)` | yes | nothing |
-| converged, items open | `Partial(draft, {kept: items})` | no | "These disagreements didn't settle: …" |
-| out of rounds, still changing | `Partial(last draft, {moving: items})` | no | "This didn't settle in N rounds. Open now: …" |
-| every observer failed in a round | `Failure(unmeasured, {unmeasured: items})` | no | "Nobody could review this." |
+| converged, nothing open | `True(draft)` | yes | nothing |
+| converged, items open | `Maybe(draft, {kept: items})` | no | "These disagreements didn't settle: …" |
+| out of rounds, still changing | `Maybe(last draft, {moving: items})` | no | "This didn't settle in N rounds. Open now: …" |
+| every observer failed in a round | `False(unmeasured, {unmeasured: items})` | no | "Nobody could review this." |
 
-**Green means `Success` and nothing else.** `Partial` is red, and it isn't a failure either: it's "here is the draft, and here is what's not settled."
+**Green means `True` and nothing else.** `Maybe` is red, and it isn't a failure either: it's "here is the draft, and here is what's not settled."
 
 **Default budget: 4 rounds** (up to three working rounds plus one that confirms nothing changed). bullet-up's own expectation is that most drafts settle within three.
 
@@ -47,7 +47,7 @@ All eight are in `gate-vectors.json`:
 
 | Principle | Where |
 |---|---|
-| Sampling can't settle a universal claim; a clean search is `Partial`, never `Success` | `prismqueer/tests/search.rs` |
+| Sampling can't settle a universal claim; a clean search is `Maybe`, never `True` | `prismqueer/tests/search.rs` |
 | Stop when nothing new appears for a while (saturation with patience) | `prismqueer/tests/steer.rs` |
 | Settling keeps what no assertion can resolve (the comma survives) | `prismqueer/tests/instrument.rs`, `decay_keeps_the_comma` |
 | When the instrument can't measure, refuse instead of guessing | `prismqueer/src/spectral/settle.rs` (`Wall::Unseparated`), `commutator.rs` (`Unmeasured`) |
@@ -60,6 +60,6 @@ All eight are in `gate-vectors.json`:
 - **One confirming round** (patience 1). More rounds of patience make green slower and more certain.
 - **Budget 4.**
 - **A failed observer counts as an open item.** The alternative, ignoring it, would let a crashed reviewer turn red into green.
-- **Fail closed only when every observer fails.** A partial outage is red (`Partial`), not a failure.
+- **Fail closed only when every observer fails.** A partial outage is red (`Maybe`), not a failure.
 - **Kept vs. moving** are separated in the loss so Alex can see which question they're being asked. Both are red.
 - **No majority rule.** One dissent keeps an item open. That's the "compose, don't average" line: the comma goes to a human instead of being outvoted.

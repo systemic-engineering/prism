@@ -273,9 +273,9 @@ fn compose_property_4_fusion_refusal() {
     let b = a.clone(); // identical inputs — compose would fuse, not compose
     let result = join(&a, &b);
 
-    // Ternary Red/Green/Yellow per Alex 2026-09-02: Red = Imperfect::Failure.
+    // Ternary Red/Green/Yellow per Alex 2026-09-02: Red = Imperfect::False.
     match result {
-        Imperfect::Failure(red, _loss) => {
+        Imperfect::False(red, _loss) => {
             // Red = terni::Transparency<Property>; Fail-dominates per Rec #92.
             // Phase 1 assertion: red is Opaque (carries violation) not Clear.
             assert!(
@@ -284,18 +284,18 @@ fn compose_property_4_fusion_refusal() {
                  signal composition passed — violates PAPER §3.6.4 K_2 refusal condition"
             );
         }
-        Imperfect::Success(composed) => {
+        Imperfect::True(composed) => {
             panic!(
                 "PAPER §3.6.4 fusion refusal: identical inputs MUST return Red \
-                 (Imperfect::Failure); got Green with composed sheaf \
+                 (Imperfect::False); got Green with composed sheaf \
                  emergent_third_stalk={}",
                 composed.emergent_third_stalk()
             );
         }
-        Imperfect::Partial(composed, _) => {
+        Imperfect::Maybe(composed, _) => {
             panic!(
                 "PAPER §3.6.4 fusion refusal: identical inputs MUST return Red \
-                 (Imperfect::Failure); got Yellow with composed sheaf \
+                 (Imperfect::False); got Yellow with composed sheaf \
                  emergent_third_stalk={}",
                 composed.emergent_third_stalk()
             );

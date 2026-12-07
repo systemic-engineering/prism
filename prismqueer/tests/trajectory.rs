@@ -184,7 +184,7 @@ fn state_equivalence_is_not_trajectory_equivalence() {
     let a = graph_from_edges(&[(0, 1), (1, 2)]);
     let b = graph_from_edges(&[(1, 0), (0, 2)]);
     match Dissonance::of(&a, &b) {
-        Imperfect::Success(cs) => assert!(!cs.spectrum.is_empty(), "precondition: [L_a, L_b] != 0"),
+        Imperfect::True(cs) => assert!(!cs.spectrum.is_empty(), "precondition: [L_a, L_b] != 0"),
         other => panic!("precondition: commutator must be measured cleanly, got {other:?}"),
     }
 

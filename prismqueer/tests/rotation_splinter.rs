@@ -73,8 +73,8 @@ fn settled(
     result: Imperfect<Rotation, prismqueer::spectral::Red, terni::ConvergenceLoss>,
 ) -> Rotation {
     match result {
-        Imperfect::Success(r) => r,
-        other => panic!("expected Success, got {other:?}"),
+        Imperfect::True(r) => r,
+        other => panic!("expected True, got {other:?}"),
     }
 }
 
@@ -82,8 +82,8 @@ fn unsettled(
     result: Imperfect<Rotation, prismqueer::spectral::Red, terni::ConvergenceLoss>,
 ) -> Rotation {
     match result {
-        Imperfect::Partial(r, _) => r,
-        other => panic!("expected Partial, got {other:?}"),
+        Imperfect::Maybe(r, _) => r,
+        other => panic!("expected Maybe, got {other:?}"),
     }
 }
 
@@ -265,7 +265,7 @@ fn the_grain_is_a_declared_ruler_in_range() {
 }
 
 /// A phase exactly on a rounding boundary is ambiguous under the ruler: the
-/// reading says so, and a run that deposited it is `Partial`, never silent.
+/// reading says so, and a run that deposited it is `Maybe`, never silent.
 #[test]
 fn a_phase_on_the_grains_boundary_is_read_as_ambiguous() {
     let grain = Grain::new(2).expect("quarter turns");
@@ -273,7 +273,7 @@ fn a_phase_on_the_grains_boundary_is_read_as_ambiguous() {
     let reading = Splinter::observe(&rotation_altitude(), &edge, &grain);
     assert_eq!(reading.boundary, Verdict::Zero, "on the boundary");
     match spin(3, &grain, |_| Ok(edge.clone())) {
-        Imperfect::Partial(rot, loss) => {
+        Imperfect::Maybe(rot, loss) => {
             assert_eq!(rot.ambiguous, vec![Tick(0), Tick(1)]);
             assert_eq!(
                 loss.steps_under(&boundary_criterion(&grain)),
@@ -281,7 +281,7 @@ fn a_phase_on_the_grains_boundary_is_read_as_ambiguous() {
                 "one per ambiguous deposit"
             );
         }
-        other => panic!("expected Partial, got {other:?}"),
+        other => panic!("expected Maybe, got {other:?}"),
     }
 }
 
@@ -394,8 +394,8 @@ fn a_failing_step_is_red_at_its_tick() {
         }
     });
     match result {
-        Imperfect::Failure(_, loss) => assert_eq!(loss.steps_under(REFUSED_AFTER), Some(3)),
-        other => panic!("expected Failure, got {other:?}"),
+        Imperfect::False(_, loss) => assert_eq!(loss.steps_under(REFUSED_AFTER), Some(3)),
+        other => panic!("expected False, got {other:?}"),
     }
 }
 
@@ -490,7 +490,7 @@ fn the_kuramoto_rotation_deposits_clear_splinters() {
     let a = graph_from_edges(&[(0, 1), (1, 2)]);
     let b = graph_from_edges(&[(3, 4), (4, 5)]);
     let rot = match infer_via_rotation(&[a, b], 50, RotationConfig::default()) {
-        Imperfect::Success(r) | Imperfect::Partial(r, _) => r,
+        Imperfect::True(r) | Imperfect::Maybe(r, _) => r,
         other => panic!("expected a rotation, got {other:?}"),
     };
     assert!(rot
@@ -505,12 +505,12 @@ fn the_kuramoto_rotation_deposits_clear_splinters() {
 
 #[test]
 fn loss_is_zero_for_a_clean_budget_cut() {
-    // A budget cut is Partial because the orbit is unknown within the
+    // A budget cut is Maybe because the orbit is unknown within the
     // window; nothing was read ambiguously, so the loss is zero.
     match spin(2, &Grain::default(), |Tick(t)| {
         Ok(observation(&[0.0, 0.1 * (t + 1) as f64]))
     }) {
-        Imperfect::Partial(_, loss) => assert!(loss.is_zero()),
-        other => panic!("expected Partial, got {other:?}"),
+        Imperfect::Maybe(_, loss) => assert!(loss.is_zero()),
+        other => panic!("expected Maybe, got {other:?}"),
     }
 }

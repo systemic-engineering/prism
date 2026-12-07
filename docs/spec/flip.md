@@ -68,6 +68,6 @@ Mutations, each failing a test: an off-by-one in the bisection; reporting only t
 
 ## Open, for Mara or Alex
 
-- The budget counts subsets examined, not evaluations. A PosBool formula (Mara §5.2, "the bounded representation") would be the carrier that avoids the expansion. Is the expansion with a typed `Partial` enough for now?
+- The budget counts subsets examined, not evaluations. A PosBool formula (Mara §5.2, "the bounded representation") would be the carrier that avoids the expansion. Is the expansion with a typed `Maybe` enough for now?
 - A threshold reached at k = 0 reads **initially**: nothing flipped. Is that the right word, or should the empty prefix be a checkpoint the log names?
 - Does echo's R4 give the whole basis or one member (Mara §5.2 OPEN)? This module computes the whole basis by definition; it is the oracle for that question, not an answer to it.

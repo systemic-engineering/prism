@@ -555,9 +555,9 @@ impl Fate {
             crate::Optic::ok((), input_state);
         let result = Pipeline::settle(self, Pipeline::project(self, Pipeline::focus(self, beam)));
 
-        // The error type is Infallible: by value, a Failure is uninhabited,
+        // The error type is Infallible: by value, a False is uninhabited,
         // so the pattern is irrefutable and there is no arm to reach.
-        let (crate::Imperfect::Success(output_state) | crate::Imperfect::Partial(output_state, _)) =
+        let (crate::Imperfect::True(output_state) | crate::Imperfect::Maybe(output_state, _)) =
             result.into_focus();
 
         let loss = ManifoldLoss::between(&input_state, &output_state);
@@ -715,9 +715,9 @@ impl Fate {
         }
 
         if dropped.is_empty() {
-            crate::Imperfect::Success(compressed)
+            crate::Imperfect::True(compressed)
         } else {
-            crate::Imperfect::Partial(compressed, crate::Dropped::new(dropped))
+            crate::Imperfect::Maybe(compressed, crate::Dropped::new(dropped))
         }
     }
 
@@ -752,15 +752,15 @@ impl Fate {
                     }
                 }
                 if dropped.is_empty() {
-                    crate::Imperfect::Success(compressed)
+                    crate::Imperfect::True(compressed)
                 } else {
-                    crate::Imperfect::Partial(compressed, crate::Dropped::new(dropped))
+                    crate::Imperfect::Maybe(compressed, crate::Dropped::new(dropped))
                 }
             }
             None => {
                 // The projection produced the zero vector: every dimension
                 // that held something was dropped, each located.
-                crate::Imperfect::Partial(
+                crate::Imperfect::Maybe(
                     [0.0f64; FEATURE_DIM],
                     crate::Dropped::new((0..FEATURE_DIM).filter(|&i| state[i] != 0.0)),
                 )
@@ -861,7 +861,7 @@ impl Pipeline for Fate {
         if loss.is_zero() {
             beam.next(features)
         } else {
-            beam.tick(crate::Imperfect::Partial(features, loss))
+            beam.tick(crate::Imperfect::Maybe(features, loss))
         }
     }
 
@@ -960,7 +960,7 @@ impl Fate {
                 .filter(|(i, _)| decision.distribution[*i] > 0.01)
                 .map(|(_, &m)| m)
                 .collect();
-            crate::Imperfect::Success(models)
+            crate::Imperfect::True(models)
         })
     }
 
@@ -971,7 +971,7 @@ impl Fate {
         beam: Optic<[f64; 5], Decision, E, L>,
         f: impl FnOnce(&Decision) -> Decision,
     ) -> <Optic<[f64; 5], Decision, E, L> as crate::Beam>::Tick<Decision, E> {
-        beam.smap(|decision| crate::Imperfect::Success(f(decision)))
+        beam.smap(|decision| crate::Imperfect::True(f(decision)))
     }
 }
 
@@ -1180,8 +1180,8 @@ mod tests {
         let fate = Fate::untrained();
         let state = [1.0; FEATURE_DIM];
         let result = fate.transport(&state);
-        // With non-zero lower half, should return Partial
-        assert!(result.is_ok() || result.is_partial());
+        // With non-zero lower half, should return Maybe
+        assert!(result.is_ok() || result.is_maybe());
     }
 
     #[test]
@@ -1310,9 +1310,9 @@ mod tests {
 
         use crate::Transport;
         let result = fate.transport(&state);
-        assert!(result.is_partial(), "expected Partial: {result:?}");
+        assert!(result.is_maybe(), "expected Maybe: {result:?}");
         let loss = result.loss();
-        let compressed = result.ok().expect("a Partial carries its value");
+        let compressed = result.ok().expect("a Maybe carries its value");
         // First 4 dimensions preserved
         assert_eq!(compressed[0], 1.0);
         assert_eq!(compressed[1], 2.0);
@@ -1413,13 +1413,10 @@ mod tests {
         let result_wide = fate.transport(&state);
 
         assert!(
-            result_narrow.is_partial(),
-            "expected Partial: {result_narrow:?}"
+            result_narrow.is_maybe(),
+            "expected Maybe: {result_narrow:?}"
         );
-        assert!(
-            result_wide.is_partial(),
-            "expected Partial: {result_wide:?}"
-        );
+        assert!(result_wide.is_maybe(), "expected Maybe: {result_wide:?}");
         // The narrower spec drops every dimension the wider one drops, and more.
         let (narrow, wide) = (result_narrow.loss(), result_wide.loss());
         assert!(
@@ -1580,8 +1577,7 @@ mod tests {
             &fate,
             Pipeline::project(&fate, Pipeline::focus(&fate, beam)),
         );
-        let (crate::Imperfect::Success(out) | crate::Imperfect::Partial(out, _)) =
-            result.into_focus();
+        let (crate::Imperfect::True(out) | crate::Imperfect::Maybe(out, _)) = result.into_focus();
         let active_sum: f64 = feature::ACTIVE.iter().map(|&i| out[i][i]).sum();
         assert!(
             (active_sum - target).abs() < 1e-10,
@@ -1802,7 +1798,7 @@ mod tests {
     /// The Rust path, called directly (coverage builds `lapack`, where
     /// `transport` dispatches to Fortran): the kernel's dimensions pass, the
     /// rest that held something are dropped, located; a state inside the kernel is a
-    /// Success. It agrees with the path `transport` takes.
+    /// True. It agrees with the path `transport` takes.
     #[test]
     fn transport_rust_keeps_the_kernel_and_charges_the_rest() {
         use crate::Transport;
@@ -1814,21 +1810,21 @@ mod tests {
         );
         let state: Features = std::array::from_fn(|i| -((i + 1) as f64));
         let r = fate.transport_rust(&state);
-        assert!(r.is_partial(), "{r:?}");
+        assert!(r.is_maybe(), "{r:?}");
         assert_eq!(r.loss(), crate::Dropped::new(4..FEATURE_DIM));
         assert_eq!(r, fate.transport(&state));
-        let c = r.ok().expect("a Partial carries its value");
+        let c = r.ok().expect("a Maybe carries its value");
         assert_eq!(c[..4], [-1.0, -2.0, -3.0, -4.0]);
         assert!(c[4..].iter().all(|&x| x == 0.0), "{c:?}");
 
         let inside: Features = std::array::from_fn(|i| if i < 4 { 1.0 } else { 0.0 });
         let r = fate.transport_rust(&inside);
-        assert_eq!(r, crate::Imperfect::Success(inside));
+        assert_eq!(r, crate::Imperfect::True(inside));
         assert_eq!(r, fate.transport(&inside));
     }
 
     /// The Fortran path's two other outcomes: a state that is all kernel is
-    /// a Success; one wholly outside the kernel projects to zero, and all of
+    /// a True; one wholly outside the kernel projects to zero, and all of
     /// it is the loss.
     #[cfg(feature = "lapack")]
     #[test]
@@ -1843,7 +1839,7 @@ mod tests {
         });
         assert_eq!(
             fate.transport_fortran(&inside),
-            crate::Imperfect::Success(inside)
+            crate::Imperfect::True(inside)
         );
 
         let mut outside = [0.0; FEATURE_DIM];
@@ -1851,7 +1847,7 @@ mod tests {
         outside[feature::DARK[1]] = 0.5;
         assert_eq!(
             fate.transport_fortran(&outside),
-            crate::Imperfect::Partial(
+            crate::Imperfect::Maybe(
                 [0.0; FEATURE_DIM],
                 crate::Dropped::new([feature::DARK[0], feature::DARK[1]])
             )
@@ -1870,7 +1866,7 @@ mod tests {
 
     /// A manifold whose active diagonal is the Casimir eigenvalues and whose
     /// dark part is zero is observed without loss: the pipeline's focus is a
-    /// Success carrying those eigenvalues.
+    /// True carrying those eigenvalues.
     #[test]
     fn pipeline_focus_on_the_casimir_state_is_lossless() {
         let fate = Fate::untrained();
@@ -1886,7 +1882,7 @@ mod tests {
             expected[dim] = feature::CASIMIR_EIGENVALUES[k];
         }
         assert!(
-            matches!(focused, crate::Imperfect::Success(f) if f == expected),
+            matches!(focused, crate::Imperfect::True(f) if f == expected),
             "{focused:?}"
         );
     }

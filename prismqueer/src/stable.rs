@@ -105,7 +105,7 @@ where
     }
 
     fn project(&self, beam: Self::Focused) -> Self::Projected {
-        beam.smap(|y| Imperfect::Success(y.clone()))
+        beam.smap(|y| Imperfect::True(y.clone()))
     }
 
     fn settle(&self, beam: Self::Projected) -> Self::Refracted {
@@ -117,7 +117,7 @@ where
     }
 }
 
-// The seam only passes `Y` through (`smap` with `Success`), and each part
+// The seam only passes `Y` through (`smap` with `True`), and each part
 // runs unchanged: no negation, no check, no loss of its own.
 impl<A, B, X, W, Y, U, V, E, L> Stable for Compose<A, B>
 where

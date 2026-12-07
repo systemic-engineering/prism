@@ -4,8 +4,8 @@
 //! its Input, Output, Error, and Loss types. Composition via `.then()` is
 //! checked at compile time: `A.then(B)` only compiles when `A::Output == B::Input`.
 //!
-//! Loss accumulates through the chain. Partial + Partial = Partial with
-//! combined loss. Failure short-circuits.
+//! Loss accumulates through the chain. Maybe + Maybe = Maybe with
+//! combined loss. False short-circuits.
 
 use terni::{Imperfect, Loss};
 
@@ -65,13 +65,13 @@ where
 
     fn reduce(self, input: A::Input) -> Imperfect<B::Output, A::Error, A::Loss> {
         match self.0.reduce(input) {
-            Imperfect::Success(mid) => self.1.reduce(mid),
-            Imperfect::Partial(mid, loss) => match self.1.reduce(mid) {
-                Imperfect::Success(out) => Imperfect::Partial(out, loss),
-                Imperfect::Partial(out, loss2) => Imperfect::Partial(out, loss.combine(loss2)),
-                Imperfect::Failure(err, loss2) => Imperfect::Failure(err, loss.combine(loss2)),
+            Imperfect::True(mid) => self.1.reduce(mid),
+            Imperfect::Maybe(mid, loss) => match self.1.reduce(mid) {
+                Imperfect::True(out) => Imperfect::Maybe(out, loss),
+                Imperfect::Maybe(out, loss2) => Imperfect::Maybe(out, loss.combine(loss2)),
+                Imperfect::False(err, loss2) => Imperfect::False(err, loss.combine(loss2)),
             },
-            Imperfect::Failure(err, loss) => Imperfect::Failure(err, loss),
+            Imperfect::False(err, loss) => Imperfect::False(err, loss),
         }
     }
 }
@@ -106,7 +106,7 @@ mod tests {
         type Loss = ReductionLoss;
 
         fn reduce(self, input: SourceText) -> Imperfect<ParsedAst, String, ReductionLoss> {
-            Imperfect::Success(ParsedAst(format!("parsed({})", input.0)))
+            Imperfect::True(ParsedAst(format!("parsed({})", input.0)))
         }
     }
 
@@ -117,7 +117,7 @@ mod tests {
         type Loss = ReductionLoss;
 
         fn reduce(self, input: ParsedAst) -> Imperfect<ResolvedAst, String, ReductionLoss> {
-            Imperfect::Success(ResolvedAst(format!("resolved({})", input.0)))
+            Imperfect::True(ResolvedAst(format!("resolved({})", input.0)))
         }
     }
 
@@ -128,7 +128,7 @@ mod tests {
         type Loss = ReductionLoss;
 
         fn reduce(self, _input: ParsedAst) -> Imperfect<ResolvedAst, String, ReductionLoss> {
-            Imperfect::Failure(
+            Imperfect::False(
                 "resolve failed".into(),
                 ReductionLoss::one(1, Budget::unsigned(1)),
             )
@@ -142,7 +142,7 @@ mod tests {
         type Loss = ReductionLoss;
 
         fn reduce(self, input: SourceText) -> Imperfect<ParsedAst, String, ReductionLoss> {
-            Imperfect::Partial(
+            Imperfect::Maybe(
                 ParsedAst(format!("partial({})", input.0)),
                 ReductionLoss::one(2, Budget::unsigned(10)),
             )
@@ -183,7 +183,7 @@ mod tests {
 
     #[test]
     fn loss_accumulates_partial_then_partial() {
-        // Build a resolve that also returns Partial
+        // Build a resolve that also returns Maybe
         struct PartialResolve;
         impl LambdaFn for PartialResolve {
             type Input = ParsedAst;
@@ -192,7 +192,7 @@ mod tests {
             type Loss = ReductionLoss;
 
             fn reduce(self, input: ParsedAst) -> Imperfect<ResolvedAst, String, ReductionLoss> {
-                Imperfect::Partial(
+                Imperfect::Maybe(
                     ResolvedAst(format!("resolved({})", input.0)),
                     ReductionLoss::one(3, Budget::unsigned(10)),
                 )
@@ -204,11 +204,11 @@ mod tests {
         assert!(result.is_partial());
         // The losses are joined, never added (it read 2 + 3 = 5 steps).
         match result {
-            Imperfect::Partial(_, loss) => {
+            Imperfect::Maybe(_, loss) => {
                 assert_eq!(loss.iter().map(|(s, _)| *s).collect::<Vec<_>>(), vec![2, 3]);
                 assert_eq!(loss.sum_under(&Budget::unsigned(10)), Some(5));
             }
-            other => panic!("expected Partial, got {:?}", other),
+            other => panic!("expected Maybe, got {:?}", other),
         }
     }
 
@@ -218,7 +218,7 @@ mod tests {
         let result = pipeline.reduce(SourceText("x".into()));
         assert!(result.is_err());
         match result {
-            Imperfect::Failure(msg, loss) => {
+            Imperfect::False(msg, loss) => {
                 assert_eq!(msg, "resolve failed");
                 // joined: 2 under a budget of 10, 1 under a budget of 1
                 // (it read 2 + 1 = 3 steps and min(8, 0) left)
@@ -228,7 +228,7 @@ mod tests {
                         .combine(ReductionLoss::one(1, Budget::unsigned(1)))
                 );
             }
-            other => panic!("expected Failure, got {:?}", other),
+            other => panic!("expected False, got {:?}", other),
         }
     }
 
@@ -242,7 +242,7 @@ mod tests {
             type Loss = ReductionLoss;
 
             fn reduce(self, input: ResolvedAst) -> Imperfect<String, String, ReductionLoss> {
-                Imperfect::Success(format!("emitted({})", input.0))
+                Imperfect::True(format!("emitted({})", input.0))
             }
         }
 

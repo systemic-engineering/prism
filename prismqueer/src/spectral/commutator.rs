@@ -57,17 +57,17 @@ impl Dissonance {
     /// A and B vertex sets.
     ///
     /// Thresholds are relative to the operators' scale (product of Frobenius
-    /// norms). Numerical zeros are dropped; an empty spectrum in `Success`
+    /// norms). Numerical zeros are dropped; an empty spectrum in `True`
     /// witnesses commutative composition.
     ///
     /// Fails closed: if LAPACK cannot measure, the answer is
-    /// `Failure(Unmeasured)`, never an empty spectrum (which would read as
+    /// `False(Unmeasured)`, never an empty spectrum (which would read as
     /// "commutes"). Singular values between numerical zero and clearly
-    /// nonzero are returned as `Partial`: not dropped, not guessed.
+    /// nonzero are returned as `Maybe`: not dropped, not guessed.
     pub fn of(a: &Graph, b: &Graph) -> Imperfect<Self, Unmeasured, Located<Vec<f64>>> {
         let vertices: BTreeSet<VertexId> = a.vertices().chain(b.vertices()).collect();
         if vertices.len() < 2 {
-            return Imperfect::Success(Self {
+            return Imperfect::True(Self {
                 spectrum: Vec::new(),
             });
         }
@@ -115,7 +115,7 @@ fn read(
 ) -> Imperfect<Dissonance, Unmeasured, Located<Vec<f64>>> {
     let svs = match measured {
         Ok(svs) => svs,
-        Err(fault) => return Imperfect::Failure(Unmeasured(fault), Located::new(Vec::new())),
+        Err(fault) => return Imperfect::False(Unmeasured(fault), Located::new(Vec::new())),
     };
     let band = crate::band::zeros::commutator();
     let mut spectrum = Vec::new();
@@ -129,9 +129,9 @@ fn read(
     }
     let cs = Dissonance { spectrum };
     if ambiguous.is_empty() {
-        Imperfect::Success(cs)
+        Imperfect::True(cs)
     } else {
-        Imperfect::Partial(cs, Located::new(ambiguous))
+        Imperfect::Maybe(cs, Located::new(ambiguous))
     }
 }
 
@@ -145,10 +145,10 @@ mod tests {
     fn measured(a: &Graph, b: &Graph) -> Dissonance {
         let r = Dissonance::of(a, b);
         assert!(
-            matches!(r, terni::Imperfect::Success(_)),
+            matches!(r, terni::Imperfect::True(_)),
             "expected a clean measurement, got {r:?}"
         );
-        r.ok().expect("a Success")
+        r.ok().expect("a True")
     }
 
     // --- Fail closed, scale-relative, honest about the ambiguous band ---
@@ -161,8 +161,8 @@ mod tests {
         };
         let r = read(Err(fault), 1.0);
         assert!(
-            matches!(&r, terni::Imperfect::Failure(Unmeasured(f), _) if *f == fault),
-            "expected Failure(Unmeasured({fault:?})), got {r:?}"
+            matches!(&r, terni::Imperfect::False(Unmeasured(f), _) if *f == fault),
+            "expected False(Unmeasured({fault:?})), got {r:?}"
         );
     }
 
@@ -171,8 +171,8 @@ mod tests {
         // 1e-10 is noise next to a scale of 1e3 (threshold 1e-9), so it is zero.
         let r = read(Ok(vec![1e-10]), 1e3);
         assert!(
-            matches!(&r, terni::Imperfect::Success(cs) if cs.spectrum.is_empty()),
-            "expected Success(empty), got {r:?}"
+            matches!(&r, terni::Imperfect::True(cs) if cs.spectrum.is_empty()),
+            "expected True(empty), got {r:?}"
         );
     }
 
@@ -180,9 +180,9 @@ mod tests {
     fn ambiguous_singular_values_say_dont_know_yet() {
         // Above numerical zero, below clearly nonzero: carried, not dropped.
         let r = read(Ok(vec![1e-8, 2.0]), 1.0);
-        assert!(r.is_partial(), "expected Partial, got {r:?}");
+        assert!(r.is_maybe(), "expected Maybe, got {r:?}");
         assert_eq!(r.loss(), Located::new(vec![1e-8]));
-        assert_eq!(r.ok().expect("a Partial").spectrum, vec![2.0]);
+        assert_eq!(r.ok().expect("a Maybe").spectrum, vec![2.0]);
     }
 
     #[test]

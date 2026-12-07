@@ -56,7 +56,7 @@ fn smap_as_zoom_in_pipeline() {
         .apply(Focus(&TokenPrism))
         .apply(Project(&TokenPrism));
 
-    let doubled = projected.smap(|&n| Imperfect::Success(n * 2));
+    let doubled = projected.smap(|&n| Imperfect::True(n * 2));
     assert_eq!(doubled.result().ok(), Some(&4));
 }
 
@@ -66,7 +66,7 @@ fn smap_as_split_in_pipeline() {
 
     let chars: Optic<Vec<String>, Vec<char>> = focused.smap(|tokens| {
         let all_chars: Vec<char> = tokens.iter().flat_map(|t| t.chars()).collect();
-        Imperfect::Success(all_chars)
+        Imperfect::True(all_chars)
     });
     assert_eq!(
         chars.result().ok(),

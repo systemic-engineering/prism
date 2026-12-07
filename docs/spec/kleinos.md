@@ -72,10 +72,10 @@ The old `kleinos` was a **join**: it bridged every vertex of one operand to ever
   - two parallel edges, both spans;
   - one added loop, a bigon, with holonomy exactly `not`;
   - one comma;
-  - `hypothesize` gives `Partial` with one open loop, grounded on the pushout's address.
+  - `hypothesize` gives `Maybe` with one open loop, grounded on the pushout's address.
 
 **Falsifiers.**
-- B→A read as I: one loop and no comma (`Success`).
+- B→A read as I: one loop and no comma (`True`).
 - Dropping B→A: zero loops.
 - S3d: `aaaa0000…f` → `bbbb1111…0` and `aaaa0000…e` → `bbbb1111…1` share the label `aaaa0000bbbb1111`, yet they are two events, two edges and one bigon.
 

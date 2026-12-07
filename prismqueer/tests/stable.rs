@@ -8,7 +8,7 @@
 //!    output contains the one before, so the lums-like count (the size of the
 //!    lit set) never falls.
 //! 2. **Darkness is received, never made.** A stable Prism's own result adds
-//!    no loss: over a `Partial` input it returns the same value as over the
+//!    no loss: over a `Maybe` input it returns the same value as over the
 //!    lit input, carrying exactly the loss it received.
 //!
 //! A control, not marked `Stable`, shows the first law has teeth: a
@@ -67,7 +67,7 @@ where
     );
 }
 
-/// Law 2: over a `Partial` input, the same value and exactly the received
+/// Law 2: over a `Maybe` input, the same value and exactly the received
 /// loss. A stable Prism adds no darkness of its own.
 fn darkness_is_received<P>(prism: &P, input: &Set, received: u8)
 where
@@ -82,7 +82,7 @@ where
     let dimmed = apply(prism, Optic::partial((), input.clone(), miss(received)));
     assert_eq!(dimmed.result().ok(), lit.result().ok(), "the light changed");
     match dimmed.result() {
-        terni::Imperfect::Partial(_, loss) => assert_eq!(loss, miss(received)),
+        terni::Imperfect::Maybe(_, loss) => assert_eq!(loss, miss(received)),
         _ => panic!("received darkness was dropped or changed"),
     }
 }
@@ -211,15 +211,15 @@ impl Prism for Parse {
     type Refracted = Optic<String, u32, String>;
 
     fn focus(&self, beam: Self::Input) -> Self::Focused {
-        beam.smap(|s| terni::Imperfect::Success(s.trim().to_string()))
+        beam.smap(|s| terni::Imperfect::True(s.trim().to_string()))
     }
     fn project(&self, beam: Self::Focused) -> Self::Projected {
-        beam.smap(|s| terni::Imperfect::Success(s.clone()))
+        beam.smap(|s| terni::Imperfect::True(s.clone()))
     }
     fn settle(&self, beam: Self::Projected) -> Self::Refracted {
         beam.smap(|s| match s.parse::<u32>() {
-            Ok(n) => terni::Imperfect::Success(n),
-            Err(_) => terni::Imperfect::Failure(format!("not a number: {s}"), miss(1)),
+            Ok(n) => terni::Imperfect::True(n),
+            Err(_) => terni::Imperfect::False(format!("not a number: {s}"), miss(1)),
         })
     }
 }
@@ -236,17 +236,17 @@ impl Prism for Double {
     fn focus(&self, beam: Self::Input) -> Self::Focused {
         beam.smap(|&n| {
             if n % 2 == 1 {
-                terni::Imperfect::Partial(n, miss(2))
+                terni::Imperfect::Maybe(n, miss(2))
             } else {
-                terni::Imperfect::Success(n)
+                terni::Imperfect::True(n)
             }
         })
     }
     fn project(&self, beam: Self::Focused) -> Self::Projected {
-        beam.smap(|&n| terni::Imperfect::Success(n * 2))
+        beam.smap(|&n| terni::Imperfect::True(n * 2))
     }
     fn settle(&self, beam: Self::Projected) -> Self::Refracted {
-        beam.smap(|&n| terni::Imperfect::Success(n))
+        beam.smap(|&n| terni::Imperfect::True(n))
     }
 }
 
@@ -272,7 +272,7 @@ fn compose_carries_the_first_prisms_failure_through() {
     let out = apply(&p, Optic::ok((), "light".to_string()));
     assert!(out.is_err());
     match out.into_focus() {
-        terni::Imperfect::Failure(e, loss) => {
+        terni::Imperfect::False(e, loss) => {
             assert_eq!(e, "not a number: light");
             assert_eq!(loss, miss(1));
         }
@@ -285,7 +285,7 @@ fn compose_carries_received_darkness_through() {
     let p = Compose(Parse, Double);
     let out = apply(&p, Optic::err((), "no input".to_string()));
     match out.into_focus() {
-        terni::Imperfect::Failure(e, _) => assert_eq!(e, "no input"),
+        terni::Imperfect::False(e, _) => assert_eq!(e, "no input"),
         other => panic!("expected the received failure, got {other:?}"),
     }
 }

@@ -139,10 +139,10 @@
 //!
 //! - **Reports as parts** ([`Reading::parts`]): each facet, then each
 //!   shadow, becomes a [`terni::Imperfect`] that [`terni::join_with`] reads.
-//!   A clear facet is `Success(report)`. A facet with a known twist is
-//!   `Partial(report, marks)`, its loss naming each twist ([`Mark::Vertical`]
+//!   A clear facet is `True(report)`. A facet with a known twist is
+//!   `Maybe(report, marks)`, its loss naming each twist ([`Mark::Vertical`]
 //!   with the ruler's findings, [`Mark::Horizontal`] with the holonomy and
-//!   its certificate). Received darkness is `Failure(shadow, [Mark::Dark])`:
+//!   its certificate). Received darkness is `False(shadow, [Mark::Dark])`:
 //!   the shadow is the error the order reads, and it is in the loss as well,
 //!   so it is kept when a twist is the one shown.
 //! - **How an order sees a twist:** the loss is a [`Trace`], a located list
@@ -172,14 +172,14 @@
 //!   facet's triple already, an odd `not` loop certified by room's solver or
 //!   a finding of the caller's ruler, from light that arrived. Masked: some
 //!   other part's received darkness would show instead (a bind's `.eh()`
-//!   stops at the first `Failure`; so does a join under an order where
+//!   stops at the first `False`; so does a join under an order where
 //!   darkness outranks). Under Alex's signed order (prism-012 Log,
 //!   2026-11-01: "a known twist should always show") the twist shows as
-//!   `Partial`, and the darkness stays in the loss.
+//!   `Maybe`, and the darkness stays in the loss.
 //! - **It cannot surface an unknown twist,** one that would appear only if a
 //!   hole were filled. Replay re-measures the light that arrived; it never
 //!   fills a hole, guesses what a hole holds, or reads exit 2 as a twist. Such
-//!   darkness joins as `Failure`, whatever the order, and its shadow keeps
+//!   darkness joins as `False`, whatever the order, and its shadow keeps
 //!   [`DarkExit::Unknown`] (exit 2): the only honest report of a twist that
 //!   may be hiding. Offering it as `maybe` to whoever can answer is mirror's.
 //!
@@ -223,7 +223,7 @@
 //! }
 //! let h: Room<Vertices> = Room::over(&(0..2).collect());
 //! let joined = replay(&Ball::new(&h), &[], &Silent, &TwistFirst);
-//! assert_eq!(joined, Ok(Imperfect::Success(Vec::new())));
+//! assert_eq!(joined, Ok(Imperfect::True(Vec::new())));
 //! ```
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -809,7 +809,7 @@ pub enum Exit {
     /// 0: the light arrives, untwisted.
     Clear,
     /// 1: the light arrives twisted horizontally, an odd `not` loop (an
-    /// `undefined` atom): the ternary's `Partial`.
+    /// `undefined` atom): the ternary's `Maybe`.
     Uncertain,
     /// 255: the light arrives twisted vertically, a declaration violated.
     /// A certain paradox comes first, so it outranks a horizontal twist.
@@ -919,11 +919,11 @@ impl<F: Clone> Reading<F> {
     /// The reading as parts [`terni::join_with`] can read: every facet in the
     /// order it joined, then every shadow in the order its darkness arrived.
     ///
-    /// - a clear facet: `Success(report)`;
-    /// - a facet with a known twist: `Partial(report, marks)`, a
+    /// - a clear facet: `True(report)`;
+    /// - a facet with a known twist: `Maybe(report, marks)`, a
     ///   [`Mark::Vertical`] for its findings, then a [`Mark::Horizontal`] for
     ///   its odd `not` loop, whichever it has;
-    /// - received darkness: `Failure(shadow, [Mark::Dark(shadow)])`. Never a
+    /// - received darkness: `False(shadow, [Mark::Dark(shadow)])`. Never a
     ///   twist, whatever its exit: exit 2 says a twist *may* hide there, not
     ///   that one is known.
     pub fn parts(&self) -> Vec<Part<F>> {
@@ -945,15 +945,15 @@ impl<F: Clone> Reading<F> {
                 });
             }
             if marks.is_empty() {
-                Imperfect::Success(report.clone())
+                Imperfect::True(report.clone())
             } else {
-                Imperfect::Partial(report.clone(), Located::new(marks))
+                Imperfect::Maybe(report.clone(), Located::new(marks))
             }
         });
         let dark = self
             .shadows
             .iter()
-            .map(|s| Imperfect::Failure(s.clone(), Located::new(vec![Mark::Dark(s.clone())])));
+            .map(|s| Imperfect::False(s.clone(), Located::new(vec![Mark::Dark(s.clone())])));
         facets.chain(dark).collect()
     }
 }

@@ -21,7 +21,7 @@
 //! - **No fake zero.** tick measures no chaos yet, so it reports none: the observation's
 //!   `chaos` is `None` and the outcome's loss is [`Unmeasured`].
 //! - **Empty is typed.** An empty fracture has nothing to observe:
-//!   `Failure(EmptyFracture, Unmeasured)`, never a panic.
+//!   `False(EmptyFracture, Unmeasured)`, never a panic.
 //!
 //! # Composition
 //!
@@ -74,7 +74,7 @@ impl<T: AsRef<[u8]> + Clone> Recursion<T> {
     /// function; non-Vereinnahmung by construction — compiler cannot generate Choice).
     ///
     /// `chaos` is the caller's: tick measures none. An empty fracture gives
-    /// `Failure(EmptyFracture, Unmeasured)` and no Question.
+    /// `False(EmptyFracture, Unmeasured)` and no Question.
     pub fn subject_driven_loop_tick(
         self,
         model: crate::model::Model<T>,
@@ -86,10 +86,10 @@ impl<T: AsRef<[u8]> + Clone> Recursion<T> {
 
     /// One pass through @void = ONE TICK per Alex Move 9.
     ///
-    /// - `Settled(crystal)` → `Success`, an observation of that one crystal.
-    /// - `Fractured(shards)`, non-empty → `Success`, an observation of **every** shard,
+    /// - `Settled(crystal)` → `True`, an observation of that one crystal.
+    /// - `Fractured(shards)`, non-empty → `True`, an observation of **every** shard,
     ///   in order. None is dropped and none is preferred.
-    /// - `Fractured([])` → `Failure(EmptyFracture, Unmeasured)`.
+    /// - `Fractured([])` → `False(EmptyFracture, Unmeasured)`.
     ///
     /// Chaos is not measured here, so every observation carries `chaos: None`.
     ///
@@ -97,11 +97,11 @@ impl<T: AsRef<[u8]> + Clone> Recursion<T> {
     /// ψ (read across from Anna Jakobs's 2012 thesis) + Mandelbrot iteration + Fiedler λ_2 monotone-climb check FORWARD-PROMISED.
     pub fn tick(self) -> Tick<T> {
         match self.reality {
-            Reality::Settled(crystal) => Imperfect::Success(Observation::new(vec![crystal], None)),
+            Reality::Settled(crystal) => Imperfect::True(Observation::new(vec![crystal], None)),
             Reality::Fractured(shards) if shards.is_empty() => {
-                Imperfect::Failure(EmptyFracture, Unmeasured)
+                Imperfect::False(EmptyFracture, Unmeasured)
             }
-            Reality::Fractured(shards) => Imperfect::Success(Observation::new(shards, None)),
+            Reality::Fractured(shards) => Imperfect::True(Observation::new(shards, None)),
         }
     }
 }

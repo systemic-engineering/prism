@@ -112,7 +112,7 @@ fn traversal_with_gather_via_smap() {
     let focused = t.focus(seed(vec![1, 2, 3]));
     let gathered = focused.smap(|v| {
         let result = AddGather.gather(v.clone());
-        terni::Imperfect::Success(result)
+        terni::Imperfect::True(result)
     });
     assert_eq!(gathered.result().ok(), Some(&12));
 }
@@ -134,7 +134,7 @@ fn fold_extracts_and_gathers() {
     let focused = f.focus(seed(Tree {
         leaves: vec![10, 20, 30],
     }));
-    let gathered = focused.smap(|v| terni::Imperfect::Success(AddGather.gather(v.clone())));
+    let gathered = focused.smap(|v| terni::Imperfect::True(AddGather.gather(v.clone())));
     assert_eq!(gathered.result().ok(), Some(&60));
 }
 
@@ -194,7 +194,7 @@ fn monoid_laws_hold() {
 // --- Additional coverage: panic paths and partial propagation ---
 
 fn wrap_success_i32(v: &i32) -> terni::Imperfect<i32, String, OpticLoss> {
-    terni::Imperfect::Success(*v)
+    terni::Imperfect::True(*v)
 }
 
 #[test]
@@ -223,7 +223,7 @@ fn next_on_err_propagates_dark_in_integration() {
 #[test]
 fn tick_partial_to_partial_accumulates_loss_in_integration() {
     let b: Optic<(), i32, String, OpticLoss> = Optic::partial((), 1i32, miss(1));
-    let n = b.tick(terni::Imperfect::<i32, String, OpticLoss>::Partial(
+    let n = b.tick(terni::Imperfect::<i32, String, OpticLoss>::Maybe(
         2,
         miss(2),
     ));
@@ -236,7 +236,7 @@ fn tick_partial_to_partial_accumulates_loss_in_integration() {
 #[test]
 fn tick_partial_to_failure_in_integration() {
     let b: Optic<(), i32, String, OpticLoss> = Optic::partial((), 1i32, miss(1));
-    let n = b.tick(terni::Imperfect::<i32, String, OpticLoss>::Failure(
+    let n = b.tick(terni::Imperfect::<i32, String, OpticLoss>::False(
         "e".into(),
         OpticLoss::zero(),
     ));

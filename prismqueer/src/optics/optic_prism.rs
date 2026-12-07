@@ -4,7 +4,7 @@
 //! central Prism trait. Represents a sum-type case: preview may fail
 //! (the case doesn't match), but review always reconstructs the whole.
 //!
-//! As a Prism: focus extracts (using Failure on non-match), project is identity,
+//! As a Prism: focus extracts (using False on non-match), project is identity,
 //! settle returns the extracted value.
 
 use crate::beam::{OpticLoss, Unmatched};
@@ -28,7 +28,7 @@ impl<S: 'static, A: 'static> OpticPrism<S, A> {
     /// - When `matches(s)`: `review(extract(s)) ≡ s`
     /// - For any `a`: `matches(review(a))` is true
     /// - When `!matches(s)`: extract returns a sentinel; the beam will be
-    ///   Partial, its loss the [`Unmatched`](crate::beam::Unmatched) at this
+    ///   Maybe, its loss the [`Unmatched`](crate::beam::Unmatched) at this
     ///   prism's address.
     pub fn new(matches: fn(&S) -> bool, extract: fn(&S) -> A, review: fn(A) -> S) -> Self {
         OpticPrism {
@@ -74,11 +74,11 @@ impl<S: 'static, A: 'static> crate::Addressable for OpticPrism<S, A> {
 /// OpticPrism implements Prism with Optic.
 ///
 /// Pipeline flow:
-/// - focus: extract (S → A), Partial on a non-match
+/// - focus: extract (S → A), Maybe on a non-match
 /// - project: identity pass-through
 /// - settle: identity pass-through
 ///
-/// A non-matching input produces a Partial beam whose loss is one
+/// A non-matching input produces a Maybe beam whose loss is one
 /// [`Unmatched`](crate::beam::Unmatched), located at this prism's address:
 /// refutation through the loss channel rather than the error channel, and
 /// never a number (standing-002, rule 1; it was ∞ before).
@@ -99,7 +99,7 @@ impl<S: Clone + 'static, A: Clone + 'static> Prism for OpticPrism<S, A> {
             let miss = Unmatched {
                 prism: crate::Addressable::oid(self),
             };
-            beam.tick(Imperfect::partial(sentinel, OpticLoss::new(vec![miss])))
+            beam.tick(Imperfect::maybe(sentinel, OpticLoss::new(vec![miss])))
         }
     }
 

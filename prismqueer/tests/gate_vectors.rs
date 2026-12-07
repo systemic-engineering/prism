@@ -24,13 +24,13 @@ fn open_items(observers: &serde_json::Map<String, Value>) -> (BTreeSet<String>, 
     let mut failed = 0;
     for (name, result) in observers {
         match result["status"].as_str().expect("status") {
-            "success" => {}
-            "partial" => {
+            "true" => {}
+            "maybe" => {
                 for item in result["loss"].as_array().expect("loss list") {
                     open.insert(format!("{name}: {}", words(item.as_str().expect("string"))));
                 }
             }
-            "failure" => {
+            "false" => {
                 failed += 1;
                 let error = result["error"].as_str().expect("error");
                 open.insert(format!("{name}: did not review ({error})"));
@@ -48,22 +48,22 @@ fn gate(budget: usize, rounds: &[Value]) -> Value {
         let observers = round["observers"].as_object().expect("observers");
         let (open, failed) = open_items(observers);
         if failed == observers.len() {
-            return json!({ "status": "failure", "error": "unmeasured", "loss": { "unmeasured": open } });
+            return json!({ "status": "false", "error": "unmeasured", "loss": { "unmeasured": open } });
         }
         let state = (round["draft"].as_str().expect("draft").to_string(), open);
         if previous.as_ref() == Some(&state) {
             let (draft, open) = state;
             return if open.is_empty() {
-                json!({ "status": "success", "value": draft })
+                json!({ "status": "true", "value": draft })
             } else {
-                json!({ "status": "partial", "value": draft, "loss": { "kept": open } })
+                json!({ "status": "maybe", "value": draft, "loss": { "kept": open } })
             };
         }
         previous = Some(state.clone());
         last = Some(state);
     }
     let (draft, open) = last.expect("at least one round");
-    json!({ "status": "partial", "value": draft, "loss": { "moving": open } })
+    json!({ "status": "maybe", "value": draft, "loss": { "moving": open } })
 }
 
 #[test]
@@ -85,12 +85,12 @@ fn gate_vectors_agree_with_the_rule() {
 
 #[test]
 fn the_gate_is_never_green_with_an_open_item() {
-    // Any open item in the final state means not Success, whatever the rounds.
-    let round = |draft: &str, a: Value| json!({ "draft": draft, "observers": { "a": a, "b": { "status": "success", "value": null } } });
-    let objection = json!({ "status": "partial", "value": null, "loss": ["x"] });
-    let timeout = json!({ "status": "failure", "error": "timeout", "loss": [] });
+    // Any open item in the final state means not True, whatever the rounds.
+    let round = |draft: &str, a: Value| json!({ "draft": draft, "observers": { "a": a, "b": { "status": "true", "value": null } } });
+    let objection = json!({ "status": "maybe", "value": null, "loss": ["x"] });
+    let timeout = json!({ "status": "false", "error": "timeout", "loss": [] });
     for a in [objection, timeout] {
         let rounds = vec![round("d1", a.clone()), round("d1", a)];
-        assert_ne!(gate(4, &rounds)["status"], "success");
+        assert_ne!(gate(4, &rounds)["status"], "true");
     }
 }

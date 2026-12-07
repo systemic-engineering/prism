@@ -149,7 +149,7 @@ where
 
 /// Level 3: parallel transport with holonomy.
 /// Explorer. Comprehension always costs something.
-/// The holonomy IS the loss. Returns Partial by design.
+/// The holonomy IS the loss. Returns Maybe by design.
 ///
 /// The holonomy type must be a [`Metric`] (not merely a [`terni::Loss`]):
 /// Connes' bounded-commutator condition `‖[D, a]‖ < ∞` requires a norm-
@@ -163,9 +163,9 @@ where
     /// The metric-valued residual carried by transport.
     type Holonomy: Metric;
 
-    /// Transport the state along the connection. Returns Partial when
+    /// Transport the state along the connection. Returns Maybe when
     /// transport moves the state off the manifold by a measured amount;
-    /// Success when the state remains on the section. The `Infallible`
+    /// True when the state remains on the section. The `Infallible`
     /// error position witnesses that transport is total on its domain.
     fn transport(&self, state: &Self::State) -> Imperfect<Self::State, Infallible, Self::Holonomy>;
 }
@@ -489,9 +489,9 @@ pub mod examples {
             let compressed = [state[0], state[1], 0.0, 0.0];
             let dropped: Vec<usize> = (2..4).filter(|&i| state[i] != 0.0).collect();
             if dropped.is_empty() {
-                Imperfect::success(compressed)
+                Imperfect::r#true(compressed)
             } else {
-                Imperfect::partial(compressed, Dropped::new(dropped))
+                Imperfect::maybe(compressed, Dropped::new(dropped))
             }
         }
     }
@@ -571,9 +571,9 @@ pub mod examples {
         fn transport(&self, state: &[f64; 4]) -> Imperfect<[f64; 4], Infallible, Magnitude> {
             let strategy_loss = self.strategy.value() as f64;
             if strategy_loss == 0.0 {
-                Imperfect::success(*state)
+                Imperfect::r#true(*state)
             } else {
-                Imperfect::partial(*state, Magnitude::one(strategy_loss, FLUX_STRATEGY))
+                Imperfect::maybe(*state, Magnitude::one(strategy_loss, FLUX_STRATEGY))
             }
         }
     }
@@ -726,9 +726,9 @@ pub mod examples {
             // into position 0.
             let loss = state[0].abs() as f64;
             if loss == 0.0 {
-                Imperfect::success(*state)
+                Imperfect::r#true(*state)
             } else {
-                Imperfect::partial(*state, Magnitude::one(loss, PERM_FRONT))
+                Imperfect::maybe(*state, Magnitude::one(loss, PERM_FRONT))
             }
         }
     }
@@ -808,10 +808,10 @@ mod tests {
     #[test]
     fn perm_transport_with_zero_in_front_is_a_success() {
         let b = PermBundle::default();
-        assert_eq!(b.transport(&[0, 5, -7]), Imperfect::success([0, 5, -7]));
+        assert_eq!(b.transport(&[0, 5, -7]), Imperfect::r#true([0, 5, -7]));
         assert_eq!(
             b.transport(&[-2, 5, -7]),
-            Imperfect::partial([-2, 5, -7], Magnitude::one(2.0, PERM_FRONT))
+            Imperfect::maybe([-2, 5, -7], Magnitude::one(2.0, PERM_FRONT))
         );
     }
 
@@ -937,7 +937,7 @@ mod tests {
         let b = make_bundle(3, true);
         let state = [1.0, 2.0, 3.0, 4.0];
         let result = b.transport(&state);
-        assert!(result.is_partial());
+        assert!(result.is_maybe());
     }
 
     #[test]
@@ -946,7 +946,7 @@ mod tests {
         let state = [1.0, 2.0, 3.0, 4.0];
         assert_eq!(
             b.transport(&state),
-            Imperfect::partial([1.0, 2.0, 0.0, 0.0], Dropped::new([2, 3]))
+            Imperfect::maybe([1.0, 2.0, 0.0, 0.0], Dropped::new([2, 3]))
         );
     }
 

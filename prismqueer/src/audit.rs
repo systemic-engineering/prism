@@ -14,8 +14,8 @@
 //!   below p at confidence c", which holds iff (1 − p)ⁿ ≤ 1 − c.
 //! - [`smallest_sample`]: the least such n.
 //! - [`audit`]: the gate's verdict over a sample. A clean sample is
-//!   `Partial`, carrying the [`Bound`] it stands on; only a full recompute is
-//!   `Success`; a drifted item found is `Failure`.
+//!   `Maybe`, carrying the [`Bound`] it stands on; only a full recompute is
+//!   `True`; a drifted item found is `False`.
 //!
 //! **S3* bounds a drift rate. It doesn't catch a single wrong item:** at a
 //! 5 % sample one wrong item is missed 95 % of the time. Changed items are
@@ -223,11 +223,11 @@ pub enum Finding {
 /// items recomputed, `drifted` of them disagreeing with the cache, judged
 /// against the claim "drift rate < `p` at confidence `c`".
 ///
-/// - `drifted > 0`: `Failure(Drift)`. A located wrong item is red.
-/// - clean, `sampled == population`: `Success`. Only a full recompute is.
-/// - clean, a proper sample: `Partial`, naming its [`Bound`] (with whether
-///   the sample establishes the claim). **Never `Success`.**
-/// - impossible inputs or a non-claim: `Failure(Refused)`, total loss.
+/// - `drifted > 0`: `False(Drift)`. A located wrong item is red.
+/// - clean, `sampled == population`: `True`. Only a full recompute is.
+/// - clean, a proper sample: `Maybe`, naming its [`Bound`] (with whether
+///   the sample establishes the claim). **Never `True`.**
+/// - impossible inputs or a non-claim: `False(Refused)`, total loss.
 pub fn audit(
     population: u64,
     sampled: u64,
@@ -235,7 +235,7 @@ pub fn audit(
     p: &BigRational,
     c: &BigRational,
 ) -> Imperfect<(), Finding, Sampled> {
-    let refused = |r| Imperfect::Failure(Finding::Refused(r), Sampled::total());
+    let refused = |r| Imperfect::False(Finding::Refused(r), Sampled::total());
     if sampled > population {
         return refused(Refusal::SampleExceedsPopulation {
             sample: sampled,
@@ -252,7 +252,7 @@ pub fn audit(
         return refused(r);
     }
     if drifted > 0 {
-        return Imperfect::Failure(
+        return Imperfect::False(
             Finding::Drift {
                 found: drifted,
                 sampled,
@@ -261,9 +261,9 @@ pub fn audit(
         );
     }
     if sampled == population {
-        return Imperfect::Success(());
+        return Imperfect::True(());
     }
-    Imperfect::Partial(
+    Imperfect::Maybe(
         (),
         Sampled::of(Bound {
             population,

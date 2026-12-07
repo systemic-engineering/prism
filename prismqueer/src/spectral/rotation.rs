@@ -118,7 +118,7 @@
 //! - **The Foerster gauge is uncertified** (prism-016 item 2, follow-up).
 //!   Its `<` compares raw `λ₂` floats across ticks, so a fall within float
 //!   error may refuse on one machine and pass on another. It enters no
-//!   address, but it decides whether a run is `Failure`. Phase 1 holds the
+//!   address, but it decides whether a run is `False`. Phase 1 holds the
 //!   topology fixed, so today it compares a value with itself. To be
 //!   certified exactly or by an outward-rounded bound, with `Undecided` in
 //!   between.
@@ -446,11 +446,11 @@ impl Rotation {
     }
 }
 
-/// The criterion [`spin`]'s `Failure` counts against: the ticks observed at
+/// The criterion [`spin`]'s `False` counts against: the ticks observed at
 /// [`ROTATION`] before the step refused.
 pub const REFUSED_AFTER: &str = "@spectral/rotation: ticks observed before the step refused";
 
-/// The criterion [`spin`]'s `Partial` counts against: the deposits at
+/// The criterion [`spin`]'s `Maybe` counts against: the deposits at
 /// [`ROTATION`] whose address was read on a boundary of `grain`. The grain is
 /// in the name: a count under a 24-bit grain is not one under an 8-bit grain.
 pub fn boundary_criterion(grain: &Grain) -> String {
@@ -463,12 +463,12 @@ pub fn boundary_criterion(grain: &Grain) -> String {
 /// Run a step for at most `budget` ticks, depositing one splinter per tick at
 /// [`ROTATION`] under `grain`, and stop by Prop. 1.9.
 ///
-/// - `Success`: the orbit is known (`Fixed` or `Cycle`) and every address was
+/// - `True`: the orbit is known (`Fixed` or `Cycle`) and every address was
 ///   read clear of the grain's boundaries.
-/// - `Partial`: the budget ran out (`Budget`), or some address was ambiguous.
+/// - `Maybe`: the budget ran out (`Budget`), or some address was ambiguous.
 ///   The loss counts the ambiguous deposits, under
 ///   [`boundary_criterion`]`(grain)`.
-/// - `Failure`: the step refused at tick `t`; the loss is `t`, under
+/// - `False`: the step refused at tick `t`; the loss is `t`, under
 ///   [`REFUSED_AFTER`].
 ///
 /// Each count names the criterion it was taken against (terni 0.8,
@@ -495,7 +495,7 @@ where
         let obs = match step(tick) {
             Ok(obs) => obs,
             Err(red) => {
-                return Imperfect::Failure(red, ConvergenceLoss::new(t as usize, REFUSED_AFTER))
+                return Imperfect::False(red, ConvergenceLoss::new(t as usize, REFUSED_AFTER))
             }
         };
         let Reading { splinter, boundary } = Splinter::observe(&altitude, &obs, grain);
@@ -525,10 +525,10 @@ where
     }
     let known = !matches!(rotation.stop, Stop::Budget { .. });
     if known && rotation.ambiguous.is_empty() {
-        Imperfect::Success(rotation)
+        Imperfect::True(rotation)
     } else {
         let loss = ConvergenceLoss::new(rotation.ambiguous.len(), boundary_criterion(grain));
-        Imperfect::Partial(rotation, loss)
+        Imperfect::Maybe(rotation, loss)
     }
 }
 
@@ -588,7 +588,7 @@ impl Default for RotationConfig {
 /// 5. Address the gauge-fixed state under `config.grain` and deposit it at the tick
 /// 6. Stop on consecutive equality (`Fixed`), a recurrence (`Cycle`), or the budget
 ///
-/// Returns [`spin`]'s shape. `Failure`: fewer than two loops, kleinos refused,
+/// Returns [`spin`]'s shape. `False`: fewer than two loops, kleinos refused,
 /// phase_lock FFI failed, or the gate fired; the loss is the tick.
 ///
 /// N-loop case (Phase 2+): reserved for iterative wedge-at-K_n composition.
@@ -617,7 +617,7 @@ pub fn infer_via_rotation(
     // Phase 1 requires exactly 2 loops (kleinos K_2→K_3 base case).
     // Phase 2+ will iterate N loops per wedge-at-K_n.
     if loops.len() < 2 {
-        return Imperfect::Failure(
+        return Imperfect::False(
             Transparency::single(
                 Property::Sovereignty,
                 PropertyVerdict::Fail(Diagnostic::new(
@@ -631,8 +631,8 @@ pub fn infer_via_rotation(
     // Compose loops via kleinos: wedge-at-K_3 basepoint (Alex 2026-09-02 metaphor:
     // the shared NOW where all loops rotate through). Phase 1 uses first two loops.
     let composed = match join(&loops[0], &loops[1]) {
-        Imperfect::Success(c) | Imperfect::Partial(c, _) => c,
-        Imperfect::Failure(red, loss) => return Imperfect::Failure(red, loss),
+        Imperfect::True(c) | Imperfect::Maybe(c, _) => c,
+        Imperfect::False(red, loss) => return Imperfect::False(red, loss),
     };
 
     // the apparatus read across from Anna Jakobs's 2012 thesis: cached Fiedler λ₂ at composed graph basepoint.
@@ -717,19 +717,16 @@ mod tests {
     use crate::spectral::graph_from_edges;
 
     /// Zero ticks observe nothing, so the orbit is unknown: a budget stop,
-    /// `Partial`, with no deposits. (Was `Success(vec![])` while a run was a
+    /// `Maybe`, with no deposits. (Was `True(vec![])` while a run was a
     /// fixed number of ticks with no stop test.)
     #[test]
     fn rotation_zero_ticks_is_an_empty_budget_stop() {
         let a = graph_from_edges(&[(0, 1), (1, 2)]);
         let b = graph_from_edges(&[(3, 4), (4, 5)]);
         let result = infer_via_rotation(&[a, b], 0, RotationConfig::default());
-        assert!(
-            result.is_partial(),
-            "expected Partial empty, got {result:?}"
-        );
+        assert!(result.is_maybe(), "expected Maybe empty, got {result:?}");
         assert!(result.loss().is_zero());
-        let rot = result.ok().expect("a Partial carries its value");
+        let rot = result.ok().expect("a Maybe carries its value");
         assert!(rot.deposits.is_empty() && rot.splinters.is_empty());
         assert_eq!(rot.stop, Stop::Budget { window: 0 });
     }
@@ -794,10 +791,10 @@ mod tests {
         let ticks = 10;
         let result = infer_via_rotation(&[a, b], ticks, RotationConfig::default());
         assert!(
-            result.is_partial(),
+            result.is_maybe(),
             "expected a budget stop over {ticks} ticks, got {result:?}"
         );
-        let rot = result.ok().expect("a Partial carries its value");
+        let rot = result.ok().expect("a Maybe carries its value");
         assert_eq!(rot.stop, Stop::Budget { window: ticks });
         assert_eq!(rot.deposits.len(), ticks, "one deposit per tick");
         assert_eq!(rot.splinters.len(), ticks, "still moving: all distinct");
@@ -863,7 +860,7 @@ mod tests {
         let cfg = RotationConfig::default();
         let result_1 = infer_via_rotation(&[a.clone(), b.clone()], 5, cfg.clone());
         let result_2 = infer_via_rotation(&[a, b], 5, cfg);
-        assert!(result_1.is_partial() && result_2.is_partial());
+        assert!(result_1.is_maybe() && result_2.is_maybe());
         assert_eq!(
             result_1.ok().expect("rotated").deposits,
             result_2.ok().expect("rotated").deposits,

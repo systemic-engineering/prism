@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/systemic-engineering/prism/actions/workflows/ci.yml/badge.svg)](https://github.com/systemic-engineering/prism/actions/workflows/ci.yml)
 
-prism is the numerical and algebraic core under the [mirror](https://github.com/systemic-engineering/mirror) research compiler. It is a Rust workspace of three crates. **prismqueer** provides typed transformation pipelines (`Prism`, `Beam`, optics) and the spectral graph machinery mirror reasons with: Laplacian heat flow ("settle"), a Hodge–Dirac operator, commutators, and histories up to reordering. All of it is backed by LAPACK and returns results that carry their own loss. **terni** provides `Imperfect<T, E, L>`, a `Result` with a third state, Partial(value, loss). **prismqueer-projections** provides the derive macros.
+prism is the numerical and algebraic core under the [mirror](https://github.com/systemic-engineering/mirror) research compiler. It is a Rust workspace of three crates. **prismqueer** provides typed transformation pipelines (`Prism`, `Beam`, optics) and the spectral graph machinery mirror reasons with: Laplacian heat flow ("settle"), a Hodge–Dirac operator, commutators, and histories up to reordering. All of it is backed by LAPACK and returns results that carry their own loss. **terni** provides `Imperfect<T, E, L>`, a `Result` with a third state, Maybe(value, loss). **prismqueer-projections** provides the derive macros.
 
 ## Status
 
@@ -92,8 +92,8 @@ docs/specs/            pq, lambda and coincidence-hash specs
 
 ## Core ideas
 
-- **Measurable loss.** Every stage returns `Imperfect`: Success, Partial(value, loss) or Failure(error, loss). Loss types implement a `Loss` trait with algebraic laws, and `tests/loss_laws.rs` audits every public loss against those laws.
-- **Settle = where the recursion stops moving.** `spectral::settle` runs heat flow `e^{-tL}` on a graph Laplacian in closed form from the eigenbasis. It returns Success if the input was already harmonic, Partial with what is still moving if not, and Failure if the eigensolver could not certify the answer. It fails closed: an unmeasured answer is never reported as settled.
+- **Measurable loss.** Every stage returns `Imperfect`: True, Maybe(value, loss) or False(error, loss). Loss types implement a `Loss` trait with algebraic laws, and `tests/loss_laws.rs` audits every public loss against those laws.
+- **Settle = where the recursion stops moving.** `spectral::settle` runs heat flow `e^{-tL}` on a graph Laplacian in closed form from the eigenbasis. It returns True if the input was already harmonic, Maybe with what is still moving if not, and False if the eigensolver could not certify the answer. It fails closed: an unmeasured answer is never reported as settled.
 - **Hodge–Dirac operator.** `spectral::instrument` builds `D = δ + δ*` on vertex ⊕ edge values. `ker D = H⁰ ⊕ H¹` separates agreements that settle from disagreements no assignment of vertex values can remove.
 - **Histories up to reordering.** `time::Progression` stores a history as an element of a trace monoid in Foata normal form, so independent steps commute and every observer's ordering gets the same address.
 - **Content addressing.** OIDs are content hashes; `MerkleTree` is typed over them, and `brain::Backend` is the one content-store port (checked on every read).

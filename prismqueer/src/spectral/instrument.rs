@@ -229,7 +229,7 @@ pub struct Rotated {
 /// sit within LAPACK's error of zero and the rest clear the proven gap. D's
 /// non-zero eigenvalues are ±√λ of a Laplacian, and every connected simple
 /// graph on at most `n_vertices` vertices has λ₂ ≥ 1/(n(n−1)), so the gap
-/// is 1/√(n(n−1)). Disagreement is `Partial(count, the ambiguous
+/// is 1/√(n(n−1)). Disagreement is `Maybe(count, the ambiguous
 /// magnitudes)`: the count stands, the measurement doesn't back it.
 ///
 /// "Within LAPACK's error" is read through the declared band
@@ -266,9 +266,9 @@ fn certify(
         .map(|(_, &m)| m)
         .collect();
     if ambiguous.is_empty() {
-        terni::Imperfect::Success(count)
+        terni::Imperfect::True(count)
     } else {
-        terni::Imperfect::Partial(count, terni::Located::new(ambiguous))
+        terni::Imperfect::Maybe(count, terni::Located::new(ambiguous))
     }
 }
 
@@ -355,8 +355,8 @@ impl Instrument {
 
     /// dim ker D = b₀ + b₁: components plus independent cycles.
     ///
-    /// Exact, by union-find; LAPACK certifies it. `Success(count)` when the
-    /// measured spectrum separates at the proven gap, `Partial(count,
+    /// Exact, by union-find; LAPACK certifies it. `True(count)` when the
+    /// measured spectrum separates at the proven gap, `Maybe(count,
     /// ambiguous magnitudes)` when it doesn't. Never a count from a threshold.
     pub fn kernel_dimension(
         &self,
@@ -591,7 +591,7 @@ mod certify_tests {
         let s = 3f64.sqrt();
         assert_eq!(
             certify(&[-s, -s, 0.0, 1e-17, s, s], 2, 3, 6),
-            Imperfect::Success(2)
+            Imperfect::True(2)
         );
     }
 
@@ -600,7 +600,7 @@ mod certify_tests {
         let s = 3f64.sqrt();
         assert_eq!(
             certify(&[-s, -s, 0.0, 0.3, s, s], 2, 3, 6),
-            Imperfect::Partial(2, Located::new(vec![0.3]))
+            Imperfect::Maybe(2, Located::new(vec![0.3]))
         );
     }
 
@@ -609,7 +609,7 @@ mod certify_tests {
         // n = 3: every non-kernel |eigenvalue| of D is at least 1/sqrt(6).
         assert_eq!(
             certify(&[0.0, 0.0, 0.01, 2.0], 2, 3, 4),
-            Imperfect::Partial(2, Located::new(vec![0.01]))
+            Imperfect::Maybe(2, Located::new(vec![0.01]))
         );
     }
 
@@ -617,8 +617,8 @@ mod certify_tests {
     /// zero mode is certified, and so is an empty spectrum.
     #[test]
     fn under_two_vertices_the_kernel_is_all_there_is() {
-        assert_eq!(certify(&[0.0], 1, 1, 1), Imperfect::Success(1));
-        assert_eq!(certify(&[], 0, 0, 0), Imperfect::Success(0));
+        assert_eq!(certify(&[0.0], 1, 1, 1), Imperfect::True(1));
+        assert_eq!(certify(&[], 0, 0, 0), Imperfect::True(0));
     }
 
     // The fixtures below sit on the thresholds, not far from them. Scale and
@@ -642,16 +642,16 @@ mod certify_tests {
     fn a_kernel_mode_at_the_error_bound_is_zero_and_one_ulp_past_it_is_not() {
         let e = error();
         assert_eq!(e, 16.0 * f64::EPSILON * SCALE * DIM as f64);
-        assert_eq!(kernel_reading(e / 2.0), Imperfect::Success(2));
-        assert_eq!(kernel_reading(e), Imperfect::Success(2), "the bound is in");
+        assert_eq!(kernel_reading(e / 2.0), Imperfect::True(2));
+        assert_eq!(kernel_reading(e), Imperfect::True(2), "the bound is in");
         assert_eq!(
             kernel_reading(e.next_up()),
-            Imperfect::Partial(2, Located::new(vec![e.next_up()])),
+            Imperfect::Maybe(2, Located::new(vec![e.next_up()])),
             "one ulp past the bound is out"
         );
         assert_eq!(
             kernel_reading(2.0 * e),
-            Imperfect::Partial(2, Located::new(vec![2.0 * e]))
+            Imperfect::Maybe(2, Located::new(vec![2.0 * e]))
         );
     }
 
@@ -661,10 +661,10 @@ mod certify_tests {
         // n = 100 puts the gap (≈ 0.01) below the 0.5 modes.
         let e = 2f64.powi(-46);
         let read = |m: f64| certify(&[0.0, m, 0.5, 0.5], 2, 100, DIM);
-        assert_eq!(read(e), Imperfect::Success(2));
+        assert_eq!(read(e), Imperfect::True(2));
         assert_eq!(
             read(e.next_up()),
-            Imperfect::Partial(2, Located::new(vec![e.next_up()]))
+            Imperfect::Maybe(2, Located::new(vec![e.next_up()]))
         );
     }
 
@@ -678,12 +678,12 @@ mod certify_tests {
             let read = |m: f64| certify(&[0.0, m, SCALE, SCALE], 1, n, DIM);
             assert_eq!(
                 read(gap * 0.99),
-                Imperfect::Partial(1, Located::new(vec![gap * 0.99])),
+                Imperfect::Maybe(1, Located::new(vec![gap * 0.99])),
                 "n = {n}: 1% inside the gap is ambiguous"
             );
             assert_eq!(
                 read(gap * 1.01),
-                Imperfect::Success(1),
+                Imperfect::True(1),
                 "n = {n}: 1% past the gap clears it"
             );
         }
@@ -699,16 +699,16 @@ mod certify_tests {
             let read = |m: f64| certify(&[0.0, m, SCALE, SCALE], 1, n, DIM);
             let edge = gap - e;
             assert_eq!(gap - edge, e, "n = {n}: the margin is exact");
-            assert_eq!(read(gap - e / 2.0), Imperfect::Success(1), "n = {n}");
-            assert_eq!(read(edge), Imperfect::Success(1), "n = {n}: on the margin");
+            assert_eq!(read(gap - e / 2.0), Imperfect::True(1), "n = {n}");
+            assert_eq!(read(edge), Imperfect::True(1), "n = {n}: on the margin");
             assert_eq!(
                 read(edge.next_down()),
-                Imperfect::Partial(1, Located::new(vec![edge.next_down()])),
+                Imperfect::Maybe(1, Located::new(vec![edge.next_down()])),
                 "n = {n}: one ulp inside the margin"
             );
             assert_eq!(
                 read(gap - 2.0 * e),
-                Imperfect::Partial(1, Located::new(vec![gap - 2.0 * e])),
+                Imperfect::Maybe(1, Located::new(vec![gap - 2.0 * e])),
                 "n = {n}"
             );
         }
@@ -725,7 +725,7 @@ mod certify_tests {
         let e = error();
         for m in [0.0, e / 2.0, e, e.next_up(), 2.0 * e, 1e-3] {
             assert_eq!(
-                kernel_reading(m) == Imperfect::Success(2),
+                kernel_reading(m) == Imperfect::True(2),
                 band.read(m, SCALE) == Verdict::Zero,
                 "certify and the declared band disagree at {m:e}"
             );

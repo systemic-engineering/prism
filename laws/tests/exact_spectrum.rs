@@ -5,7 +5,7 @@
 //! permutation with p ≥ 3 it answered a confident, wrong spectrum. The exact
 //! route is of a different failure family: the characteristic polynomial
 //! over ℚ, factored into irreducibles, under a declared budget. It fails
-//! loudly (over budget is a typed `Partial`), never silently.
+//! loudly (over budget is a typed `Maybe`), never silently.
 //!
 //! For the cyclic shift on p cells the charpoly is xᵖ − 1, the product of the
 //! cyclotomic polynomials Φ_d for d | p. Its real roots (1, and −1 for even
@@ -39,7 +39,7 @@ fn shift(p: usize) -> Vec<Vec<Z>> {
 
 fn certified<R: prism_laws::gl::Scalar>(rows: &[Vec<R>]) -> Spectrum {
     match spectrum(rows, BUDGET) {
-        Imperfect::Success(s) => s,
+        Imperfect::True(s) => s,
         other => panic!("not certified within {BUDGET:?}: {other:?}"),
     }
 }
@@ -125,14 +125,14 @@ fn the_real_roots_are_algebraic_and_the_non_real_are_kept_as_factors() {
     }
 }
 
-/// Over budget is a typed `Partial`: the factors found (none, at budget 0),
+/// Over budget is a typed `Maybe`: the factors found (none, at budget 0),
 /// and the cofactor still to split, never a guess. A linear charpoly needs
 /// no trial, so p = 1 is certified even at budget 0.
 #[test]
 fn over_budget_is_a_partial_never_a_silent_number() {
     for p in 2..=5 {
         match spectrum(&shift(p), Budget(0)) {
-            Imperfect::Partial(s, rest) => {
+            Imperfect::Maybe(s, rest) => {
                 assert!(s.factors().is_empty(), "p = {p}: {:?}", s.factors());
                 assert_eq!(rest, Located::new(vec![x_to_the_p_minus_one(p)]), "p = {p}");
                 assert!(s.real().is_empty() && s.non_real().is_empty());
@@ -140,10 +140,7 @@ fn over_budget_is_a_partial_never_a_silent_number() {
             other => panic!("p = {p}: {other:?}"),
         }
     }
-    assert!(matches!(
-        spectrum(&shift(1), Budget(0)),
-        Imperfect::Success(_)
-    ));
+    assert!(matches!(spectrum(&shift(1), Budget(0)), Imperfect::True(_)));
 }
 
 /// Multiplicity is the charpoly's: (x − 1)² for the identity, x(x − 1)(x − 3)
@@ -181,7 +178,7 @@ fn a_ragged_matrix_is_refused() {
     let z = |n: i64| Z::from(BigInt::from(n));
     assert_eq!(
         spectrum(&[vec![z(1), z(0)]], BUDGET),
-        Imperfect::Failure(NotSquare, Located::new(Vec::new()))
+        Imperfect::False(NotSquare, Located::new(Vec::new()))
     );
     // The empty matrix: charpoly 1, nothing to split.
     let s = certified::<Z>(&[]);

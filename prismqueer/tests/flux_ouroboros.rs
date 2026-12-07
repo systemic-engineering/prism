@@ -372,7 +372,7 @@ fn pillar_cross_at_the_threshold_is_out() {
 
 #[test]
 /// A signal below the threshold is certified below: Out, a decided claim,
-/// never a `Partial` with a confidence.
+/// never a `Maybe` with a confidence.
 fn pillar_cross_out_below_threshold_but_nonzero() {
     let a = FluxConstraint::with_strategy(0);
     let b = FluxConstraint::with_strategy(1);
@@ -729,7 +729,7 @@ fn fold_with_any_fail_is_fail() {
 }
 
 #[test]
-/// All-Partial fold → Partial with min confidence + union
+/// All-Maybe fold → Maybe with min confidence + union
 /// diagnostics per merge_with semantics.
 fn fold_all_partial_takes_min_confidence() {
     let verdict = pillar::fold(&[
@@ -757,7 +757,7 @@ fn fold_all_partial_takes_min_confidence() {
             );
             assert_eq!(diagnostics.len(), 3, "expected 3 diagnostics");
         }
-        other => panic!("expected Partial, got {other:?}"),
+        other => panic!("expected Maybe, got {other:?}"),
     }
 }
 

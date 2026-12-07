@@ -46,7 +46,7 @@
 //!   typed void-duality axis newtypes (all LANDED in the same ship as this
 //!   module)
 //! - `Chaos = terni::Loss` LANDED at `prismqueer::chaos`
-//! - `PropertyVerdict::{Pass, Partial, Fail}` LANDED at `terni`
+//! - `PropertyVerdict::{Pass, Maybe, Fail}` LANDED at `terni`
 //! - `pillar::Sample` + `pillar::forall` LANDED at `prismqueer::flux::pillar`
 //!
 //! # Empirical fire (this ship, authorship-altitude — Move 1)
@@ -60,7 +60,7 @@
 //!
 //! Runtime-altitude Move 2 fire (`vow!(kleinos keeps Sovereignty ... under
 //! Perturbation::narcissus_pull() N=200)` returning `PropertyVerdict::Pass|
-//! Partial` + non-empty `Dissonance`) forward-promised at Bundle E2+.
+//! Maybe` + non-empty `Dissonance`) forward-promised at Bundle E2+.
 
 use crate::spectral::{Focus, Lift, Project, Refract, Split};
 
@@ -112,7 +112,7 @@ pub struct Pull {
 ///
 /// - **Pass** — the membrane oscillated strongly at Void's basis; the
 ///   perturbation was received clearly. **Void knows the perturbation.**
-/// - **Partial** — the membrane oscillated weakly; the perturbation was
+/// - **Maybe** — the membrane oscillated weakly; the perturbation was
 ///   partially received. **Void knows some but not all.**
 /// - **Fail** — the membrane did not oscillate; the perturbation was
 ///   orthogonal to Void's basis, or the substrate has no eigenmode tuned

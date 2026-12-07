@@ -166,8 +166,8 @@ fn three_frames_with_a_rotation_agree_on_nothing_and_hold_one_located_loop() {
         .all(|e| oids(l.relations()).contains(e)));
 
     // The hypothesis: grounded on the composite, the unranked menu.
-    let Imperfect::Partial(hyp, loss) = hypothesize(&t.frames, &t.relations, &[]) else {
-        panic!("a curved composite is Partial");
+    let Imperfect::Maybe(hyp, loss) = hypothesize(&t.frames, &t.relations, &[]) else {
+        panic!("a curved composite is Maybe");
     };
     assert_eq!(hyp.ground(), c.oid());
     assert_eq!(
@@ -282,8 +282,8 @@ fn f1_with_the_identity_for_the_rotation_it_is_flat_and_agrees_in_two_dimensions
             assert_eq!(at(to), eye().apply(&at(from)));
         }
     }
-    let Imperfect::Success(h) = hypothesize(&t.frames, &t.relations, &[]) else {
-        panic!("flat is Success");
+    let Imperfect::True(h) = hypothesize(&t.frames, &t.relations, &[]) else {
+        panic!("flat is True");
     };
     assert_eq!(h.ground(), c.oid());
     assert!(h.alternatives().is_empty());
@@ -384,7 +384,7 @@ fn f5_a_face_carrying_cs_report_is_curvature_on_the_face_and_no_open_loop() {
     );
     assert!(c.provenance().contains(face.signer()));
 
-    let Imperfect::Partial(h, loss) =
+    let Imperfect::Maybe(h, loss) =
         hypothesize(&t.frames, &t.relations, std::slice::from_ref(&face))
     else {
         panic!("curvature is not flat");
@@ -434,7 +434,7 @@ fn empty_input_is_the_unit_not_a_failure() {
     assert!(c.agreement().is_empty());
     assert!(c.holonomy().loops().is_empty());
     assert!(c.curvature().is_empty());
-    let Imperfect::Success(h) = hypothesize::<Q>(&[], &[], &[]) else {
+    let Imperfect::True(h) = hypothesize::<Q>(&[], &[], &[]) else {
         panic!("the empty composition is the unit, not a failure");
     };
     assert_eq!(h.ground(), c.oid());
@@ -452,7 +452,7 @@ fn failure_is_only_a_type_error() {
     relations.push(relation(&t.a, &stray, eye(), "A"));
     assert_eq!(
         hypothesize(&t.frames, &relations, &[]),
-        Imperfect::Failure(
+        Imperfect::False(
             CompositionError::UnknownFrame(stray.oid().clone()),
             none.clone()
         )
@@ -465,7 +465,7 @@ fn failure_is_only_a_type_error() {
     let r = RelationDraft::new(t.a.oid().clone(), wide.oid().clone(), eye()).seal(Oid::new("A"));
     assert_eq!(
         hypothesize(&frames, std::slice::from_ref(&r), &[]),
-        Imperfect::Failure(
+        Imperfect::False(
             CompositionError::DimensionMismatch {
                 relation: r.oid().clone(),
                 from: 2,
@@ -485,7 +485,7 @@ fn failure_is_only_a_type_error() {
     let r = relation(&t.a, &t.b, big, "A");
     assert_eq!(
         hypothesize(&t.frames, std::slice::from_ref(&r), &[]),
-        Imperfect::Failure(
+        Imperfect::False(
             CompositionError::TooLarge {
                 relation: r.oid().clone(),
                 size: 3,
@@ -499,7 +499,7 @@ fn failure_is_only_a_type_error() {
     let twice = [frame("A"), Frame::new(Oid::new("A"), 3)];
     assert_eq!(
         hypothesize::<Q>(&twice, &[], &[]),
-        Imperfect::Failure(
+        Imperfect::False(
             CompositionError::DuplicateFrame(Oid::new("A")),
             none.clone()
         )
@@ -513,7 +513,7 @@ fn failure_is_only_a_type_error() {
         .seal(Oid::new("L"));
     assert!(matches!(
         hypothesize(&frames, &t.relations, &[face]),
-        Imperfect::Failure(CompositionError::Face(_), _)
+        Imperfect::False(CompositionError::Face(_), _)
     ));
 }
 

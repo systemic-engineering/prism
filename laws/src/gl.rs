@@ -39,7 +39,7 @@
 //! confident, wrong spectrum while the block (p = 1) and the blinker (p = 2)
 //! passed (Mara, the eigenform shape note's "Step 4 corrected"); the lab now
 //! refuses that input (`ffi::Fault::NotSymmetric`). This route **fails
-//! loudly**: over budget is a typed [`Partial`](Imperfect::Partial) with the
+//! loudly**: over budget is a typed [`Maybe`](Imperfect::Maybe) with the
 //! cofactor still to split, never a number. For the shift on p cells it reads
 //! xᵖ − 1 split into cyclotomic factors.
 //!
@@ -427,8 +427,8 @@ impl Spectrum {
 
 /// The exact spectrum of the square matrix with these rows ([`Spectrum`]).
 ///
-/// A [`Failure`](Imperfect::Failure) when ragged or not square;
-/// [`Partial`](Imperfect::Partial) when factoring ran out of `budget`
+/// A [`False`](Imperfect::False) when ragged or not square;
+/// [`Maybe`](Imperfect::Maybe) when factoring ran out of `budget`
 /// ([`ZPoly::factor`]): the factors found, and the loss is the cofactor
 /// still to split (primitive, its multiplicities in it), never a guess.
 pub fn spectrum<R: Scalar>(
@@ -437,7 +437,7 @@ pub fn spectrum<R: Scalar>(
 ) -> Imperfect<Spectrum, NotSquare, Located<Vec<ZPoly>>> {
     let n = rows.len();
     if rows.iter().any(|r| r.len() != n) {
-        return Imperfect::Failure(NotSquare, Located::new(Vec::new()));
+        return Imperfect::False(NotSquare, Located::new(Vec::new()));
     }
     let a: Vec<Q> = rows.iter().flatten().map(R::rational).collect();
     let charpoly = Charpoly::of(&a, n);
@@ -445,7 +445,7 @@ pub fn spectrum<R: Scalar>(
         .primitive();
     // The charpoly is monic, so p ≠ 0, and the square-free part of a nonzero
     // polynomial is square-free: `factor` has nothing to refuse. Were it to
-    // refuse, nothing is resolved: a Partial with all of p left, not a panic.
+    // refuse, nothing is resolved: a Maybe with all of p left, not a panic.
     let nothing = Factored::Uncertified {
         irreducible: Vec::new(),
         unresolved: p.clone(),
@@ -471,9 +471,9 @@ pub fn spectrum<R: Scalar>(
     }
     let spectrum = Spectrum { charpoly, factors };
     if certified {
-        Imperfect::Success(spectrum)
+        Imperfect::True(spectrum)
     } else {
-        Imperfect::Partial(spectrum, Located::new(vec![left.primitive()]))
+        Imperfect::Maybe(spectrum, Located::new(vec![left.primitive()]))
     }
 }
 

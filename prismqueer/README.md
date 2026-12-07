@@ -33,7 +33,7 @@ Optional features:
   stage's output type matches the next stage's input type.
 - **`Beam`** — the semifunctor over [`Imperfect`](https://docs.rs/terni).
   Carries a value, the input that produced it, and accumulated loss.
-  Failure beams are dark: a fixpoint under `smap` and `next`.
+  False beams are dark: a fixpoint under `smap` and `next`.
 - **`Optic<In, Out, E, L>`** — the standard `Beam` implementation.
 - **`apply`** — run a prism end-to-end: `focus`, then `project`,
   then `settle`.

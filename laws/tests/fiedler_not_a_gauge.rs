@@ -17,7 +17,7 @@
 //! - **G1, one case.** Glue a one-frame party to K₃ by one span (a pendant):
 //!   λ₂ goes 3 → 1 while every held gauge rises.
 //! - **No gate reads it.** Each glue above is `Ok` and its hypothesis a
-//!   `Success`; and nowhere in the floor's code outside `room` is λ₂
+//!   `True`; and nowhere in the floor's code outside `room` is λ₂
 //!   computed or read (`quietest`, `laplacian`, `fiedler`).
 //!
 //! Everything here is exact: L₀ over ℤ, its minimal polynomial, factors
@@ -110,8 +110,8 @@ fn mode(q: Quietest) -> Algebraic {
 
 fn green(p: &Pushout<Z>) {
     assert!(
-        matches!(p.hypothesize(), Imperfect::Success(_)),
-        "the glue's hypothesis is a Success: nothing refused it"
+        matches!(p.hypothesize(), Imperfect::True(_)),
+        "the glue's hypothesis is a True: nothing refused it"
     );
 }
 

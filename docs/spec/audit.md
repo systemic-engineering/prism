@@ -83,20 +83,20 @@ Both sides of the boundary are tested as exact comparisons. Note that "below 5.8
 
 | Situation | Verdict |
 |---|---|
-| a recompute disagreed (`drifted > 0`) | `Failure(Drift { found, sampled })`: a located wrong item is red |
-| clean, n = N | `Success(())`: only a full recompute (or a proved law) is green |
-| clean, n < N | `Partial((), bound)`: **never `Success`**. The loss names the `Bound { population, sampled, rate, confidence, established }` |
-| n > N, drifted > n, or p, c outside (0, 1) | `Failure(Refused(…))` with total loss: refused, not judged |
+| a recompute disagreed (`drifted > 0`) | `False(Drift { found, sampled })`: a located wrong item is red |
+| clean, n = N | `True(())`: only a full recompute (or a proved law) is green |
+| clean, n < N | `Maybe((), bound)`: **never `True`**. The loss names the `Bound { population, sampled, rate, confidence, established }` |
+| n > N, drifted > n, or p, c outside (0, 1) | `False(Refused(…))` with total loss: refused, not judged |
 
-`established` says whether the sample meets the claim. A clean sample too small for its claim is still `Partial`, and says it didn't establish it.
+`established` says whether the sample meets the claim. A clean sample too small for its claim is still `Maybe`, and says it didn't establish it.
 
 `Sampled`, the loss, is the set of bounds an audit stands on. Composing two audits unions their bounds; nothing is averaged (the same line as `gate.md`'s "compose, don't average"). An audit that couldn't be made is the absorbing total.
 
-In the gate's exit mapping (prism-020 Response §2, item 7), a clean sample is `Partial` (exit 1), never 0. **The bound is a measurement, while the p and c to accept are a signed ruler.** That is the measured-vs-judged line, the same as `ruler.md`'s split between a ruler and its calibration.
+In the gate's exit mapping (prism-020 Response §2, item 7), a clean sample is `Maybe` (exit 1), never 0. **The bound is a measurement, while the p and c to accept are a signed ruler.** That is the measured-vs-judged line, the same as `ruler.md`'s split between a ruler and its calibration.
 
 ## What this doesn't do
 
 - **Choose p and c.** That's a judgment, and it gets signed.
 - **Choose which items to sample.** Uniformity is assumed. A sampler that isn't uniform voids the bound, and checking the sampler is a separate audit.
 - **Cover changed items.** Mara's rule does that, at 100 %.
-- **Estimate the rate from a sample with drift in it.** A found drift is a `Failure` and goes to a human (the algedonic bypass). It isn't a number to average away.
+- **Estimate the rate from a sample with drift in it.** A found drift is a `False` and goes to a human (the algedonic bypass). It isn't a number to average away.

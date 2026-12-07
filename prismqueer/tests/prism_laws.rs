@@ -104,12 +104,12 @@ fn apply_equals_manual_focus_project_settle_pipeline() {
 }
 
 // ──────────────────────────────────────────────────────────────────
-// 3. apply_h returns Success — heterogeneous action pattern.
+// 3. apply_h returns True — heterogeneous action pattern.
 // ──────────────────────────────────────────────────────────────────
 
 #[test]
 /// `apply_h(prism, state)` on an IdentityPrism returns
-/// `Imperfect::Success(state)` — no loss, no failure. This is the
+/// `Imperfect::True(state)` — no loss, no failure. This is the
 /// operator-action pattern used throughout the mirror bootstrap
 /// (spectral-triple operator on Hilbert space).
 fn apply_h_over_identity_prism_returns_success_with_input_state() {
@@ -117,8 +117,8 @@ fn apply_h_over_identity_prism_returns_success_with_input_state() {
     let out =
         apply_h::<_, u32, u32, u32, std::convert::Infallible, prismqueer::OpticLoss>(&prism, 100);
     match out {
-        terni::Imperfect::Success(v) => assert_eq!(v, 100),
-        other => panic!("expected Success(100), got {other:?}"),
+        terni::Imperfect::True(v) => assert_eq!(v, 100),
+        other => panic!("expected True(100), got {other:?}"),
     }
 }
 
@@ -147,18 +147,15 @@ fn identity_prism_composed_with_itself_still_preserves_value() {
 // ──────────────────────────────────────────────────────────────────
 
 #[test]
-/// IdentityPrism produces a Success beam — no loss accumulated. The
+/// IdentityPrism produces a True beam — no loss accumulated. The
 /// refracted beam's `is_ok()` returns true; is_err() returns false.
 fn identity_prism_produces_success_beam_with_no_loss() {
     let prism: IdentityPrism<[f64; 4]> = IdentityPrism::new();
     let seed = [10.0, 20.0, 30.0, 40.0];
     let beam: Optic<(), [f64; 4]> = Optic::ok((), seed);
     let refracted = apply(&prism, beam);
-    assert!(refracted.is_ok(), "IdentityPrism must produce Success beam");
-    assert!(
-        !refracted.is_err(),
-        "IdentityPrism must not produce Failure"
-    );
+    assert!(refracted.is_ok(), "IdentityPrism must produce True beam");
+    assert!(!refracted.is_err(), "IdentityPrism must not produce False");
     // Value present + equals seed.
     assert_eq!(refracted.value(), Some(&seed));
 }

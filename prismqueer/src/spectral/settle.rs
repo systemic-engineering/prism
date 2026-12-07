@@ -7,11 +7,11 @@
 //!
 //! The answer is ternary and honest about what it does not know yet:
 //!
-//! - `Success`: nothing moving, nothing lost. The section was already harmonic.
-//! - `Partial`: here is the section now. [`Tail`] says what is still moving
+//! - `True`: nothing moving, nothing lost. The section was already harmonic.
+//! - `Maybe`: here is the section now. [`Tail`] says what is still moving
 //!   (ahead) and what faded below the observer's [`Noise`] (behind).
 //!   Settled iff nothing is still moving.
-//! - `Failure`: the instrument could not measure. Fails closed: an
+//! - `False`: the instrument could not measure. Fails closed: an
 //!   unmeasured answer is never reported as settled.
 //!
 //! Scope: vertices only (`H⁰`). The edge side (`H¹`, the comma) is
@@ -64,7 +64,7 @@ pub struct Mode {
 
 /// What the flow has not settled, and what it lost getting here.
 ///
-/// The loss carried by `Partial`. Both halves are kept; neither is averaged
+/// The loss carried by `Maybe`. Both halves are kept; neither is averaged
 /// into the other.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Tail {
@@ -236,19 +236,19 @@ pub fn settle(
     eps: Noise,
 ) -> Imperfect<Pitches, Wall, Tail> {
     if !t.0.is_finite() || t.0 < 0.0 || !eps.0.is_finite() || eps.0 <= 0.0 {
-        return Imperfect::Failure(Wall::NonFinite, Tail::total());
+        return Imperfect::False(Wall::NonFinite, Tail::total());
     }
     let eigen = match Eigen::of(graph) {
         Ok(e) => e,
         // coverage: skip(environment: Eigen::of refuses only when LAPACK fails on a finite symmetric Laplacian, or when its error can't resolve the gap 1/(n(n−1)) (n past about 5·10⁴ vertices) or disagrees with the exact component count; `kernel`'s refusals are tested directly)
-        Err(wall) => return Imperfect::Failure(wall, Tail::total()),
+        Err(wall) => return Imperfect::False(wall, Tail::total()),
     };
     let mut psi = Vec::with_capacity(eigen.vertices.len());
     for &v in &eigen.vertices {
         match section.get(v) {
             Some(x) if x.is_finite() => psi.push(x),
-            Some(_) => return Imperfect::Failure(Wall::NonFinite, Tail::total()),
-            None => return Imperfect::Failure(Wall::Missing(v), Tail::total()),
+            Some(_) => return Imperfect::False(Wall::NonFinite, Tail::total()),
+            None => return Imperfect::False(Wall::Missing(v), Tail::total()),
         }
     }
 
@@ -284,9 +284,9 @@ pub fn settle(
 
     let now = Pitches::new(eigen.vertices.iter().copied().zip(out));
     if motion.is_zero() {
-        Imperfect::Success(now)
+        Imperfect::True(now)
     } else {
-        Imperfect::Partial(now, motion)
+        Imperfect::Maybe(now, motion)
     }
 }
 
@@ -376,7 +376,7 @@ mod tests {
         let edgeless = graph_from_edges(&[(0, 0), (1, 1)]);
         let r = settle(&edgeless, &section(&[3.0, -1.0]), Time(5.0), EPS);
         assert!(
-            matches!(&r, Imperfect::Success(s) if close(&values(s, 2), &[3.0, -1.0])),
+            matches!(&r, Imperfect::True(s) if close(&values(s, 2), &[3.0, -1.0])),
             "{r:?}"
         );
     }
@@ -397,7 +397,7 @@ mod tests {
         ] {
             let r = settle(&g, &s, Time(t), Noise(eps));
             assert!(
-                matches!(&r, Imperfect::Failure(Wall::NonFinite, motion) if motion.opaque),
+                matches!(&r, Imperfect::False(Wall::NonFinite, motion) if motion.opaque),
                 "t {t}, eps {eps}: {r:?}"
             );
         }
@@ -410,8 +410,8 @@ mod tests {
         let g = path_centered_at_1();
         let r = settle(&g, &section(&[2.0, 2.0, 2.0]), Time(1.0), EPS);
         assert!(
-            matches!(&r, Imperfect::Success(s) if close(&values(s, 3), &[2.0, 2.0, 2.0])),
-            "expected Success, got {r:?}"
+            matches!(&r, Imperfect::True(s) if close(&values(s, 3), &[2.0, 2.0, 2.0])),
+            "expected True, got {r:?}"
         );
     }
 
@@ -419,9 +419,9 @@ mod tests {
     fn connected_graph_settles_to_the_mean_and_reports_what_faded() {
         let g = path_centered_at_1();
         let r = settle(&g, &section(&[3.0, 0.0, 0.0]), Time(100.0), EPS);
-        assert!(r.is_partial(), "expected Partial, got {r:?}");
+        assert!(r.is_maybe(), "expected Maybe, got {r:?}");
         let motion = r.loss();
-        let s = r.ok().expect("a Partial carries its value");
+        let s = r.ok().expect("a Maybe carries its value");
         assert!(motion.settled(), "nothing should still be moving");
         assert!(!motion.faded.is_empty(), "the non-harmonic detail faded");
         assert!(close(&values(&s, 3), &[1.0, 1.0, 1.0]));
@@ -431,7 +431,7 @@ mod tests {
     fn short_flow_says_i_dont_know_yet() {
         let g = path_centered_at_1();
         let r = settle(&g, &section(&[3.0, 0.0, 0.0]), Time(0.01), EPS);
-        assert!(r.is_partial(), "expected Partial, got {r:?}");
+        assert!(r.is_maybe(), "expected Maybe, got {r:?}");
         let motion = r.loss();
         assert!(!motion.settled(), "the recursion is still moving");
         assert!(!motion.moving.is_empty());
@@ -476,8 +476,8 @@ mod tests {
         let g = path_centered_at_1();
         let r = settle(&g, &section(&[f64::NAN, 0.0, 0.0]), Time(1.0), EPS);
         assert!(
-            matches!(&r, Imperfect::Failure(Wall::NonFinite, motion) if motion.opaque),
-            "expected Failure(NonFinite), got {r:?}"
+            matches!(&r, Imperfect::False(Wall::NonFinite, motion) if motion.opaque),
+            "expected False(NonFinite), got {r:?}"
         );
     }
 
@@ -486,8 +486,8 @@ mod tests {
         let g = path_centered_at_1();
         let r = settle(&g, &section(&[1.0, 0.0]), Time(1.0), EPS);
         assert!(
-            matches!(&r, Imperfect::Failure(Wall::Missing(2), motion) if motion.opaque),
-            "expected Failure(Missing(2)), got {r:?}"
+            matches!(&r, Imperfect::False(Wall::Missing(2), motion) if motion.opaque),
+            "expected False(Missing(2)), got {r:?}"
         );
     }
 
@@ -643,10 +643,10 @@ mod rewiring_property {
             let r = seeded(seed);
             let verdict = Dissonance::of(&r.before, &r.after);
             assert!(
-                matches!(verdict, Imperfect::Success(_)),
+                matches!(verdict, Imperfect::True(_)),
                 "seed {seed}: instrument undecided: {verdict:?}"
             );
-            let by_graph = verdict.ok().expect("a Success").spectrum.is_empty();
+            let by_graph = verdict.ok().expect("a True").spectrum.is_empty();
             let by_execution = flows_commute(&r);
             assert_eq!(
                 by_graph, by_execution,

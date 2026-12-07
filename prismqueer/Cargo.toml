@@ -40,7 +40,7 @@ fate-training = ["fate", "dep:serde", "dep:serde_json"]
 # (docs/spec/laws.md).
 prism-laws = { path = "../laws" }
 # fractal: `Membership { In, Out, Undecided }` for algedonic::cross.
-terni = { version = "0.8", path = "../imperfect", features = ["fractal"] }
+terni = { version = "0.9", path = "../imperfect", features = ["fractal"] }
 prismqueer-projections = { version = "0.1", path = "../projections" }
 sha2 = "0.10"
 hex = "0.4"
@@ -62,7 +62,7 @@ objc = { version = "0.2", optional = true }
 
 [dev-dependencies]
 # prism-001: spec vectors are generated through terni's own serde wire format.
-terni = { version = "0.8", path = "../imperfect", features = ["serde"] }
+terni = { version = "0.9", path = "../imperfect", features = ["serde"] }
 criterion = { version = "0.5", features = ["html_reports"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

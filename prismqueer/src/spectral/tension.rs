@@ -116,11 +116,11 @@ pub struct Tension {
 ///
 /// Returns `Imperfect<Vec<Tension>, Red, ConvergenceLoss>`:
 ///
-/// - **Green** (`Imperfect::Success(tensions)`) — detection succeeded; tensions
+/// - **Green** (`Imperfect::True(tensions)`) — detection succeeded; tensions
 ///   is the observed vector (may be empty if no tensions)
-/// - **Yellow** (`Imperfect::Partial`) — reserved for Phase 2+ (detection
+/// - **Yellow** (`Imperfect::Maybe`) — reserved for Phase 2+ (detection
 ///   partial due to spectrum-computation loss)
-/// - **Red** (`Imperfect::Failure(red, loss)`) — detection refused: eigenvalue
+/// - **Red** (`Imperfect::False(red, loss)`) — detection refused: eigenvalue
 ///   computation failed OR sheaf is empty
 pub fn detect_tensions(sheaf: &Graph) -> Imperfect<Vec<Tension>, Red, ConvergenceLoss> {
     let vertex_count = sheaf.vertices().count();
@@ -128,12 +128,12 @@ pub fn detect_tensions(sheaf: &Graph) -> Imperfect<Vec<Tension>, Red, Convergenc
 
     // Empty sheaf: no tensions possible (nothing to observe).
     if vertex_count == 0 {
-        return Imperfect::Success(Vec::new());
+        return Imperfect::True(Vec::new());
     }
 
     // Single-vertex sheaf: trivially connected, no cycles, no bottleneck.
     if vertex_count == 1 {
-        return Imperfect::Success(Vec::new());
+        return Imperfect::True(Vec::new());
     }
 
     // L₀ = δ*δ and its spectrum, from room (fiedler_lambda_2_of_graph's).
@@ -147,7 +147,7 @@ pub fn detect_tensions(sheaf: &Graph) -> Imperfect<Vec<Tension>, Red, Convergenc
             // here, the spectrum's failure: a legacy property, not a gauge
             // (Mara, mirror `mara/foerster-gauge-literal` §3; see
             // `Property::FiedlerRise`).
-            return Imperfect::Failure(
+            return Imperfect::False(
                 Transparency::single(
                     Property::FiedlerRise,
                     PropertyVerdict::Fail(Diagnostic::new(format!("detect_tensions: {why}"))),
@@ -205,7 +205,7 @@ pub fn detect_tensions(sheaf: &Graph) -> Imperfect<Vec<Tension>, Red, Convergenc
     let _ = BTreeSet::<VertexId>::new();
     let _ = ConvergenceLoss::zero();
 
-    Imperfect::Success(tensions)
+    Imperfect::True(tensions)
 }
 
 /// The Coherence tension: λ₂ below half the path-graph baseline.
@@ -241,7 +241,7 @@ mod tests {
         let sheaf = graph_from_edges(&[]);
         let result = detect_tensions(&sheaf);
         assert!(
-            matches!(&result, Imperfect::Success(t) if t.is_empty()),
+            matches!(&result, Imperfect::True(t) if t.is_empty()),
             "expected Green empty, got {result:?}"
         );
     }
@@ -253,7 +253,7 @@ mod tests {
         assert_eq!(sheaf.vertices().count(), 1);
         let result = detect_tensions(&sheaf);
         assert!(
-            matches!(&result, Imperfect::Success(t) if t.is_empty()),
+            matches!(&result, Imperfect::True(t) if t.is_empty()),
             "expected Green empty, got {result:?}"
         );
     }

@@ -1,8 +1,8 @@
 //! Lambda calculus on content-addressed trees.
 //!
 //! Four variants: Bind, Abs, Apply, Case. No strings. Oid for identity.
-//! Reduction returns Imperfect — three outcomes: Success (normal form),
-//! Partial (budget exhausted), Failure (stuck term).
+//! Reduction returns Imperfect — three outcomes: True (normal form),
+//! Maybe (budget exhausted), False (stuck term).
 
 mod reduce;
 mod typed;
@@ -422,12 +422,12 @@ mod tests {
 
     #[test]
     fn normal_form_is_success_with_zero_steps() {
-        // A Bind is already in normal form — reduce should return Success
+        // A Bind is already in normal form — reduce should return True
         let term = Lambda::<String>::bind(Oid::hash(&Scope::public(), b"x"));
         let result = reduce_bounded(term.clone(), Budget::unsigned(10));
         match result {
-            terni::Imperfect::Success(v) => assert_eq!(v, term),
-            _ => panic!("expected Success for normal form"),
+            terni::Imperfect::True(v) => assert_eq!(v, term),
+            _ => panic!("expected True for normal form"),
         }
     }
 

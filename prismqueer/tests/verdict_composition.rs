@@ -10,7 +10,7 @@
 //!
 //! - `Fail` dominates — a `Fail` on either side absorbs the other.
 //! - `Pass` is the **neutral element** (Pass ∪ X == X == X ∪ Pass).
-//! - `Partial + Partial` combines diagnostics and takes the
+//! - `Maybe + Maybe` combines diagnostics and takes the
 //!   **minimum confidence** — confidence only goes down through
 //!   accumulation (Beer's audit-channel semantics; a chain of
 //!   partial witnesses is only as strong as its weakest link).
@@ -42,7 +42,7 @@ fn merge_pass_with_pass_stays_pass() {
 // ──────────────────────────────────────────────────────────────────
 
 #[test]
-/// Pass ∪ Partial = Partial (Pass is neutral; the Partial survives).
+/// Pass ∪ Maybe = Maybe (Pass is neutral; the Maybe survives).
 fn merge_pass_with_partial_yields_partial() {
     let mut a = PropertyVerdict::Pass;
     let b = PropertyVerdict::Partial {
@@ -54,13 +54,13 @@ fn merge_pass_with_partial_yields_partial() {
         PropertyVerdict::Partial { confidence, .. } => {
             assert!((confidence - 0.7).abs() < 1e-9, "confidence = {confidence}");
         }
-        other => panic!("expected Partial, got {other:?}"),
+        other => panic!("expected Maybe, got {other:?}"),
     }
 }
 
 #[test]
-/// Partial ∪ Pass = Partial (Pass on the right is also neutral —
-/// the Partial persists).
+/// Maybe ∪ Pass = Maybe (Pass on the right is also neutral —
+/// the Maybe persists).
 fn merge_partial_with_pass_stays_partial() {
     let mut a = PropertyVerdict::Partial {
         confidence: 0.7,
@@ -72,7 +72,7 @@ fn merge_partial_with_pass_stays_partial() {
         PropertyVerdict::Partial { confidence, .. } => {
             assert!((confidence - 0.7).abs() < 1e-9, "confidence = {confidence}");
         }
-        other => panic!("expected Partial, got {other:?}"),
+        other => panic!("expected Maybe, got {other:?}"),
     }
 }
 
@@ -100,7 +100,7 @@ fn merge_fail_with_pass_stays_fail() {
 }
 
 #[test]
-/// Partial ∪ Fail = Fail (Fail dominates over Partial too).
+/// Maybe ∪ Fail = Fail (Fail dominates over Maybe too).
 fn merge_partial_with_fail_yields_fail() {
     let mut a = PropertyVerdict::Partial {
         confidence: 0.9,
@@ -130,7 +130,7 @@ fn merge_fail_with_fail_stays_fail() {
 }
 
 // ──────────────────────────────────────────────────────────────────
-// 4. Partial ∪ Partial — min confidence, union diagnostics.
+// 4. Maybe ∪ Maybe — min confidence, union diagnostics.
 // ──────────────────────────────────────────────────────────────────
 
 #[test]
@@ -165,7 +165,7 @@ fn merge_partial_partial_takes_min_confidence_and_unions_diagnostics() {
             assert_eq!(diagnostics[0].as_str(), "left-probe");
             assert_eq!(diagnostics[1].as_str(), "right-probe");
         }
-        other => panic!("expected Partial, got {other:?}"),
+        other => panic!("expected Maybe, got {other:?}"),
     }
 }
 

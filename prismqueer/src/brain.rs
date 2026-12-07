@@ -1489,7 +1489,7 @@ impl SealedRoots {
 /// The crystals of this scope that a snapshot's roots didn't reach.
 ///
 /// **Never final.** Unreachability is a negation: it says "not reached as
-/// of [`Dangling::as_of`]", like an `Imperfect::Partial` that carries what
+/// of [`Dangling::as_of`]", like an `Imperfect::Maybe` that carries what
 /// it doesn't know yet. A root held later can reach any of them again. So
 /// the only thing it licenses is [`Brain::cool`], which is lossless, and it
 /// never converts to an [`Erasure`].

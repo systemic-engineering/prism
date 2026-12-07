@@ -52,19 +52,19 @@ fn wire<T: serde::Serialize>(x: &T) -> Value {
 
 fn inputs<L: Fixture>() -> Vec<I<L>> {
     vec![
-        Imperfect::Success(2),
-        Imperfect::Partial(2, L::small()),
-        Imperfect::Partial(2, L::zero()),
-        Imperfect::Failure("boom".into(), L::small()),
+        Imperfect::True(2),
+        Imperfect::Maybe(2, L::small()),
+        Imperfect::Maybe(2, L::zero()),
+        Imperfect::False("boom".into(), L::small()),
     ]
 }
 
 fn nexts<L: Fixture>() -> Vec<I<L>> {
     vec![
-        Imperfect::Success(10),
-        Imperfect::Partial(10, L::other()),
-        Imperfect::Partial(10, L::zero()),
-        Imperfect::Failure("bad".into(), L::other()),
+        Imperfect::True(10),
+        Imperfect::Maybe(10, L::other()),
+        Imperfect::Maybe(10, L::zero()),
+        Imperfect::False("bad".into(), L::other()),
     ]
 }
 
@@ -139,13 +139,13 @@ fn cases<L: Fixture>() -> Vec<Value> {
 
     let sequences: Vec<Vec<I<L>>> = vec![
         vec![],
-        vec![Imperfect::Success(1)],
-        vec![Imperfect::Partial(1, L::small())],
-        vec![Imperfect::Partial(1, L::zero())],
+        vec![Imperfect::True(1)],
+        vec![Imperfect::Maybe(1, L::small())],
+        vec![Imperfect::Maybe(1, L::zero())],
         vec![
-            Imperfect::Partial(1, L::small()),
-            Imperfect::Success(1),
-            Imperfect::Partial(1, L::other()),
+            Imperfect::Maybe(1, L::small()),
+            Imperfect::True(1),
+            Imperfect::Maybe(1, L::other()),
         ],
     ];
     for steps in sequences {
@@ -164,14 +164,14 @@ fn cases<L: Fixture>() -> Vec<Value> {
         ));
     }
     let mut ctx = Eh::<L>::new();
-    let _ = ctx.eh(Imperfect::<i64, String, L>::Partial(1, L::small()));
-    let stopped = ctx.eh(Imperfect::<i64, String, L>::Failure(
+    let _ = ctx.eh(Imperfect::<i64, String, L>::Maybe(1, L::small()));
+    let stopped = ctx.eh(Imperfect::<i64, String, L>::False(
         "stop".into(),
         L::other(),
     ));
     let steps = vec![
-        wire(&I::<L>::Partial(1, L::small())),
-        wire(&I::<L>::Failure("stop".into(), L::other())),
+        wire(&I::<L>::Maybe(1, L::small())),
+        wire(&I::<L>::False("stop".into(), L::other())),
     ];
     out.push(case(
         n,
@@ -227,7 +227,7 @@ fn document() -> Value {
             "unwrap_or": "args.default",
             "compose": "args.next",
             "eh_context": "feed each step to one context, then finish(args.finish)",
-            "eh_context_failure": "feed each step; the Failure step returns its error; report the accumulated loss"
+            "eh_context_failure": "feed each step; the False step returns its error; report the accumulated loss"
         },
         "cases": all
     })
