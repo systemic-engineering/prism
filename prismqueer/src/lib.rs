@@ -50,6 +50,9 @@ pub mod luminosity;
 // hyperedges; an unexplored edge reads maybe (prism-025 Addendum item 1;
 // Mara 052e5a13 §2). No feature, no float.
 pub mod holonomy;
+// A holonomy kept as its element, its inverse only on an Iso loop, its norm
+// only as a reading under a named ruler (prism-035; Mara's OPEN 11).
+pub mod loop_holonomy;
 pub mod navigation;
 pub mod ruler;
 pub mod substrate_ref;

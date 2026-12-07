@@ -17,9 +17,14 @@
 //! - `Gauge::Group` must implement [`GroupStructure`] (identity, inverse,
 //!   composition), and `Gauge` itself supplies `act_on(state)` for the
 //!   structure-group action on the Hilbert space. (Gap 2)
-//! - `Transport::Holonomy` must implement [`Metric`] (non-negative,
-//!   symmetric, triangle-inequality) because Connes' bounded-commutator
-//!   condition requires a norm-like residual, not just a monoid. (Gap 4)
+//! - `Transport::Holonomy` must implement [`Metric`] today. ~~Because
+//!   Connes' bounded-commutator condition requires a norm-like residual~~:
+//!   struck (Mara, OPEN 11 in `spectral-stack-sheaf.md`). Connes' condition
+//!   bounds `[D, a]`, the difference operator; it says nothing about a
+//!   holonomy being a metric. A holonomy is a group element, and a `Metric`
+//!   bound collapses it to a number before anyone asks. Its replacement is
+//!   [`crate::loop_holonomy`] (prism-035); moving this bound onto it is the
+//!   next step. (Gap 4)
 //! - `Closure::Fixed` must implement [`LawvereFixedPoint`] (idempotence,
 //!   kernel-projection) per `@epistemologic/math/lawvere`. (Gap 3)
 //!
@@ -151,10 +156,19 @@ where
 /// Explorer. Comprehension always costs something.
 /// The holonomy IS the loss. Returns Maybe by design.
 ///
-/// The holonomy type must be a [`Metric`] (not merely a [`terni::Loss`]):
-/// Connes' bounded-commutator condition `‖[D, a]‖ < ∞` requires a norm-
-/// like residual, which means non-negativity, symmetry, and the triangle
-/// inequality. (Gap 4 of `docs/specs/spectral-triple-grammar.md`.)
+/// The holonomy type is bound to [`Metric`] today, and that bound is wrong
+/// twice (Mara's OPEN 11; PROVED in her bound for prism-035): a holonomy
+/// can't be a [`terni::Loss`] (a `Loss` has an absorbing `total()`, which no
+/// nontrivial group has, and its `combine` is a union: two laps of a shear
+/// `S` are `S²`, the union is `S`), and a `Metric` is a number that can't
+/// compose. The Connes justification this bound carried is struck: Connes'
+/// condition `‖[D, a]‖ < ∞` bounds the difference operator, not a holonomy.
+///
+/// The element form is [`crate::loop_holonomy::Holonomy`]: kept whole, its
+/// `inverse()` only on an Iso loop, its norm only as a reading of `‖h − I‖`
+/// under a named ruler. Moving `Transport` onto it (and `flux::FluxThread`,
+/// which reads `Metric` distances off this slot) is prism-035's next step.
+/// (Gap 4 of `docs/specs/spectral-triple-grammar.md`.)
 pub trait Transport: Gauge
 where
     Self::Optic: Prism,
