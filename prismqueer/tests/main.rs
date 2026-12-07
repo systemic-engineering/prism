@@ -39,6 +39,7 @@ mod integration;
 mod kleinos;
 mod lambda_integration;
 mod lapack_faults;
+mod loop_holonomy;
 mod loss_laws;
 mod loss_scan;
 mod measured;
