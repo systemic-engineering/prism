@@ -291,3 +291,40 @@ fn imperfect_vectors_match_the_crate() {
         ),
     }
 }
+
+/// prism-034: the wire speaks terni's arms by their names. Every `status`
+/// in the committed vectors (terni's own and the gate's) is `"true"`,
+/// `"maybe"` or `"false"`.
+#[test]
+fn the_wire_speaks_true_maybe_false() {
+    fn statuses(v: &Value, out: &mut Vec<String>) {
+        match v {
+            Value::Object(m) => {
+                for (k, x) in m {
+                    if let (true, Value::String(s)) = (k == "status", x) {
+                        out.push(s.clone());
+                    }
+                    statuses(x, out);
+                }
+            }
+            Value::Array(a) => a.iter().for_each(|x| statuses(x, out)),
+            _ => {}
+        }
+    }
+    for file in ["imperfect-vectors.json", "gate-vectors.json"] {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../docs/spec")
+            .join(file);
+        let doc: Value =
+            serde_json::from_str(&std::fs::read_to_string(&path).expect("vectors")).expect("json");
+        let mut found = Vec::new();
+        statuses(&doc, &mut found);
+        assert!(!found.is_empty(), "{file}: no status read");
+        for s in found {
+            assert!(
+                matches!(s.as_str(), "true" | "maybe" | "false"),
+                "{file}: status {s:?}"
+            );
+        }
+    }
+}
