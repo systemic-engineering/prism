@@ -184,6 +184,23 @@ fn a_drifted_item_in_the_sample_is_a_failure() {
     }
 }
 
+/// Mara's grade on prism-034: a found drift is a refutation with its
+/// witness, so it is a value, the same kind of thing as `Membership::Out`.
+/// It is `True(Drift)`, never `False`: `False` is kept for nonsense and
+/// refusal.
+#[test]
+fn a_found_drift_is_true_with_its_witness_never_false() {
+    let r = audit(1000, 50, 2, &q(1, 20), &q(19, 20));
+    assert!(!matches!(r, Imperfect::False(..)), "{r:?}");
+    assert_eq!(
+        r,
+        Imperfect::True(Finding::Drift {
+            found: 2,
+            sampled: 50
+        })
+    );
+}
+
 #[test]
 fn composing_audits_unions_their_bounds_lawfully() {
     let bound = |sampled| Bound {
