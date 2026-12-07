@@ -234,6 +234,11 @@ mod tests {
         matches!(kind, OpticKind::Iso | OpticKind::Prism)
     }
 
+    /// Only `Iso` and `Lens` promise a total view (a `get` on every source).
+    fn promises_total_view(kind: OpticKind) -> bool {
+        matches!(kind, OpticKind::Iso | OpticKind::Lens)
+    }
+
     /// prism-032 (Mara's O2): a lens then a prism reads at most one focus
     /// but can't build. The finite model finds no lawful `review` in either
     /// order, so the table must not answer with a kind that promises one.
@@ -263,6 +268,12 @@ mod tests {
             .collect();
         assert_eq!(count_lawful(&marked, |s| s.map(|(_, q)| q)), 0);
 
+        // And neither composite sees every source: a plain text (or no
+        // match) previews to nothing, so the answer can't be a total view
+        // either (Seam's audit: `Lens` slipped past `promises_review`).
+        assert!(texts.iter().any(|&(_, r)| qualifier(r).is_none()));
+        assert!(marked.iter().any(|s| s.is_none()));
+
         for (first, then) in [
             (OpticKind::Lens, OpticKind::Prism),
             (OpticKind::Prism, OpticKind::Lens),
@@ -271,6 +282,10 @@ mod tests {
             assert!(
                 !promises_review(kind),
                 "{first:?} then {then:?} = {kind:?} promises a review that can't exist"
+            );
+            assert!(
+                !promises_total_view(kind),
+                "{first:?} then {then:?} = {kind:?} promises a view on every source"
             );
         }
     }
@@ -332,6 +347,32 @@ mod tests {
                     | (Traversal, Lens | Prism | AffineTraversal)
                     | (Fold | Setter, Lens | Prism | AffineTraversal | Traversal)
             )
+    }
+
+    /// `generalizes` is a partial order (Seam's audit: the join test pins
+    /// the table to the order, so the order itself mustn't be taken on
+    /// trust): reflexive, antisymmetric, transitive.
+    #[test]
+    fn generalizes_is_a_partial_order() {
+        for a in ALL {
+            assert!(generalizes(a, a), "{a:?} not reflexive");
+            for b in ALL {
+                if a != b {
+                    assert!(
+                        !(generalizes(a, b) && generalizes(b, a)),
+                        "{a:?} and {b:?} generalize each other"
+                    );
+                }
+                for c in ALL {
+                    if generalizes(a, b) && generalizes(b, c) {
+                        assert!(
+                            generalizes(a, c),
+                            "{a:?} > {b:?} > {c:?} but not {a:?} > {c:?}"
+                        );
+                    }
+                }
+            }
+        }
     }
 
     /// Composition only moves down, and is the least such kind: the join
