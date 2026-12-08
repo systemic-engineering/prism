@@ -22,7 +22,7 @@ use echo::source::{self, Record, Source};
 use echo::{Atom, Position, Value};
 
 /// F, as echo computes it over the file (never by hand).
-const F: &str = "9f4e38a7bc9c5d0d788e7ab1fc6917fc518fc2e993e1c31d3ffbdd8442ac3917";
+const F: &str = "c4ededb21e11f068e14f6ea232bb37fd4566235a51591c2c6ed308c600107e89";
 /// P, as echo computes it over the file: the `functional` declarations.
 const P: &str = "faf7cc077e54193c2738d8606333dca923355f15209335c51415143bf5d74878";
 

@@ -19,8 +19,8 @@ The grammar is echo's frozen pact grammar (`echo/src/source.rs`, the EBNF at its
 
 | | Value | Covers |
 |---|---|---|
-| git blob | `0f8970f8e1f4b0ac67f548d6a7d2828b31569979` | the bytes: fetch the file by it |
-| **F** | `9f4e38a7bc9c5d0d788e7ab1fc6917fc518fc2e993e1c31d3ffbdd8442ac3917` | the distinct facts: what the file says |
+| git blob | `f245469cc6d9b458c6f1061bc95b055f13a76dbc` | the bytes: fetch the file by it |
+| **F** | `c4ededb21e11f068e14f6ea232bb37fd4566235a51591c2c6ed308c600107e89` | the distinct facts: what the file says |
 | P | `faf7cc077e54193c2738d8606333dca923355f15209335c51415143bf5d74878` | the `functional` declarations |
 
 **F** is echo's facts address (`echo/src/program.rs`): `fragment(τ @pact/fact root, ℓ "facts", sorted)` over the distinct fact atoms. It doesn't move with line order, spacing or comments (W4); the blob does. P is the program address over the non-fact records, here the declarations. A change to a meaning moves F and the blob; a reordered file moves only the blob.
