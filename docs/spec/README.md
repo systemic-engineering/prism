@@ -18,6 +18,7 @@
 | `ledger-vectors.json` | 36 inclusion and 28 consistency proofs (sizes ≤ 8, RFC 6962's test leaves) generated from RFC 9162's text by `ledger-vectors.py`, roots checked against transparency-dev's; checked by `chorus/tests/merkle.rs` |
 | `echo.md` | prism's second reader of mirror (prism-022): the cut at the first exact `---` line, the typed facts reader with located refusals, the independence rules (never read mirror's engine; the Cargo-graph guard), the mutations, and the open questions for Mara |
 | `echo-vectors/mirror/` | mirror's data, byte for byte: the 46 atom vectors of `tests/checker/vectors` and the pinned `mirror.facts`, read by `echo/tests/vectors.rs` |
+| `vocabulary.md` | An artifact's states as one data file, `vocabulary/artifact-states.pact` (Alex, 2026-12-08): six agreement states with their terni arm, Reach, terni's arms; its git blob and its facts address F, and how an outside reader checks both; checked through echo's reader by `echo/tests/vocabulary.rs` |
 | `ledger-probes.json` | transparency-dev/merkle's published inclusion and consistency probes (98 + 98, Apache-2.0), bundled unchanged by `ledger-vectors.py --probes` |
 | `ruler-vectors.json` | 4 ruler and 3 calibration preimages built by `ruler-vectors.py` from the spec, hashed with Python's `blake3` and `b3sum`, checked against prism by `prismqueer/tests/ruler_vectors.rs` |
 
