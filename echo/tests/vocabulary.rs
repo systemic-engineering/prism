@@ -60,7 +60,7 @@ const STATES: [(&str, &str, &str, &str, Option<&str>); 6] = [
         "maybe",
         "Signed",
         "a signed exception, with who and \"because\"",
-        Some("under a signed ruler"),
+        Some("the signer's ruler: who, and \"because\""),
     ),
     (
         "gap",
@@ -74,7 +74,7 @@ const STATES: [(&str, &str, &str, &str, Option<&str>); 6] = [
         "maybe",
         "Tension",
         "two linked readings disagree for one question",
-        Some("handed to a person"),
+        Some("the two readings that disagree, for the one question"),
     ),
     (
         "unreadable",
