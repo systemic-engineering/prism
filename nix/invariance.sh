@@ -63,7 +63,8 @@ P=packages.$system.prismqueer T=packages.$system.terni C=checks.$system.test
 mutate "README.md"        README.md                 $P same  $T same  $C same
 mutate "docs/"            docs/architecture.md      $P same  $T same  $C same
 mutate "justfile"         justfile                  $P same  $T same  $C same
-mutate "a test"           prismqueer/tests/music.rs $P same  $T same  $C moved
+mutate "vocabulary/"      vocabulary/artifact-states.pact $P same $T same $C moved
+mutate "a test"         prismqueer/tests/music.rs $P same  $T same  $C moved
 mutate "crate source"     prismqueer/src/lib.rs     $P moved $T same  $C moved
 mutate "terni source"     imperfect/src/lib.rs      $P moved $T moved $C moved
 

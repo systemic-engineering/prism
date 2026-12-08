@@ -87,7 +87,9 @@
       # vectors the tests load from docs/spec (gate_vectors, spec_vectors),
       # and the stock tools' raw output (docs/spec/seal-vectors: openssl and
       # ssh-keygen keys, messages and signatures, byte for byte), and mirror's
-      # data that echo reads (docs/spec/echo-vectors).
+      # data that echo reads (docs/spec/echo-vectors), and the vocabulary
+      # echo's tests read for outside readers (vocabulary/,
+      # docs/spec/vocabulary.md).
       testFileset = fs.unions (
         [ packageFileset ]
         ++ map testFiles crates
@@ -98,6 +100,7 @@
         (fs.fileFilter (f: f.hasExt "json") ./docs/spec)
         ./docs/spec/seal-vectors
         ./docs/spec/echo-vectors
+        (fs.maybeMissing ./vocabulary)
       ];
 
       toSource = fileset: fs.toSource { root = ./.; inherit fileset; };
@@ -679,6 +682,7 @@
                   map fs.maybeMissing [
                     ./README.md
                     ./docs
+                    ./vocabulary
                     ./justfile
                     ./flake.nix
                     ./flake.lock

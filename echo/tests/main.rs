@@ -21,4 +21,5 @@ mod replay;
 mod source;
 mod typed;
 mod vectors;
+mod vocabulary;
 mod witness;
