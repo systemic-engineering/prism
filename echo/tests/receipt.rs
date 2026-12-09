@@ -1018,6 +1018,32 @@ fn single_path_refutations_are_located() {
     );
 }
 
+/// A source R6 has no method for yet (a `nat` in an atom the record would
+/// print: docs/spec/echo.md Q61): `record` is `Maybe(unreplayed record)`,
+/// never a Match and never a refutation.
+#[test]
+fn a_record_r6_cannot_print_is_a_gap() {
+    let mut m = Mem::default();
+    let body = b"fact ok(nat 3)\n";
+    let blob = m.put("blob", body);
+    let root = m.tree(&[("100644", "a", blob)]);
+    let c = m.commit(root);
+    let call = call_of(c, &["a"]);
+    assert_eq!(record_text(&composed(&[body], &call.q), "query"), None);
+    let s = format!(
+        "cut         {}\nquestion    {}\nread        {}\nread        {}\nread        {}\nselection   \"a\"\nscope       1\nrecord      {RECORD}\n",
+        hex(&c),
+        hex(echo::address::hash(call.q.as_bytes()).as_slice()),
+        r(c, "commit"),
+        r(root, "tree"),
+        r(blob, "blob \"a\"")
+    );
+    assert_eq!(
+        replay(s.as_bytes(), &call, &m),
+        Verdict::Maybe(Reason::Unreplayed)
+    );
+}
+
 /// A fault on a tree (Mara's fifth choice, measured by g03–g05): absent and
 /// `missing` agree, and nothing under it is read; read whole or `re-hash`
 /// over an absent tree is a gap. A commit's fault (m10–m12): one without its

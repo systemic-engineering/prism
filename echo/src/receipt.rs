@@ -763,11 +763,14 @@ pub fn composed(blobs: &[&[u8]], q: &str) -> Vec<u8> {
 }
 
 /// **R** (Mara's addendum): `record` = BLAKE3 of P(B, `query`), pact's
-/// record of B under the label `query`. echo has B; P is pact's record text,
-/// which echo prints only from certificate replay R6 (docs/spec/echo.md
-/// §10, not built). This is the one place R6's P goes.
-fn record(_b: &[u8]) -> Check {
-    Check::Gap(Reason::Unreplayed)
+/// record of B under the label `query`. echo has B, and P is certificate
+/// replay R6's record text (`crate::verdict::record_text`). Where R6 has no
+/// method for B yet (docs/spec/echo.md §10.12), `record` is a gap.
+fn record(b: &[u8], found: &Line) -> Check {
+    match crate::verdict::record_text(b, "query") {
+        Some(p) => same(Line::Record(address::hash(p.as_bytes())), found),
+        None => Check::Gap(Reason::Unreplayed),
+    }
 }
 
 /// One line's check.
@@ -883,7 +886,15 @@ fn judge(r: &Receipt, call: &Call, store: &dyn Store) -> Result<Option<Reason>, 
         })
         .collect();
     let last = lines.len();
-    j.see(last, &lines[last - 1], record(&composed(&blobs, &call.q)))?;
+    // After a gap (an object echo lacks, or a fault about one store), B
+    // isn't witnessed: a `record` that differs may trace to it, so it can't
+    // refute (README "How echo is to decide" 2).
+    let found = &lines[last - 1];
+    let check = match j.maybe {
+        Some(_) => Check::Gap(Reason::Unreplayed),
+        None => record(&composed(&blobs, &call.q), found),
+    };
+    j.see(last, found, check)?;
     Ok(j.maybe)
 }
 
@@ -896,7 +907,6 @@ pub fn replay(receipt: &[u8], call: &Call, store: &dyn Store) -> Verdict {
     match judge(&r, call, store) {
         Err(m) => Verdict::True(m),
         Ok(Some(reason)) => Verdict::Maybe(reason),
-        // coverage: skip(unreachable: `record` is Maybe(unreplayed) until certificate replay R6 prints pact's record P, so every receipt that reads ends Maybe or refuted)
         Ok(None) => Verdict::True(Finding::Match),
     }
 }
