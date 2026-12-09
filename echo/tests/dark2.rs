@@ -408,4 +408,13 @@ fn how_much_light_is_left() {
         report_of(b"rule r p requires q\nquery p\nfact X\n").light,
         Light::Dark
     );
+    // Q68, echo's one reading of D(#): "every predicate used with arity >=
+    // 2 in a line that read (the same set H1 counts arities over, G7)", the
+    // facts and the rules. A query gives no arity (M4 (a): its mismatch is
+    // the reader's `arity L:1`), so `query p(a, b)` beside `fact p(a)` and a
+    // `#` hole leaves `p(a)` light, as R6 reads it (p8's case).
+    assert_eq!(
+        report_of(b"fact p(a)\nquery p(a, b)\nfact X\n").light,
+        Light::Lit
+    );
 }
