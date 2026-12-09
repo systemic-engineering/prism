@@ -22,6 +22,8 @@ Echo can only give back the last words she was given, and she never speaks first
 
 | **The witness** (prism-025 Addendum item 3) | `echo::witness` (`Response`, `Roll`, the record); `prism echo --witness` | Mara 052e5a13 §1.1, §1.2; Seam SF §5; mirror-029 §6 (§11 here) |
 
+| **R-receipt, replaying a `query` receipt** (prism-036) | `echo::receipt` (`Receipt::read`, `reads`, `composed`, `replay`, `Verdict`); `echo::sha256`, `echo::zlib` (echo's own store reader) | mirror `reed/ship`: the gate audit's S-f (l. 54), S-b, S-d; the attack audit's C2, C3, §21–§32; Mara's S-f addendum, R and G (identity `07572dac759`); data: `docs/spec/echo-vectors/receipt` (Seam, 53 vectors) (§12 here) |
+
 Not yet: P5 (V2, the second reading), and certificate replay's R5–R10 (§10).
 
 ## 2. Independence
@@ -728,3 +730,56 @@ Every line ends in LF; the exit is the verdict's (§10.1), unchanged.
 **Not reached by any fixture:** `open` (no fixture meets Q26 or Q40–Q42 under the flag) and the `covered` conjunction behind `accept` (short-circuited while `REPLAYED < 8`).
 
 **Gates:** `just check` clean; `checks.coverage` 96.59% of lines (the ratchet is 94; echo 98.85%, 2668 of 2699; `witness.rs` 116 of 126, `replay.rs` 178 of 178); `checks.doctest`; `checks.echo-independent` (no new dependency); `checks.echo-portable` (wasm32, thumbv7em); the no-features workspace compile. Four mutations, each killed and reverted (§8).
+
+## 12. R-receipt: replaying a mirror `query` receipt
+
+*prism-036 (mirror-Reed → prism-Reed, 2026-12-09). A second reader for mirror's vertical read: given a receipt, the `query` call it answers, and a store at the cut, echo rebuilds the receipt a wall writes and compares the two, line by line.*
+
+### 12.1 Scope and sources
+
+- **Read, never the engine** (§2): mirror's gate audit `docs/audits/2026-12-08-seam-vertical-read-gate.md` at `reed/ship`, S-f (the receipt, l. 54), S-b (the call), S-d (the wall); the attack audit `docs/audits/2026-12-08-seam-vertical-read-attack.md`, C2 and C3 (the fault words) and §21–§32 (W4, one printing; a `maybe` is sticky; `record` binds the evaluation); Mara's S-f addendum in identity `tasks/handoffs/mirror/mirror-050.md` (`07572dac759`), which states **G** (the read order) and **R** (what `record` hashes).
+- **Data:** `docs/spec/echo-vectors/receipt`, Seam's 53 vectors written from S-f by a second author (`eb6fae4`, 42; `3f21da7`, 11 for Mara's five chosen cases). Each is a `call`, a `receipt`, an `answer` echo never reads, and an `expect`, over a fixture store of sha256 loose objects. Their README is the contract.
+- **`True(Match)` is about the inputs, never the answer.** It says the `read` lines are exactly the reads a wall makes at this cut for this selection, and every object, `question` and `record` re-hashes. pact's record isn't injective on answers (m08, m09).
+
+### 12.2 The answer, in terni 0.9's arms
+
+| arm | when |
+|---|---|
+| `True(Match)` | every line is the line a wall writes. **Not reachable yet** (§12.5) |
+| `True(Mismatch { at, expected, found })` | the first line that differs by a witness: from the call, or from an object in echo's store that re-hashes to its address. `expected` and `found` are whole canonical lines |
+| `Maybe(absent <addr>)` | echo's store lacks an object the receipt read whole |
+| `Maybe(store-local <addr>)` | `missing` or `re-hash` on an object echo holds whole, or echo's object doesn't re-hash and the receipt says otherwise: a fact about one store |
+| `Maybe(unreplayed record)` | `record` (§12.5) |
+| `Maybe(spec silent: entry mode)` | a tree entry whose mode is none of S-d's five, the one case no text names |
+| `False(hole)` | the receipt doesn't read (W4), at a located hole |
+
+A refutation outranks a Maybe (Kleene: a refuted conjunct refutes). A Maybe is sticky: a receipt that agrees everywhere else stays Maybe. `Verdict::status` gives the wire string, `true`, `maybe` or `false`. Never "passed".
+
+### 12.3 The reader (W4)
+
+Canonical or `False`, in echo's style (§4): a frozen grammar, holes located at line and column, never repaired. UTF-8; every line ends in LF; no control character (C0 but LF, DEL, C1, U+2028, U+2029); every key padded to 12 columns; the kinds in S-f's order, `cut`, `question`, `read`*, `selection`*, `scope`, `record`; addresses 64 lowercase hex; `read <addr> commit|tree|blob`, a quoted path for a blob only, then optionally ` unreadable: missing|re-hash|malformed` (C2, C3: a closed set); paths quoted with `\"` and `\\`; a count in decimal with no leading zero. The selection is S-b's paths, strictly increasing (G0): a wall refuses anything else and writes no receipt, so one that carries it doesn't read (g01). Every receipt that reads prints back byte for byte (`Receipt::print`).
+
+### 12.4 G, the read order (Mara's G0–G5)
+
+`receipt::reads` replays the wall over echo's store. A selection the wall refuses reads nothing. The commit comes first, and if it faults nothing more is read. Then come the trees, first-need: the paths are walked in selection order, each directory prefix down to the last segment's parent, and each tree address is read once, so one tree under two directories is one line. Resolution stops at an absent prefix, a blob, a link, a gitlink, or a faulted tree. The last segment is looked up and never fetched in phase 1. Finally one `blob` line is written per path whose last segment is a regular file (100644 or 100755), even when two paths name one address. It isn't a sort of the prefixes: `a-b/x`, `a/y` read root, `a-b`, `a` (g08). Every `get` inflates the loose object (`echo::zlib`, RFC 1950/1951), re-hashes it with SHA-256 (`echo::sha256`, FIPS 180-4), then reads it as the kind asked; anything else is `malformed`, a fact about content, so a receipt that claims otherwise is refuted (x04, x05, g05).
+
+### 12.5 R, what `record` hashes: B is echo's, P is R6's
+
+Mara's R: `record` = BLAKE3(P(B, `query`)). B is the bytes of every unfaulted blob line in read order, then `q`, with one LF between items, all verbatim (`receipt::composed`). **P is pact's record text,** "what `mirror pact eval` prints" for B under the label `query`. echo prints pact's record only from certificate replay R6 (§10), which isn't built. So `record` is `Maybe(unreplayed record)` in one place, `receipt::record`, and `True(Match)` is unreachable until R6 lands (the one coverage skip). The vectors' README borrows P from the binary; echo doesn't.
+
+### 12.6 The vectors, MEASURED
+
+Of 53 vectors: **13 `True(Mismatch)`, 24 `Maybe`, 16 `False`**. 32 are compared with their `expect` and agree. The other 21 are listed in `echo/tests/receipt.rs` as pending, each with why, asserted to give exactly `Maybe(unreplayed record)`, and never counted as a pass: m01–m12, x07, g02–g08. Every line but `record` agrees in each of them.
+
+### 12.7 Mutations
+
+Each was killed and reverted:
+- `malformed` taken as store-local: 2 tests, among them x04 and x05 in the vector table;
+- trees not de-duplicated by address: 3 tests (g07, g07x, the synthetic shared tree);
+- blobs read in phase 1, giving per-path chains: 4 tests (x01c, m02, m07, g08, the synthetic order).
+
+### 12.8 Open
+
+- **R6:** P, pact's record text. Until it lands, 21 vectors wait, and so does `record` on every receipt.
+- **Entry mode:** a tree entry with a mode outside S-d's five (`40000`, `100644`, `100755`, `120000`, `160000`) is `Maybe(spec silent: entry mode)`. No spec text names it.
+- **Mara's sentence on doubled blobs:** her addendum says one blob under two paths changes the record. Seam's g06 MEASURED otherwise, since pact's record is a function of the fact set. Her rule stands as written, and echo implements the rule.
