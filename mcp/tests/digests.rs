@@ -33,11 +33,11 @@ pub const PARITY: [(&str, &str); 38] = [
     ),
     (
         "ct-a1-stable-model-witness",
-        "b7f83583d2ead0ccc377a0f68bd59819dec012b29f94c0ea44af8c2449ececfa",
+        "354d3bcd88a694be9381f8a52cc8529673cad8883aa125185531e1f5e0accd3a",
     ),
     (
         "ct-a10-truncated-claims-fixed",
-        "56c6ca989fb69e4ab64248564b841765ca4647bf9eef1b3e2da9aa62f62ce34c",
+        "995d5d3a140ce8590dbd477f4e175d92c0dd7134eac7004cd964ceddfc695530",
     ),
     (
         "ct-a11-model-text-sorted",
@@ -49,7 +49,7 @@ pub const PARITY: [(&str, &str); 38] = [
     ),
     (
         "ct-a2-missing-derivation",
-        "d66b352792b7e6752d71f39eacae7eca304c1d83dafbe7dc81ec286b592078f7",
+        "9326875d0a6d13c7229140ff0b92e6ecf840a3037d23a7f082f9b57a3db1811d",
     ),
     (
         "ct-a3-clear-hides-functional",
@@ -188,11 +188,11 @@ pub const WITNESS: [(&str, &str); 38] = [
     ),
     (
         "ct-a1-stable-model-witness",
-        "bf174473b092ce93cfcafa38029caa589fa4c695402dd27b634ffe18c56ff50a",
+        "d216bd1c5bf0abd60f4a8dfc1ffd3957469861619f1090097a5f9b4cbcb6f452",
     ),
     (
         "ct-a10-truncated-claims-fixed",
-        "46022f62d79fd827c2101b1c29179aa347ac80950c11d8c09e48506a5e95fb33",
+        "4459a5ff941f770f3866c6d95452595f4ee756470e53993ac6e3f6c6c90b6342",
     ),
     (
         "ct-a11-model-text-sorted",
@@ -204,7 +204,7 @@ pub const WITNESS: [(&str, &str); 38] = [
     ),
     (
         "ct-a2-missing-derivation",
-        "ab24a3c772fd5d43fde53139508ff914bceaeb45b801a7600f4f8b616dd2d309",
+        "221f72c52effb2596dd40eb1122f6065c2311caa63a6713498913638b44680c4",
     ),
     (
         "ct-a3-clear-hides-functional",

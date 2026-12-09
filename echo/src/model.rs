@@ -410,6 +410,29 @@ pub fn certain_paradox(source: &Source, report: &Report, stable: &BTreeMap<Atom,
     })
 }
 
+/// The `derive` atom a `derive` line prints (certificate §3.1): `derive(addr
+/// head, sym rule-id, addr p₁, …)` at `@mirror/certificate` root, the
+/// positive premises in body order, head and premises at `@pact/fact`.
+pub fn derive_atom(head: &Atom, rule: &str, premises: &[Atom]) -> Address {
+    let fact = Tau::pact_fact();
+    let mut args = Vec::from([
+        Value::Addr(address::atom(&fact, head)),
+        Value::Sym(rule.into()),
+    ]);
+    args.extend(
+        premises
+            .iter()
+            .map(|p| Value::Addr(address::atom(&fact, p))),
+    );
+    address::atom(
+        &Tau::mirror_certificate(),
+        &Atom {
+            pred: "derive".into(),
+            args,
+        },
+    )
+}
+
 /// A Note's address for a positive rule: `negs` the empty set (Note §2.1;
 /// Taut's 41).
 pub fn note(head: &Atom, rule_line: &str, premises: &[Atom]) -> Address {
@@ -463,27 +486,17 @@ pub struct Judged {
 /// Checks 3, 4, 5 and 8 (certificate §4.1) over a positive performance:
 /// its layers against the model and its depths, its derivations against
 /// the first-tick derivations, as Notes.
-pub fn judge(
-    source: &Source,
-    rules: &[Rule<'_>],
-    run: &Positive,
-    performance: &Performance,
-) -> Judged {
+pub fn judge(rules: &[Rule<'_>], run: &Positive, performance: &Performance) -> Judged {
     let layers: Vec<&Layer> = performance.layers.iter().collect();
     let derives: Vec<&Derive> = performance.derives.iter().collect();
-    judge_run(source, rules, run, &|_| true, &layers, &derives, "tick")
+    judge_run(rules, run, &|_| true, &layers, &derives, "tick")
 }
 
 /// Checks 3, 4, 5 and 8 under W (certificate §1's conventions, §3.1): the
 /// `under` lines against the final under-run (the true atoms), the `over`
 /// lines against the whole final over-run, whose derivations are carried
 /// for the undefined heads only. Each interval's beat names its run.
-pub fn judge_w(
-    source: &Source,
-    rules: &[Rule<'_>],
-    wf: &WellFounded,
-    performance: &Performance,
-) -> Judged {
+pub fn judge_w(rules: &[Rule<'_>], wf: &WellFounded, performance: &Performance) -> Judged {
     let of = |run: Beat| -> (Vec<&Layer>, Vec<&Derive>) {
         (
             performance.layers.iter().filter(|l| l.run == run).collect(),
@@ -495,48 +508,19 @@ pub fn judge_w(
         )
     };
     let (ul, ud) = of(Beat::Under);
-    let mut out = judge_run(source, rules, &wf.under, &|_| true, &ul, &ud, "under");
+    let mut out = judge_run(rules, &wf.under, &|_| true, &ul, &ud, "under");
     let (ol, od) = of(Beat::Over);
     let undefined = |i: &Instance| !wf.under.depth.contains_key(&i.head);
-    let over = judge_run(source, rules, &wf.over, &undefined, &ol, &od, "over");
+    let over = judge_run(rules, &wf.over, &undefined, &ol, &od, "over");
     out.intervals.extend(over.intervals);
     out.undecided |= over.undecided;
     out
 }
 
-/// A claimed derivation's ground negated atoms: its rule's `not` literals
-/// under the binding its head and premises give. A rule with none has the
-/// empty set; `None` when the line is no instance of a rule that has some,
-/// so its Note has no `negs` to name (docs/spec/echo.md Q50).
-fn claimed_negs(head: &Pattern, body: &[Literal], d: &Derive) -> Option<Vec<Atom>> {
-    if !body.iter().any(|l| l.negative) {
-        return Some(Vec::new());
-    }
-    let positive: Vec<&Pattern> = body
-        .iter()
-        .filter(|l| !l.negative)
-        .map(|l| &l.atom)
-        .collect();
-    if positive.len() != d.premises.len() {
-        return None;
-    }
-    let mut b = unify(head, &d.head, &Binding::new())?;
-    for (p, a) in positive.iter().zip(&d.premises) {
-        b = unify(p, a, &b)?;
-    }
-    let set: BTreeSet<Atom> = body
-        .iter()
-        .filter(|l| l.negative)
-        .map(|l| ground(&l.atom, &b))
-        .collect::<Option<_>>()?;
-    Some(set.into_iter().collect())
-}
-
 /// One run's checks: its layer lines against the run's atoms and depths,
 /// its derive lines against the run's first-tick derivations that `keep`
-/// keeps, as Notes; the intervals at beat `label`.
+/// keeps, by `derive` atom; the intervals at beat `label`.
 fn judge_run(
-    source: &Source,
     rules: &[Rule<'_>],
     run: &Positive,
     keep: &dyn Fn(&Instance) -> bool,
@@ -584,17 +568,14 @@ fn judge_run(
         }
     }
 
-    // Check 8: the derivations, as Notes, heads in the model only.
+    // Check 8: the derivations, by their `derive` atoms (Note §6.2's
+    // `missing`/`extra` row at mirror `928de53c`; Q50, Q41), heads in the
+    // model only.
     let derived: BTreeMap<Address, &Atom> = run
         .derivations
         .iter()
         .filter(|i| keep(i))
-        .map(|i| {
-            (
-                note_with(&i.head, &rules[i.rule].line, &i.negs, &i.premises),
-                &i.head,
-            )
-        })
+        .map(|i| (derive_atom(&i.head, rules[i.rule].id, &i.premises), &i.head))
         .collect();
     let mut matched: BTreeSet<Address> = BTreeSet::new();
     for d in derives {
@@ -606,23 +587,7 @@ fn judge_run(
             }
             continue;
         };
-        let mut named = source.lines.iter().filter_map(|l| match &l.record {
-            Record::Rule { id, head, body } if id == &d.rule => {
-                program::canonical(&l.record).map(|c| (c, head, body))
-            }
-            _ => None,
-        });
-        let (Some((canonical, head, body)), None) = (named.next(), named.next()) else {
-            // No rule, or two, with that id: the Note has no rule address
-            // (Q41).
-            out.undecided = true;
-            continue;
-        };
-        let Some(negs) = claimed_negs(head, body, d) else {
-            out.undecided = true;
-            continue;
-        };
-        let n = note_with(&d.head, &canonical, &negs, &d.premises);
+        let n = derive_atom(&d.head, &d.rule, &d.premises);
         if derived.contains_key(&n) && matched.insert(n) {
             continue;
         }

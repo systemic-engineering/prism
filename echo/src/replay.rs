@@ -430,11 +430,11 @@ fn judge(inputs: &Inputs<'_>, budget: u64, trace: &mut Trace) -> Verdict {
     let w = r4.w.as_ref();
     trace.strata[2] = match (&r4.run, w) {
         (Some(run), _) if r4.positive && r4.lit && model::judgeable(&performance) => {
-            let judged = model::judge(&source, &r4.rules, run, &performance);
+            let judged = model::judge(&r4.rules, run, &performance);
             judged_outcome(judged, &mut intervals, &mut wait)
         }
         (_, Some(wf)) if model::judgeable_w(&performance) => {
-            let judged = model::judge_w(&source, &r4.w_rules, wf, &performance);
+            let judged = model::judge_w(&r4.w_rules, wf, &performance);
             judged_outcome(judged, &mut intervals, &mut wait)
         }
         (_, Some(_)) => {
