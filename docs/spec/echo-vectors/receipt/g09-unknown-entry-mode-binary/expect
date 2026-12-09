@@ -1,0 +1,6 @@
+case        entry-mode
+verdict     True(Mismatch)
+where       line 5
+expected    "read        1acea3410145d93a184bfc592f024c053a2e701772aa366d273a2049256d743b blob \"a.pact-text\""
+found       "read        8459df08fef3d2aaadee56103bbb1b00b5cdbc1513d4651afc98846de291004e tree"
+note        the binary at dc2a2828 differs from S-f here

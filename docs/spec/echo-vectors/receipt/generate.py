@@ -591,6 +591,26 @@ def main():
     vector("g08x-prefixes-sorted", "read-order", "shapes", Q1, cuts,
            ["a-b/x.pact-text", "a/y.pact-text"], unlines(srt), "", mismatch(s, unlines(srt)),
            "a bytewise sort of the prefixes (root, a, a-b) is not G2")
+    # Mara's (c) (mirror-050 second addendum, identity e9b7b7e4f20): a tree
+    # entry whose mode is none of S-d's five makes its path `maybe (mode)`,
+    # with nothing fetched and no read line; the tree isn't malformed.
+    odd = repo("mode-odd", {"a.pact-text": "fact ok(a)\n", "d/x.pact-text": "fact ok(x)\n"})
+    blob_o = git(odd, "rev-parse", "HEAD:a.pact-text").strip()
+    tree_o = git(odd, "rev-parse", "HEAD:d").strip()
+    raw = (b"100644 a.pact-text\0" + bytes.fromhex(blob_o)
+           + b"40755 d\0" + bytes.fromhex(tree_o)
+           + b"100664 odd.pact-text\0" + bytes.fromhex(blob_o))
+    root_o = subprocess.run(
+        ["git", "-C", odd, "hash-object", "-t", "tree", "--literally", "-w", "--stdin"],
+        env=GIT_ENV, input=raw, capture_output=True, check=True).stdout.decode().strip()
+    cuto = git(odd, "commit-tree", root_o, "-m", "c").strip()
+    git(odd, "update-ref", "refs/heads/trunk", cuto)
+    export(odd, "mode-odd")
+    judged("g09-unknown-entry-mode", "entry-mode", "mode-odd", odd, Q1, cuto,
+           ["a.pact-text", "d/x.pact-text", "odd.pact-text"],
+           "modes 40755 (on the way) and 100664 (last): each path maybe (mode), "
+           "nothing fetched, no read line; the root tree isn't malformed")
+
     with open(os.path.join(OUT, "DIFFS"), "w") as f:
         f.write("".join(d + "\n" for d in DIFFS) or "none\n")
 
