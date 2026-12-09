@@ -480,8 +480,10 @@ fn check_6_at_the_sequence_s_edges() {
 }
 
 /// W beside a hole that adds, with no certain paradox (Note §6.7 H1, C3):
-/// the tune's own hole, `unknown shadow under W` (exit 2), wherever the
-/// strata before it agree. Where check 1 differs, the `source` line prints.
+/// the tune's own hole, `unknown shadow under W` (exit 2). It is decided
+/// from the source before anything is judged and prints no interval, so it
+/// comes before any dissonance (Note §6.3 at mirror `reed/ship` `928de53c`;
+/// Q53): a claimed P that check 1 would refute changes nothing.
 #[test]
 fn w_beside_a_hole_that_adds_is_unknown_shadow_under_w() {
     let header = |program: &str| {
@@ -499,8 +501,78 @@ fn w_beside_a_hole_that_adds_is_unknown_shadow_under_w() {
     assert_eq!(lines(&a)[0], "unknown shadow under W");
     assert_eq!(a.exit(), 2);
     let a = run(&t(&"ab".repeat(32)));
-    assert_eq!(lines(&a)[0], "dissonant 1");
-    assert!(lines(&a)[3].starts_with("interval source source abab"));
+    assert_eq!(a.verdict, Verdict::Shadow);
+    assert_eq!(lines(&a).len(), 3);
+    assert_eq!(a.exit(), 2);
+}
+
+/// Exactly one `unknown` line prints, the first of `io`, `unreadable`,
+/// `shadow under W`, `budget` (Note §6.3 at `928de53c`, Seam's C2 in
+/// `da7a19e4`); `budget` is decided from the certificate's `erasure` line
+/// (Note §6.5 R5): only `tick … ticks` on a **positive** source is judged,
+/// so a W source's `tick` budget, an `under`/`over` budget and any `rounds`
+/// budget are `unknown budget <run> <unit>`, exit 2, no interval.
+///
+/// The two cases Mara's text names (Seam's C2, C3) aren't in mirror's
+/// fixtures at `928de53c`; they are **written here by echo's builder from
+/// her text**: `w-hole-with-w-budget` (a W source, a hole that adds, no
+/// certain paradox, `erasure under budget count 2 ticks`: `unknown shadow
+/// under W`) and `w-source-tick-budget` (vector 04's W source, no hole,
+/// `erasure tick budget count 1 ticks`: `unknown budget tick ticks`).
+#[test]
+fn exactly_one_unknown_line() {
+    let only = |a: &Answer, first: &str| {
+        assert_eq!(lines(a)[0], first);
+        assert_eq!(lines(a).len(), 3, "no interval");
+        assert_eq!(a.exit(), 2);
+    };
+    // w-hole-with-w-budget
+    let a = run(&Triple {
+        source: b"rule p p requires not q\nfact a\nfact B\n".to_vec(),
+        certificate: b"certificate  1\nresult       none\nprogram      none\nfacts        none\nengine       none\ndark-order   none\n\nerasure      under budget count 2 ticks\n".to_vec(),
+        record: b"verdict     unknown\n".to_vec(),
+    });
+    only(&a, "unknown shadow under W");
+    // w-source-tick-budget
+    let a = run(&edited(
+        "pos-v04",
+        &[],
+        &["erasure      tick budget count 1 ticks"],
+    ));
+    only(&a, "unknown budget tick ticks");
+    // the other budgets R5 doesn't judge, on a positive source
+    for (line, first) in [
+        (
+            "erasure      under budget count 1 ticks",
+            "unknown budget under ticks",
+        ),
+        (
+            "erasure      over budget count 3 ticks",
+            "unknown budget over ticks",
+        ),
+        (
+            "erasure      tick budget count 2 rounds",
+            "unknown budget tick rounds",
+        ),
+    ] {
+        only(&run(&edited("pos-v01", &[], &[line])), first);
+    }
+    // and before any dissonance: ct-a4's spurious fact changes nothing
+    only(
+        &run(&edited(
+            "ct-a4-spurious-fact",
+            &[],
+            &["erasure      under budget count 1 ticks"],
+        )),
+        "unknown budget under ticks",
+    );
+    // a `tick … ticks` budget on a positive source is judged (R7's)
+    let a = run(&edited(
+        "pos-v01",
+        &[],
+        &["erasure      tick budget count 1 ticks"],
+    ));
+    assert_ne!(lines(&a)[0], "unknown budget tick ticks");
 }
 
 /// The budget under W: every instance each γ run forms, blocked or not,
