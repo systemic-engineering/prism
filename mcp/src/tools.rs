@@ -28,10 +28,10 @@ pub(crate) type Args = BTreeMap<String, Value>;
 /// constants: R1 is the surface, R2 onwards one stratum each.
 pub fn echo_description() -> String {
     format!(
-        "An independent replayer of the positive fragment (R1\u{2013}R{} of `docs/spec/echo.md` \
-         \u{a7}10: the surface, then the strata {}), sharing blake3 1.8.7 and the spec's \
-         authorship lineage with mirror. Strata it can't replay ({}) answer `unknown`, never \
-         `rings`.",
+        "An independent replayer of pact's certificate, positive and well-founded \
+         (R1\u{2013}R{} of `docs/spec/echo.md` \u{a7}10: the surface, then the strata {}), \
+         sharing blake3 1.8.7 and the spec's authorship lineage with mirror. Strata it can't \
+         replay ({}) answer `unknown`, never `rings`.",
         REPLAYED + 1,
         STRATA[..REPLAYED].join(", "),
         STRATA[REPLAYED..].join(", "),

@@ -112,8 +112,8 @@ fn the_echo_description_is_generated_from_echo() {
     let d = tools::echo_description();
     assert_eq!(
         d,
-        "An independent replayer of the positive fragment (R1\u{2013}R5 of `docs/spec/echo.md` \
-         §10: the surface, then the strata source, program, model, contexts), sharing blake3 \
+        "An independent replayer of pact's certificate, positive and well-founded \
+         (R1\u{2013}R5 of `docs/spec/echo.md` §10: the surface, then the strata source, program, model, contexts), sharing blake3 \
          1.8.7 and the spec's authorship lineage with mirror. Strata it can't replay (verdict, \
          budget, address, score) answer `unknown`, never `rings`."
     );
