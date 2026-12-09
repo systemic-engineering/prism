@@ -481,8 +481,8 @@ fn the_fixture_table() {
 /// them unexercised): a repeated rule id adds its heads, an arity conflict
 /// its predicate, both closed forward through the rules; a trivial
 /// declaration governs nothing; a run of unread lines prints `a-b` and
-/// reads back; and where R6 has no method (W with nothing lit, W beside a
-/// removable atom reached through `not`, R5's shadow) P is `None`.
+/// reads back; and where R6 has no method (W with nothing lit, R5's
+/// shadow) P is `None`.
 #[test]
 fn the_reach_and_its_edges() {
     let p = |src: &str| verdict::record_text(src.as_bytes(), "s");
@@ -528,9 +528,6 @@ fn the_reach_and_its_edges() {
     for src in [
         // W, a declaration hole, every fact removable: nothing lit
         "fact p(a, b)\nrule r q(?x) requires p(?x, ?y), not s(?x)\nfunctional p(1) -> 2\nfunctional p(5) -> 1\n",
-        // W: a paradox on p reaches the declared q through `not` (the
-        // third term), so q's atoms are removable: W's forced run (Q66)
-        "fact p(k, one)\nfact p(k, two)\nfact c(k, a)\nrule s q(?k, ?v) requires c(?k, ?v), not p(?k, three)\nfunctional p(1) -> 2\nfunctional q(1) -> 2\n",
         // R5's shadow: W beside a hole that adds
         "rule p p requires not q\nfact a\nfact B\n",
     ] {
@@ -626,5 +623,57 @@ fn findings_are_spelled_too() {
     assert_eq!(
         p,
         "verdict     paradox\nfile        \"s\"\nshaped_by   functional p(1) -> 2\ntrue        >= 0\nundefined   0\nfindings    1\n\nfinding     functional p key(sym \"K\") nat 10 nat 2\nshadow      p\n"
+    );
+}
+
+// ------------------------------------------------------- Q66, W forced
+
+/// Note §6.7 H2 at mirror 7f720973 (Q66): W's light truths come from the
+/// alternating fixpoint in which under-runs neither use a removable atom
+/// nor let `not` hold on one, and each over-run takes as given, with the
+/// facts, "the removable atoms the run had": those among the well-founded
+/// model's true and undefined atoms.
+///
+/// The first source is the one R6 waited on: a paradox on `p` reaches the
+/// declared `q` through `not` (the third term), so `q(k, a)` is removable
+/// and not light.
+///
+/// The second guards both of Seam's mutants (his OPEN 2 at a412b4f8): `r`
+/// is declared and in `U` (`r(b, u)` is undefined), so every `r` atom is
+/// removable. `y` is true by `r(a, t)` and by `not x`, where `x` needs the
+/// undefined `r(b, u)`: with the true removable atoms only, the over-run
+/// lacks `x` and `y` would be light. `y3` needs `not x3`, `x3` the false
+/// `r(c, v)`, which `not z` derives once `z`'s only derivation (by `r(a,
+/// t)`) is forced out: with every removable atom allowed, the over-run has
+/// `x3` and `y3` would not be light. Only `y3` is.
+#[test]
+fn w_forced_run() {
+    let p = verdict::record_text(
+        b"fact p(k, one)\nfact p(k, two)\nfact c(k, a)\nrule s q(?k, ?v) requires c(?k, ?v), not p(?k, three)\nfunctional p(1) -> 2\nfunctional q(1) -> 2\n",
+        "s",
+    )
+    .expect("derives");
+    assert_eq!(
+        p,
+        "verdict     paradox\nfile        \"s\"\nshaped_by   functional p(1) -> 2\ntrue        >= 0\nundefined   0\nfindings    1\n\nfinding     functional p key(k) one two\nshadow      p\nshadow      q\n"
+    );
+    let src = "\
+fact r(a, t)
+rule a1 m requires not n
+rule a2 n requires not m
+rule ru r(b, u) requires m
+rule rx x requires r(b, u)
+rule y1 y requires r(a, t)
+rule y2 y requires not x
+rule z1 z requires r(a, t)
+rule r3 r(c, v) requires not z
+rule x3 x3 requires r(c, v)
+rule y3 y3 requires not x3
+functional r(1) -> 2
+";
+    let p = verdict::record_text(src.as_bytes(), "s").expect("derives");
+    assert_eq!(
+        p,
+        "verdict     uncertain\nfile        \"s\"\nshaped_by   none\ntrue        >= 1\nundefined   4\nfindings    0\n\ntrue        y3\nundefined   m\nundefined   n\nundefined   r(b, u)\nundefined   x\nshadow      r\nshadow      x\nshadow      x3\nshadow      y\nshadow      y3\nshadow      z\n"
     );
 }
