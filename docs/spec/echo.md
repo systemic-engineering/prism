@@ -771,6 +771,8 @@ On `reed/echo-q60`, base `79f23d9`, read at mirror `reed/ship` `7f720973` (specs
 
 **MEASURED:** R-receipt over 58 vectors: 22 `True(Match)`, 17 `True(Mismatch)`, 16 `False`, 3 `Maybe`, every one its `expect`. mirror's fixtures: 16 of 38 refused, 21 `unknown unreplayed budget`, a8 `unknown unreplayed verdict` (R7's budget); none rings. W sources the forced run unlocked in mirror's corpus (38 fixtures, 12 vector sources): none (every one already derived; only synthetic sources waited). PARITY and WITNESS digests moved for ct-a3 (Q60) and typed-corpus-unheard (Q61) only. The `implements` line doesn't move (no fixture's first line names it differently).
 
+**Gates** (at `0abf333`): `just gate`, 15 of 15 pass. The first run failed coverage-echo only (7 lines uncovered, not skipped, whose old cases Q61, Q66 and Q69 took), and `0abf333` 🔧 covers them; no new skip. cargo test -p echo 214/214, prism-mcp 89/89; clippy clean; no new dependency (`checks.echo-independent`).
+
 ## 11. The witness (`prism echo --witness`)
 
 *prism-025 Addendum item 3 and Response §5 item 3; Mara's witness grade (mirror `mara/witness-navigation-grade` 052e5a13, `docs/math/2026-11-24-mara-witness-navigation-event-sourced.md` §1.1, §1.2), which adds coverage to Seam's SF §5 (`seam/floor-shape-attack` 8e8f2610, `docs/audits/2026-11-22-seam-floor-shape-attack.md` §5); mirror-029 §6: the witness sits beside the roll, never in its address, and is checked as sufficient and minimal. The record's format is **provisional**: mirror-text lines in echo's style, until Mara or mirror pins one.*
