@@ -1,0 +1,3 @@
+case        entry-mode
+verdict     True(Match)
+note        the binary at mirror reed/ship b1b68856 (the wall-mode fix 713083ef) writes S-f's receipt byte for byte: both odd paths maybe (mode), nothing fetched, no read line

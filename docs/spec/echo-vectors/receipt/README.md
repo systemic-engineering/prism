@@ -157,4 +157,13 @@ Mara's chosen, not measured (`07572dac759`). The binary was measured against S-f
 - Its answer prints `true hop(x)` from `d/x.pact-text`, where S-f gives that path `maybe (mode)`.
 - The law: S-d's mode set is closed, and the wall has to check the mode against it, not just its high bits. That's a red against mirror's wall.
 
-**Total: 55** (42 + 11 + 2).
+**g09-fixed (MEASURED, Taut, 2026-12-09): the fixed wall writes S-f's receipt.** mirror `reed/ship` `b1b68856` carries the wall-mode fix (`taut/wall-mode` `713083ef`: S-d's mode set is closed, checked by membership before any fetch).
+- **Binary.** Built by `nix develop --command env CARGO_TARGET_DIR=<worktree>/rust/target cargo build --release --manifest-path rust/Cargo.toml --config 'profile.release.overflow-checks=true' --config 'profile.release.debug-assertions=true'` (`just loop-measure`'s build line). `rust/target/release/mirror` sha256 is **`657642130b2f7605a9434e01b8ae883cde7550cc7c5eba384958e6c5d806168c`**.
+- **Run.** One `query` call over `serve --mcp`, g09's `call`, against a scratch copy of `fixtures/mode-odd.git`, under `env -i` with PATH (`/usr/bin:/bin`), HOME, TMPDIR and MIRROR_HOME only. It was recorded by its own call, not by `generate.py`: regenerating from this binary would drop `g09-binary`, which stays recorded as the broken variant.
+- **Result.** The receipt equals g09's S-f receipt byte for byte (`diff`). The answer is `maybe` (mode) for `d/x.pact-text` and `odd.pact-text`, plus `maybe q selection partly unread`, and no `true` line (a maybe is sticky). `expect`: `True(Match)`. echo confirms it independently. Its `every_vector_answers_its_expect` counts 55 vectors and 21 `True(Match)` until echo's side moves them to 56 and 22.
+
+| case | vectors | verdict |
+|---|---|---|
+| the fixed binary (`b1b68856`) | g09-fixed | `True(Match)` |
+
+**Total: 56** (42 + 11 + 3).
