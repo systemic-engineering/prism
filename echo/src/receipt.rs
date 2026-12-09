@@ -488,10 +488,6 @@ pub enum Reason {
     /// echo's store holds the object whole, or echo's object doesn't re-hash
     /// and the receipt says otherwise: another store can't refute it.
     StoreLocal(Oid),
-    /// A selected path that meets a tree entry whose mode is none of S-d's
-    /// five (`40000`, `100644`, `100755`, `120000`, `160000`): the path is
-    /// `maybe` (mode), as Mara decided (identity `e9b7b7e4f20`, (c)).
-    Mode,
     /// `record`: R is BLAKE3 of pact's record P(B, `query`), and echo prints
     /// P only from certificate replay R6, not yet built.
     Unreplayed,
@@ -502,7 +498,6 @@ impl fmt::Display for Reason {
         match self {
             Reason::Absent(a) => f.write_str("absent ").and_then(|_| hex(f, a)),
             Reason::StoreLocal(a) => f.write_str("store-local ").and_then(|_| hex(f, a)),
-            Reason::Mode => f.write_str("mode"),
             Reason::Unreplayed => f.write_str("unreplayed record"),
         }
     }
@@ -876,12 +871,7 @@ fn judge(r: &Receipt, call: &Call, store: &dyn Store) -> Result<Option<Reason>, 
         )?;
     }
     for (i, (e, f)) in expected.iter().zip(tail).enumerate() {
-        // A path the wall ends `maybe` (mode) is a Maybe at its selection.
-        let check = match (same(e.clone(), f), e) {
-            (Check::Agree, Line::Selection(p)) if w.odd.contains(p) => Check::Gap(Reason::Mode),
-            (c, _) => c,
-        };
-        j.see(tail_at + i, f, check)?;
+        j.see(tail_at + i, f, same(e.clone(), f))?;
     }
 
     let blobs: Vec<&[u8]> = w
