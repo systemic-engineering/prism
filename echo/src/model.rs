@@ -265,7 +265,7 @@ pub fn gamma(
     context: &BTreeSet<Atom>,
     meter: &mut Meter,
 ) -> Result<Positive, Exhausted> {
-    stages(facts, rules, context, &|_| false, meter)
+    stages(facts, rules, context, &|_| false, &|_| false, meter)
 }
 
 /// The least model of `facts` and `rules` in which no atom `removable`
@@ -278,14 +278,52 @@ pub fn forced(
     removable: &dyn Fn(&Atom) -> bool,
     meter: &mut Meter,
 ) -> Result<Positive, Exhausted> {
-    stages(facts, rules, &BTreeSet::new(), removable, meter)
+    stages(facts, rules, &BTreeSet::new(), removable, &|_| false, meter)
 }
 
+/// W's forced run (Note §6.7 H2 at mirror 7f720973; docs/spec/echo.md
+/// Q66): the alternating fixpoint "in which under-runs neither use a
+/// removable atom nor let `not` hold on one, and over-runs may use the
+/// removable atoms the run had", those being `seeds` (the removable atoms
+/// among the well-founded model's true and undefined atoms), which each
+/// over-run takes as given, with the facts; no over-run derives another
+/// removable atom. From `under₀` the facts that aren't removable, to the
+/// first `under` equal to the one before; that final under-run. Every γ
+/// run is charged to `meter`.
+pub fn forced_w(
+    facts: &[Atom],
+    rules: &[Rule<'_>],
+    removable: &dyn Fn(&Atom) -> bool,
+    seeds: &BTreeSet<Atom>,
+    meter: &mut Meter,
+) -> Result<Positive, Exhausted> {
+    let kept: Vec<Atom> = facts.iter().filter(|f| !removable(f)).cloned().collect();
+    let mut given = kept.clone();
+    given.extend(seeds.iter().cloned());
+    let unseeded = |a: &Atom| removable(a) && !seeds.contains(a);
+    let mut under_k: BTreeSet<Atom> = kept.iter().cloned().collect();
+    loop {
+        let over = stages(&given, rules, &under_k, &unseeded, &|_| false, meter)?;
+        let over_k: BTreeSet<Atom> = over.depth.into_keys().collect();
+        let under = stages(&kept, rules, &over_k, removable, removable, meter)?;
+        let next: BTreeSet<Atom> = under.depth.keys().cloned().collect();
+        if next == under_k {
+            return Ok(under);
+        }
+        under_k = next;
+    }
+}
+
+/// Naive evaluation: `facts` that `removable` keeps at depth 0, then the
+/// instances none of whose ground negated atoms is in `context` or held
+/// back by `no_not` (a `not` that may not hold), and whose head isn't
+/// `removable`.
 fn stages(
     facts: &[Atom],
     rules: &[Rule<'_>],
     context: &BTreeSet<Atom>,
     removable: &dyn Fn(&Atom) -> bool,
+    no_not: &dyn Fn(&Atom) -> bool,
     meter: &mut Meter,
 ) -> Result<Positive, Exhausted> {
     let mut run = Positive::default();
@@ -306,7 +344,7 @@ fn stages(
             instances(rule, &index, &mut formed);
             for (head, premises, negs) in formed {
                 meter.spend()?;
-                if negs.iter().any(|n| context.contains(n)) || removable(&head) {
+                if negs.iter().any(|n| context.contains(n) || no_not(n)) || removable(&head) {
                     continue;
                 }
                 if !run.depth.contains_key(&head) {

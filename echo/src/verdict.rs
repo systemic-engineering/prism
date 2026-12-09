@@ -259,9 +259,9 @@ fn unknown(report: &Report) -> Derived {
 
 /// Derive the verdict, the record and the `dark 255` atoms of `source`.
 /// `Ok(None)` where echo has no method yet (docs/spec/echo.md §10.12): W
-/// beside a removable atom (H2's forced W run), W beside a hole that adds
-/// (R5's `unknown shadow under W`, or H3 v3.3's reduced paradox form). The
-/// forced run is charged to `meter`.
+/// beside a hole that adds (R5's `unknown shadow under W`, or H3 v3.3's
+/// reduced paradox form). The forced run, positive or W's (Q66), is
+/// charged to `meter`.
 pub fn derive<'a>(
     source: &'a Source,
     report: &Report,
@@ -434,15 +434,26 @@ pub fn derive<'a>(
     let removable = |x: &Atom| seed.contains(&x.pred) || group_atoms.contains(x);
     let light: BTreeSet<Atom> = if seed.is_empty() && group_atoms.is_empty() {
         truth.clone()
-    } else if r4.positive {
-        let forced = model::forced(&facts, &rules, &removable, meter)?;
+    } else {
+        let forced = if r4.positive {
+            model::forced(&facts, &rules, &removable, meter)?
+        } else {
+            // W (Q66): the removable atoms the run had, given to each
+            // over-run; intersected with the true set as a positive run's
+            // light is (Q70).
+            let seeds: BTreeSet<Atom> = truth
+                .iter()
+                .chain(undef.iter())
+                .filter(|x| removable(x))
+                .cloned()
+                .collect();
+            model::forced_w(&facts, &rules, &removable, &seeds, meter)?
+        };
         forced
             .depth
             .into_keys()
             .filter(|x| truth.contains(x))
             .collect()
-    } else {
-        return Ok(None);
     };
     let queries: BTreeSet<&Atom> = report
         .eval
