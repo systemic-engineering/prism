@@ -487,9 +487,19 @@ pub struct Judged {
 /// its layers against the model and its depths, its derivations against
 /// the first-tick derivations, as Notes.
 pub fn judge(rules: &[Rule<'_>], run: &Positive, performance: &Performance) -> Judged {
-    let layers: Vec<&Layer> = performance.layers.iter().collect();
-    let derives: Vec<&Derive> = performance.derives.iter().collect();
-    judge_run(rules, run, &|_| true, &layers, &derives, "tick")
+    let layers: Vec<&Layer> = performance
+        .layers
+        .iter()
+        .filter(|l| l.run == Beat::Tick)
+        .collect();
+    let derives: Vec<&Derive> = performance
+        .derives
+        .iter()
+        .filter(|d| d.run == Beat::Tick)
+        .collect();
+    let mut out = judge_run(rules, run, &|_| true, &layers, &derives, "tick");
+    out.intervals.extend(other_mode(performance, true));
+    out
 }
 
 /// Checks 3, 4, 5 and 8 under W (certificate §1's conventions, §3.1): the
@@ -514,6 +524,52 @@ pub fn judge_w(rules: &[Rule<'_>], wf: &WellFounded, performance: &Performance) 
     let over = judge_run(rules, &wf.over, &undefined, &ol, &od, "over");
     out.intervals.extend(over.intervals);
     out.undecided |= over.undecided;
+    out.intervals.extend(other_mode(performance, false));
+    out
+}
+
+/// The other mode's lines (certificate §3.2 at mirror `928de53c`; Q51):
+/// `tick` lines for a W source, `under`/`over` lines for a positive one,
+/// each judged in its named run, whose recomputed model is empty. A
+/// `layer` line is `stray` at its claimed tick; a `derive` line whose head
+/// no `layer` line of that run names is `stray` at tick 0 (prism-022 Q40);
+/// one whose head is already stray by its layer isn't named again (Q45).
+pub fn other_mode(performance: &Performance, positive: bool) -> Vec<Interval> {
+    let tau = Tau::pact_fact();
+    let mut out = Vec::new();
+    let runs: &[(Beat, &'static str)] = if positive {
+        &[(Beat::Under, "under"), (Beat::Over, "over")]
+    } else {
+        &[(Beat::Tick, "tick")]
+    };
+    for &(run, label) in runs {
+        let mut layered: BTreeSet<&Atom> = BTreeSet::new();
+        for l in performance.layers.iter().filter(|l| l.run == run) {
+            layered.insert(&l.atom);
+            let left = Side::Addr(address::atom(&tau, &l.atom));
+            out.push(Interval::structure_in(
+                label,
+                "stray",
+                left,
+                Side::None,
+                l.tick,
+                1,
+            ));
+        }
+        for d in performance.derives.iter().filter(|d| d.run == run) {
+            if !layered.contains(&d.head) {
+                let left = Side::Addr(address::atom(&tau, &d.head));
+                out.push(Interval::structure_in(
+                    label,
+                    "stray",
+                    left,
+                    Side::None,
+                    0,
+                    1,
+                ));
+            }
+        }
+    }
     out
 }
 
@@ -643,25 +699,11 @@ pub fn judge_contexts(wf: Option<&WellFounded>, performance: &Performance) -> Ju
     out
 }
 
-/// Whether the performance is one R4 judges as a positive run: no W line
-/// (`under`, `over`), no budget `erasure` (R7's), and no `dark 2` claim,
-/// which certificate §3.2 judges by checks 10 and 1 (R2, R3; Q43). Its
+/// Whether the performance is one R4 and R5 judge: no budget `erasure`
+/// (R7's) and no `dark 2` claim, which certificate §3.2 judges by checks 10
+/// and 1 (R2, R3; Q43). Its lines in either mode are judged (Q51); its
 /// `context` lines are check 6's (R5).
-pub fn judgeable(performance: &Performance) -> bool {
-    performance.layers.iter().all(|l| l.run == Beat::Tick)
-        && performance.derives.iter().all(|d| d.run == Beat::Tick)
-        && plain(performance)
-}
-
-/// Whether the performance is one R5 judges as W's runs: every `layer` and
-/// `derive` line names `under` or `over`, no budget, no `dark 2` claim.
-pub fn judgeable_w(performance: &Performance) -> bool {
-    performance.layers.iter().all(|l| l.run != Beat::Tick)
-        && performance.derives.iter().all(|d| d.run != Beat::Tick)
-        && plain(performance)
-}
-
-fn plain(performance: &Performance) -> bool {
+pub fn plain(performance: &Performance) -> bool {
     performance.erasures.is_empty()
         && !performance
             .dark

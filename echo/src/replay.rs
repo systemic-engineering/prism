@@ -424,16 +424,15 @@ fn judge(inputs: &Inputs<'_>, budget: u64, trace: &mut Trace) -> Verdict {
     // print: not `unknown` (a Dark source prints no model; an open light
     // could still be `unknown`, unless a paradox is certain), with no budget
     // and no `dark 2` claim (R7's, check 10's). A positive source's run is
-    // R4's; W's under- and over-runs are R5's. A performance in the other
-    // mode's lines has no pinned interval for its layers (check 6 names the
-    // mode by its contexts).
+    // R4's; W's under- and over-runs are R5's. The other mode's lines are
+    // judged in the runs they name, whose models are empty (Q51).
     let w = r4.w.as_ref();
     trace.strata[2] = match (&r4.run, w) {
-        (Some(run), _) if r4.positive && r4.lit && model::judgeable(&performance) => {
+        (Some(run), _) if r4.positive && r4.lit && model::plain(&performance) => {
             let judged = model::judge(&r4.rules, run, &performance);
             judged_outcome(judged, &mut intervals, &mut wait)
         }
-        (_, Some(wf)) if model::judgeable_w(&performance) => {
+        (_, Some(wf)) if model::plain(&performance) => {
             let judged = model::judge_w(&r4.w_rules, wf, &performance);
             judged_outcome(judged, &mut intervals, &mut wait)
         }
