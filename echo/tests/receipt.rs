@@ -21,7 +21,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use echo::receipt::{
-    composed, reads, replay, Call, Choice, Fault, Finding, Hole, Kind, Line, Oid, Read, Reason,
+    composed, reads, replay, Call, Fault, Finding, Hole, Kind, Line, Oid, Read, Reason,
     Receipt, Store, Unfit, Verdict,
 };
 use echo::sha256::sha256;
@@ -292,10 +292,7 @@ fn g_decides_the_order_and_r_waits_on_p() {
         Verdict::Maybe(Reason::Unreplayed)
     );
     assert_eq!(format!("{}", Reason::Unreplayed), "unreplayed record");
-    assert_eq!(
-        format!("{}", Reason::SpecSilent(Choice::Mode)),
-        "spec silent: entry mode"
-    );
+    assert_eq!(format!("{}", Reason::Mode), "mode");
 }
 
 /// G, as echo derives it: the commit; trees first-need, walking the paths in
@@ -340,7 +337,7 @@ fn g_is_first_need_in_selection_order_not_a_prefix_sort() {
                 blob(x, "a-b/x"),
                 blob(y, "a/y")
             ],
-            None
+            vec![]
         )
     );
     let lines: Vec<String> = [
@@ -392,12 +389,15 @@ fn r_composes_b() {
 /// Mara's five choices, now measured (g01–g08x), on a synthetic store: a
 /// repeated path is refused and nothing is read; an intermediate blob stops
 /// at the root; two paths with one blob read it twice; one tree under two
-/// directories is read once. A tree entry whose mode isn't one of S-d's five
-/// is the one case no text names: `Maybe(spec silent: entry mode)`, and
-/// under it a read that differs is a Maybe too, never a refutation, while a
-/// later non-read line is still refuted.
+/// directories is read once. And the sixth, decided in her second S-f
+/// addendum (identity `e9b7b7e4f20`, (c)): a tree entry whose mode isn't one
+/// of S-d's five, at any segment of a selected path, makes that path `maybe`
+/// (mode); nothing is fetched for it and no read line is written, as for a
+/// link; the tree that holds it parsed, so it isn't `malformed`, and its
+/// other entries resolve. A receipt that agrees is `Maybe(mode)`; one that
+/// differs is refuted like any other.
 #[test]
-fn the_five_choices_and_the_one_left_silent() {
+fn the_five_choices_and_the_entry_mode() {
     let mut m = Mem::default();
     let x = m.put("blob", b"fact ok(x)\n");
     let t = m.tree(&[("100644", "x", x)]);
@@ -415,7 +415,7 @@ fn the_five_choices_and_the_one_left_silent() {
         &[""],
         &["f/"],
     ] {
-        assert_eq!(reads(&call_of(c, paths), &m), (vec![], None), "{paths:?}");
+        assert_eq!(reads(&call_of(c, paths), &m), (vec![], vec![]), "{paths:?}");
     }
     let call = call_of(c, &["s/x", "u/x"]);
     let refused = call_of(c, &["u/x", "s/x"]);
@@ -429,7 +429,7 @@ fn the_five_choices_and_the_one_left_silent() {
     );
     // G3: an intermediate blob (`f` is a file)
     let call = call_of(c, &["f/x"]);
-    assert_eq!(reads(&call, &m).1, None);
+    assert!(reads(&call, &m).1.is_empty());
     assert_eq!(
         replay(
             &receipt(&call, &[r(c, "commit"), r(root, "tree")]),
@@ -450,10 +450,10 @@ fn the_five_choices_and_the_one_left_silent() {
     assert_eq!(replay(&receipt(&call, &lines), &call, &m), unreplayed);
     // G2: one tree under two directories, one line
     let call = call_of(c, &["s/x", "u/x"]);
-    let (got, choice) = reads(&call, &m);
+    let (got, maybe) = reads(&call, &m);
     assert_eq!(
-        (got.iter().filter(|g| g.oid == t).count(), choice),
-        (1, None)
+        (got.iter().filter(|g| g.oid == t).count(), maybe.len()),
+        (1, 0)
     );
     let lines = [
         r(c, "commit"),
@@ -463,22 +463,78 @@ fn the_five_choices_and_the_one_left_silent() {
         r(x, "blob \"u/x\""),
     ];
     assert_eq!(replay(&receipt(&call, &lines), &call, &m), unreplayed);
-    // a mode outside S-d's: spec silent
-    let odd = m.tree(&[("100664", "x", x)]);
-    let r2 = m.tree(&[("40000", "o", odd), ("100644", "f", x)]);
+    // a mode outside S-d's (Mara (c)): the path is maybe (mode), no read
+    // line for it, the tree not malformed, its other entries resolved; at
+    // the last segment (`o/x`) and at an inner one (`p/x`)
+    let y = m.put("blob", b"fact ok(y)\n");
+    let odd = m.tree(&[("100664", "x", x), ("100644", "y", y)]);
+    let r2 = m.tree(&[("100644", "f", x), ("40000", "o", odd), ("100664", "p", t)]);
     let c2 = m.commit(r2);
-    let call = call_of(c2, &["f", "o/x"]);
-    let silent = Verdict::Maybe(Reason::SpecSilent(Choice::Mode));
-    assert_eq!(reads(&call, &m).1, Some(Choice::Mode));
+    let call = call_of(c2, &["f", "o/x", "o/y", "p/x"]);
+    let (got, maybe) = reads(&call, &m);
+    assert_eq!(maybe, vec!["o/x".to_string(), "p/x".to_string()]);
     let honest = [
         r(c2, "commit"),
         r(r2, "tree"),
         r(odd, "tree"),
         r(x, "blob \"f\""),
+        r(y, "blob \"o/y\""),
     ];
-    assert_eq!(replay(&receipt(&call, &honest), &call, &m), silent);
-    let wrong = [r(c2, "commit"), r(r2, "tree"), r(x, "blob \"f\"")];
-    assert_eq!(replay(&receipt(&call, &wrong), &call, &m), silent);
+    assert_eq!(
+        got.iter()
+            .map(|g| Line::Read(g.clone()).to_string())
+            .collect::<Vec<_>>(),
+        honest
+            .iter()
+            .map(|l| format!("read        {l}"))
+            .collect::<Vec<_>>()
+    );
+    let mode = Verdict::Maybe(Reason::Mode);
+    assert_eq!(replay(&receipt(&call, &honest), &call, &m), mode);
+    // the odd tree's line dropped: refuted, never a Maybe
+    let wrong = [
+        r(c2, "commit"),
+        r(r2, "tree"),
+        r(x, "blob \"f\""),
+        r(y, "blob \"o/y\""),
+    ];
+    assert_eq!(
+        replay(&receipt(&call, &wrong), &call, &m),
+        line(
+            5,
+            format!("read        {}", r(odd, "tree")),
+            format!("read        {}", r(x, "blob \"f\""))
+        )
+    );
+    // the odd tree claimed malformed: refuted at its line
+    let claimed = [
+        r(c2, "commit"),
+        r(r2, "tree"),
+        r(odd, "tree unreadable: malformed"),
+        r(x, "blob \"f\""),
+        r(y, "blob \"o/y\""),
+    ];
+    assert_eq!(
+        replay(&receipt(&call, &claimed), &call, &m),
+        line(
+            5,
+            format!("read        {}", r(odd, "tree")),
+            format!("read        {}", r(odd, "tree unreadable: malformed"))
+        )
+    );
+    // a blob line for the odd entry: refuted where the wall wrote `o/y`
+    let fetched = [
+        r(c2, "commit"),
+        r(r2, "tree"),
+        r(odd, "tree"),
+        r(x, "blob \"f\""),
+        r(x, "blob \"o/x\""),
+        r(y, "blob \"o/y\""),
+    ];
+    assert_eq!(
+        arm(&replay(&receipt(&call, &fetched), &call, &m)),
+        "True(Mismatch)"
+    );
     let mut bytes = receipt(&call, &honest);
     let at = bytes
         .windows(9)
@@ -577,6 +633,9 @@ fn the_grammar_refuses_each_hole_where_it_stands() {
     // the selection: S-b's paths, strictly increasing (G0)
     for (sel, at) in [
         ("\"b\"\nselection   \"a\"", (4, 13)),
+        // bytewise (Mara's second addendum (a)): `B` is 0x42, before `a`
+        ("\"a\"\nselection   \"B\"", (4, 13)),
+        ("\"a\"\nselection   \"a\"", (4, 13)),
         ("\"/a\"", (3, 13)),
         ("\"a//b\"", (3, 13)),
         ("\"./a\"", (3, 13)),
@@ -992,7 +1051,7 @@ fn single_path_refutations_are_located() {
     );
     // an absent directory prefix: `not-there`, nothing past the root (G3)
     let gap = call_of(c, &["q/a"]);
-    assert_eq!(reads(&gap, &m).1, None);
+    assert!(reads(&gap, &m).1.is_empty());
     assert_eq!(
         replay(&receipt(&gap, &[r(c, "commit"), r(root, "tree")]), &gap, &m),
         Verdict::Maybe(Reason::Unreplayed)
