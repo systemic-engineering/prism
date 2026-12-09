@@ -614,9 +614,10 @@ fn an_unreadable_source_is_not_unreadable() {
         },
         BUDGET,
     );
-    // A reader-Dark source whose certificate claims P and F: check 1's
-    // two `source` intervals (R3). Check 2 is still open (Q26).
-    assert_eq!(lines(&a)[0], "dissonant 2");
+    // A reader-Dark source whose certificate claims P and F and carries a
+    // model: check 1's two `source` intervals (R3), check 2's `dark-source`
+    // (Q26), and R2's `dark` and `hole` (r3::a_dark_source_with_a_model).
+    assert_eq!(lines(&a)[0], "dissonant 5");
     assert_eq!(a.exit(), 1);
 }
 

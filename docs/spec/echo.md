@@ -25,7 +25,7 @@ Echo can only give back the last words she was given, and she never speaks first
 
 | **R-receipt, replaying a `query` receipt** (prism-036) | `echo::receipt` (`Receipt::read`, `reads`, `composed`, `replay`, `Verdict`); `echo::sha256`, `echo::zlib` (echo's own store reader) | mirror `reed/ship`: the gate audit's S-f (l. 54), S-b, S-d; the attack audit's C2, C3, §21–§32; Mara's S-f addendum, R and G (identity `07572dac759`); data: `docs/spec/echo-vectors/receipt` (Seam, 55 vectors) (§12 here) |
 
-Not yet: P5 (V2, the second reading), and certificate replay's R6–R10 (§10). Check 2's `dark-source` interval, pinned in Note §6.2 on 2026-12-09 (Q26), waits for its own pair.
+Not yet: P5 (V2, the second reading), and certificate replay's R6–R10 (§10). Check 2's `dark-source` interval (Note §6.2, pinned 2026-12-09; Q26) is printed since `cea20a4` 🔴 → its 🟢.
 
 ## 2. Independence
 
@@ -426,7 +426,7 @@ Nothing rings; every cheat is "not pass". No cheat is refused *for its reason* y
 - the performance's `hole` lines the same way, `about performance`, each side the hole atom `hole(sym …)` split at the first two spaces (76a): expected when lit, none when dark (Taut V2);
 - the performance's `dark 2` atoms against `{head}` when dark, `{}` otherwise: a `dark` interval `about performance`, paired only when exactly one is claimed-only and one derived-only (§6.5 R2), else one line per surplus atom. A `dark 255` atom is R6's.
 
-When the light is open, R2 judges nothing. When the source is dark and the performance prints a model (a `result`, layers, derives or contexts), that is check 2's `dark-source`, whose left side isn't pinned (Q26), so R2 judges nothing there either. Intervals print sorted by stratum, then by line bytes (§6.2). **`dissonant <n>` counts the strata replayed so far**: R3–R9 may add lines to the same input (Q27).
+When the light is open, R2 judges nothing. When the source is dark and the certificate carries a model (a `layer`, `derive` or `context` line; a `result` alone doesn't, Q26), check 2 prints `interval source dark-source none <head> about none at none 0 by 1` beside R2's `dark` and `hole` lines. Intervals print sorted by stratum, then by line bytes (§6.2). **`dissonant <n>` counts the strata replayed so far**: R3–R9 may add lines to the same input (Q27).
 
 **What the tests hold** (`echo/tests/source.rs`, `dark2.rs`, `r2.rs`; 29 new tests, 113 in echo's binary):
 - every grammar rule broken, located; lines and offsets counting comments and blanks; typed facts kept with their types, and refused where they stop;
@@ -458,7 +458,7 @@ When the light is open, R2 judges nothing. When the source is dark and the perfo
 
 - **Q24. Typed constants in pact sources.** Since C6 `pact eval` reads typed **facts**. echo reads `sym`/`nat`/`addr`/`bytes` constants in `fact` lines only, never in `rule` terms or `query` lines, and keeps a `sym` string to printable ASCII (pact-eval §1.2's byte set). Is that the bin's surface, or do rules and queries take typed constants too, and may a `sym` string hold UTF-8 (§5.0.1 item 6)?
 - **Q25. "Can't continue" at a keyword or an overflow.** echo locates `fact not` at the byte after `not` (the name could have grown into `nota`), `rule r not requires q` at the space after `not`, and `nat 18446744073709551616` at the digit that overflows. Is that the pinned reading of J's "least byte offset at which the grammar cannot continue"?
-- **Q26. Check 2's `dark-source` bytes.** §6.2: "the performance / the source's least Dark". Which typed constant is the performance's side (its `result`, its address, `none`)? Does it print beside `dark none <head> about performance` or instead of it? Until pinned, a Dark source printed with a model is `unknown unreplayed program`. **Answered in spec text** (Note §6.2, `1deb986d`): `interval source dark-source none <addr> about none at none 0 by 1`, right the address of the performance `dark` atom the Dark-2 report's head calls for, at `@mirror/certificate`; triggered by a `layer`, `derive` or `context` line (or a roll's `settle`), **not** by `result` alone (that is the `address` interval only); printed beside the `dark` lines. echo doesn't print it yet: today `Performance::carries_model` counts `result` too and the case answers `unknown unreplayed source`. That is its own 🔴→🟢 pair, next.
+- **Q26. Check 2's `dark-source` bytes.** §6.2: "the performance / the source's least Dark". Which typed constant is the performance's side (its `result`, its address, `none`)? Does it print beside `dark none <head> about performance` or instead of it? Until pinned, a Dark source printed with a model is `unknown unreplayed program`. **Answered in spec text** (Note §6.2, `1deb986d`): `interval source dark-source none <addr> about none at none 0 by 1`, right the address of the performance `dark` atom the Dark-2 report's head calls for, at `@mirror/certificate`; triggered by a `layer`, `derive` or `context` line (or a roll's `settle`), **not** by `result` alone (that is the `address` interval only); printed beside the `dark` lines. echo doesn't print it yet: today `Performance::carries_model` counts `result` too and the case answers `unknown unreplayed source`. **Printed** since `cea20a4` 🔴 → its 🟢: `Performance::carries_model` reads `layer`, `derive` and `context` only (echo's certificate reader has no `roll 2` header or `settle` key, so a roll certificate is `unknown unreadable certificate` before check 2 can meet it), and `dark2::judge` prints the line (`r3::a_dark_source_with_a_model`).
 - **Q27. A dissonance before every stratum is replayed.** echo prints `dissonant <n>` with the intervals of the strata it has replayed (R2: `hole`, `dark`). R3–R9 may add lines for the same input, so `<n>` is a lower bound until R10, never a claim that nothing else differs. Acceptable for the overlap (S7), or should a partial dissonance say so? **Answered** (Mara, 2026-11-24): sound as a lower bound; the coverage is named by `implements spec`. Closed.
 - **Q28. A non-ground query.** Certificate §3.1 lists "a non-ground query" among the reader's checks, at column 1; pact-eval §1.2 makes a query's body a `ground-atom`, so `?x` fails the grammar where it stands, a `#` hole; and H1 has no hole type for it. echo follows the grammar (`query p(?x)` is `# L:9`). Which?
 - **Q29. Which lines carry arity.** echo counts facts and rules (heads and bodies, `not` included) for `arity p` and for a declaration's `n`, and never queries, since M4 (a) makes a query's mismatch the reader's `arity L:1`. For `D(#)`'s "used with arity ≥ 2 in a line that read", do queries count? (echo counts them there; that only widens what R2 treats as removable, so it can only make R2 answer `open`.)
@@ -500,7 +500,7 @@ interval source source <claimed> <recomputed> about none at none 0 by 1
 
 **What R3 can't tell, and says so:**
 - a reader hole beside open light: `unknown unreplayed model`;
-- check 2 (a model printed for a Dark source): its interval's bytes are open (Q26), so where check 1 agrees the answer is `unknown unreplayed source`, the stratum check 2 belongs to. Where check 1 differs, the `source` lines print and the answer is `dissonant` (Q27).
+- check 2 (a model printed for a Dark source): *(as built at R3)* its interval's bytes were open (Q26), so where check 1 agreed the answer was `unknown unreplayed source`. Since Q26's pair, the `dark-source` line prints beside check 1's (§10.4).
 
 **What the tests hold** (`echo/tests/r3.rs`, 20 tests; 133 in echo's binary):
 - **P** from Taut's 16 `NNa-program` vectors: each source noted in the vector is read by echo, every canonical line echo re-prints equals the vector's line set, each line's atom has the vector's address, and P has its digest;
@@ -530,7 +530,7 @@ interval source source <claimed> <recomputed> about none at none 0 by 1
 - **Beyond the tune's listed kinds:** echo prints `source` on 4 fixtures whose cheat is elsewhere (`ct-a5`, `ct-a12`, `e1-false-budget-clear`, `e1-false-budget-opaque`). Each is hand-written with `program none` / `facts none` for a source that calls for P and F. §3.2 makes that a check 1 failure; the `expect` lists don't say whether the tune prints it (Q35). No fixture the tune rings is dissonant in echo.
 - **Byte for byte, where mirror's data pins the bytes:** ct-a4's `source` line is not pinned by any vector (the fixture records no interval lines); its two addresses are pinned by the fixture (claimed) and 20b (recomputed), and the line's format by §6.2 and the `verdict`-stratum lines 76/76a match. The interval lines R3 checks byte for byte against vectors are 45's text and atom, 68's `stray` text and atom, 76 and 76a (R2's), and 68's `heard` line: **5 lines and 3 atoms**, all exact. P, F and the header match **49 of 49** vector digests (16 + 16 + 17).
 
-**What R3 does not do, on purpose:** judge `result` (the model is R4's, the certificate's address R8's); decide the header where it turns on the run; judge check 2's own interval (Q26); 46a's rename (`distance` at `@song/distance`) is a digest P2 already reproduces from its preimage, and no R3 interval uses it.
+**What R3 does not do, on purpose:** judge `result` (the model is R4's, the certificate's address R8's); decide the header where it turns on the run; judge check 2's own interval (Q26, since printed); 46a's rename (`distance` at `@song/distance`) is a digest P2 already reproduces from its preimage, and no R3 interval uses it.
 
 ### 10.7 Questions R3 adds for Mara
 
@@ -678,7 +678,7 @@ Atoms are addressed at `@pact/fact` root. A derivation is named by its **Note** 
 
 **Adjusted inside the green:** the red asked check 6 to re-run γ on each claimed predecessor (ct-a1: one line). That runs γ on claims and charges the budget for them, so the green holds the claims against echo's own sequence instead (Q49), and the red's two expectations moved with it. The witness's PARITY digests were re-pinned from R5's binary: every `implements` line moved.
 
-**What R5 does not do, on purpose:** judge W's budgets (`under`/`over` Ticks, Rounds: R7, and Note §6.5 R5's `unknown budget <run> <unit>`); check 2's `dark-source` line (Q26, pinned since `1deb986d`; its own pair); the verdict, the record and the declarations under W (R6).
+**What R5 does not do, on purpose:** judge W's budgets (`under`/`over` Ticks, Rounds: R7, and Note §6.5 R5's `unknown budget <run> <unit>`); the verdict, the record and the declarations under W (R6).
 
 ### 10.11 Questions R5 adds for Mara
 
@@ -716,7 +716,7 @@ Atoms are addressed at `@pact/fact` root. A derivation is named by its **Note** 
 - `agreed`: its checks ran and found nothing;
 - `dissonant <n>`: its checks printed `<n>` interval lines (of the verdict's list);
 - `waits`: its checks turn on a later stratum, or it has nothing to judge until one runs (R2's light that needs a run; R3's header that turns on that light; R4 on a Dark, unlit or W source, or a performance with W, budget or `dark 2` lines);
-- `open`: its check's bytes are open in the spec (R2's check 2, Q26; R4's Q40–Q42); `dissonant <n> open` when R4 printed lines and also met an open case.
+- `open`: its check's bytes are open in the spec (R4's Q40–Q42; R2's check 2 was, until Q26's pair); `dissonant <n> open` when R4 printed lines and also met an open case.
 
 **Coverage.** echo vouches for a byte only if a stratum it replayed read it and decided:
 - `covered input <input> <addr>`: an input echo read whole (the source by R2; the certificate and the record by R1's readers), by its `heard` address;

@@ -522,22 +522,37 @@ fn claimed_dark(d: &Dark) -> Option<Atom> {
 }
 
 /// Judge the performance and the record against the report: check 10,
-/// composed (Note §6.4), under the hole (H4, H5, H7). `None` where R2
-/// can't tell; otherwise every interval R2 owns, sorted (none: R2 agrees).
+/// composed (Note §6.4), under the hole (H4, H5, H7), and check 2 (Note
+/// §6.2, "Check 2, `dark-source`"). `None` where R2 can't tell; otherwise
+/// every interval R2 owns, sorted (none: R2 agrees).
 pub fn judge(
     report: &Report,
     performance: &Performance,
     record: &RecordLines,
 ) -> Option<Vec<Interval>> {
-    match report.light {
-        Light::Open => return None,
-        // Check 2: a model printed for a Dark source. Its interval's bytes
-        // are open (docs/spec/echo.md Q26).
-        Light::Dark if performance.carries_model() => return None,
-        _ => {}
+    if report.light == Light::Open {
+        return None;
     }
     let expected: Vec<String> = report.holes.iter().map(Hole::text).collect();
     let mut out = Vec::new();
+
+    // Check 2: a total-dark source whose certificate carries a model.
+    // `none` / the address of the `dark` atom the report's head calls for,
+    // at `@mirror/certificate`, beside the `dark` lines.
+    if report.light == Light::Dark && performance.carries_model() {
+        if let Some(head) = report.head() {
+            out.push(Interval {
+                stratum: "source",
+                kind: "dark-source",
+                left: Side::None,
+                right: Side::Addr(address::atom(&Tau::mirror_certificate(), &head)),
+                about: "none",
+                run: "none",
+                tick: 0,
+                distance: 1,
+            });
+        }
+    }
 
     // The record's `hole` lines, by hole text (the value before its first
     // ` #`; the said text is never compared).

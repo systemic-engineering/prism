@@ -62,10 +62,6 @@ pub const STRATA: [&str; 8] = [
 /// the front.
 pub const REPLAYED: usize = 4;
 
-/// `source`'s place in [`STRATA`]: check 2, whose interval bytes are open
-/// (docs/spec/echo.md Q26), is still the source stratum's.
-const SOURCE: usize = 0;
-
 /// echo's four inputs, in the order every list of them is printed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Input {
@@ -231,7 +227,7 @@ pub enum Undecided {
     /// Its checks turn on a later stratum, or it has nothing to judge
     /// until one runs.
     Waits,
-    /// Its check's bytes are open in the spec (Q26, Q40–Q42).
+    /// Its check's bytes are open in the spec (Q40–Q42).
     Open,
 }
 
@@ -362,12 +358,6 @@ fn judge(inputs: &Inputs<'_>, budget: u64, trace: &mut Trace) -> Verdict {
             let n = found.len();
             intervals.extend(found);
             outcome(n, None)
-        }
-        // Check 2, a model printed for a Dark source: the source stratum's
-        // own check, whose bytes are open (Q26).
-        None if report.light == dark2::Light::Dark => {
-            wait(SOURCE);
-            outcome(0, Some(Undecided::Open))
         }
         // Light R2 can't tell without a run.
         None => {

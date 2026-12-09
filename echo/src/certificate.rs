@@ -131,12 +131,13 @@ pub struct Performance {
 }
 
 impl Performance {
-    /// Whether the performance prints a model: a `result`, a layer, a
-    /// derivation or a context. A Dark source's performance prints none
-    /// (check 2).
+    /// Whether the performance carries a model: a `layer`, `derive` or
+    /// `context` line (certificate §3.2 items 2–4). A `result` alone
+    /// doesn't: for a Dark source it is the `address` interval only (Note
+    /// §6.2, "Check 2, `dark-source`", mirror `1deb986d`). A Dark source's
+    /// performance carries none (check 2).
     pub fn carries_model(&self) -> bool {
-        self.header.result.is_some()
-            || !self.layers.is_empty()
+        !self.layers.is_empty()
             || !self.derives.is_empty()
             || !self.contexts.is_empty()
     }
