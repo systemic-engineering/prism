@@ -71,6 +71,11 @@ pub enum Reason {
     Uncovered,
     /// `unknown shadow under W`.
     Shadow,
+    /// `unknown budget <run> <unit>` (Note §6.5 R5).
+    UnjudgedBudget {
+        run: &'static str,
+        unit: &'static str,
+    },
 }
 
 /// The witness's answer: {accept, refuse, not now}.
@@ -104,6 +109,7 @@ impl Response {
                     Reason::Unreplayed(stratum) => format!("unreplayed {stratum}"),
                     Reason::Uncovered => String::from("uncovered"),
                     Reason::Shadow => String::from("shadow under W"),
+                    Reason::UnjudgedBudget { run, unit } => format!("budget {run} {unit}"),
                 };
                 format!("not now {why}")
             }
@@ -126,6 +132,7 @@ pub fn respond(verdict: &Verdict, covered: bool) -> Response {
         }),
         Verdict::Unreplayed(stratum) => Response::NotNow(Reason::Unreplayed(stratum)),
         Verdict::Shadow => Response::NotNow(Reason::Shadow),
+        Verdict::Budget { run, unit } => Response::NotNow(Reason::UnjudgedBudget { run, unit }),
     }
 }
 

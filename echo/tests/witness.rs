@@ -366,7 +366,7 @@ fn the_witness_never_enters_the_certificate_address() {
 #[test]
 fn respond_maps_every_verdict() {
     let at = Position { line: 3, column: 4 };
-    let cases: [(Verdict, bool, Response, &str); 9] = [
+    let cases: [(Verdict, bool, Response, &str); 10] = [
         (Verdict::Rings, true, Response::Accept, "accept"),
         (
             Verdict::Rings,
@@ -421,6 +421,18 @@ fn respond_maps_every_verdict() {
             true,
             Response::NotNow(Reason::Shadow),
             "not now shadow under W",
+        ),
+        (
+            Verdict::Budget {
+                run: "under",
+                unit: "ticks",
+            },
+            true,
+            Response::NotNow(Reason::UnjudgedBudget {
+                run: "under",
+                unit: "ticks",
+            }),
+            "not now budget under ticks",
         ),
     ];
     for (verdict, covered, want, text) in cases {

@@ -23,6 +23,7 @@ use echo::address::{self, Address, Tau};
 use echo::certificate;
 use echo::dark2;
 use echo::interval::{self, Interval, Side};
+use echo::model::{self, Meter};
 use echo::program::{self, Expected};
 use echo::replay::{self, Answer, Inputs, Verdict, BUDGET};
 use echo::source::{self, Literal, Pattern, Record, Term};
@@ -637,8 +638,7 @@ fn dark_headers_are_judged() {
 /// A source with a reader fault and light R2 can't tell: whether its
 /// header is `none` turns on the run. R4 decides it where the run alone
 /// can: W beside a hole that adds, whose positive core has no certain
-/// paradox, is `unknown`, so `none` (the claimed P and F are two `source`
-/// lines). A positive source with no certain paradox still turns on the
+/// paradox, is `unknown`, so `none`. A positive source with no certain paradox still turns on the
 /// light, so check 1 waits, whatever the claim; R6 judges the record
 /// against the light it derives (v01's record isn't this source's: only
 /// `verdict`-stratum lines).
@@ -655,20 +655,15 @@ fn check_1_waits_for_the_light_it_needs() {
     assert!(intervals(&a)
         .iter()
         .all(|i| i.starts_with("interval verdict ")));
-    let a = run(&t(
-        b"fact p(a)\nrule r q(?x) requires p(?x), not s(?x)\nfact X\n",
-    ));
-    let header = certificate::read(&v01.certificate).expect("reads").header;
-    let mut want = vec![
-        source_line(&hex(&header.program.expect("P")), "none"),
-        source_line(&hex(&header.facts.expect("F")), "none"),
-    ];
-    want.sort();
-    let upstream: Vec<String> = intervals(&a)
-        .into_iter()
-        .filter(|i| !i.starts_with("interval verdict "))
-        .collect();
-    assert_eq!(upstream, want);
+    // W beside a hole that adds: R4 decides the header (`none`, `unknown`),
+    // but the answer is `unknown shadow under W`, decided before anything
+    // is judged (Q53), so check 1's lines don't print.
+    let w = b"fact p(a)\nrule r q(?x) requires p(?x), not s(?x)\nfact X\n";
+    let src = source::read(w);
+    let r4 = model::replay(&src, &dark2::report(&src), &mut Meter::new(BUDGET)).expect("budget");
+    let header = r4.header.expect("decided");
+    assert_eq!((header.program, header.facts), (None, None));
+    assert_eq!(run(&t(w)).verdict, Verdict::Shadow);
 }
 
 /// A Dark source printed with a model: check 1 judges its header, and

@@ -554,9 +554,8 @@ fn dark_atoms_pair_only_one_for_one() {
 
 /// Where R2 can't tell, it doesn't: W with a hole that adds (R5's
 /// `unknown shadow under W`); light it can't decide without a run. R2
-/// judges neither record. The W one's header R4 decides from its positive
-/// core (no certain paradox: `unknown`, so `none`, and v01's claimed P and
-/// F are two `source` lines); the other's header waits for the light
+/// judges neither record. The W one is `unknown shadow under W` before
+/// anything is judged (Q53); the other's header waits for the light
 /// (`r3::check_1_waits_for_the_light_it_needs`), which R6 decides from the
 /// run: `e(a, b)` is in D(#), so no light at all, `unknown` (H3), and the
 /// bogus record's `clear` and its missing `basis unread 2` are R6's two
@@ -571,13 +570,12 @@ fn what_r2_cannot_tell_is_left_to_the_next_stratum() {
         certificate: v01.certificate.clone(),
         record: bogus.to_vec(),
     };
+    // W beside a hole that adds: `unknown shadow under W` before anything
+    // is judged (Q53, Note §6.3 at mirror `928de53c`).
     let a = run(&t(
         b"fact p(a)\nrule r q(?x) requires p(?x), not s(?x)\nfact X\n",
     ));
-    assert_eq!(lines(&a)[0], "dissonant 2");
-    assert!(intervals(&a)
-        .iter()
-        .all(|i| i.starts_with("interval source source ")));
+    assert_eq!(a.verdict, Verdict::Shadow);
     let a = run(&t(b"fact e(a, b)\nfact X\n"));
     assert_eq!(lines(&a)[0], "dissonant 2");
     assert_eq!(

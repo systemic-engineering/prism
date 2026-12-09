@@ -121,6 +121,12 @@ pub enum Verdict {
     /// paradox; the forced contexts have no pinned form (Note §6.3, §6.7
     /// H1, C3), so no checker has a step to take.
     Shadow,
+    /// `unknown budget <run> <unit>`: a budget claim no checker judges yet
+    /// (Note §6.5 R5): anything but `tick … ticks` on a positive source.
+    Budget {
+        run: &'static str,
+        unit: &'static str,
+    },
 }
 
 /// echo's answer: the verdict and what it heard.
@@ -147,7 +153,8 @@ impl Answer {
             Verdict::Io(_)
             | Verdict::Unreadable { .. }
             | Verdict::Unreplayed(_)
-            | Verdict::Shadow => 2,
+            | Verdict::Shadow
+            | Verdict::Budget { .. } => 2,
         }
     }
 
@@ -172,6 +179,7 @@ impl Answer {
             }
             Verdict::Unreplayed(stratum) => format!("unknown unreplayed {stratum}"),
             Verdict::Shadow => String::from("unknown shadow under W"),
+            Verdict::Budget { run, unit } => format!("unknown budget {run} {unit}"),
         };
         out.push_str("\nheard");
         let inputs = [
@@ -351,13 +359,30 @@ fn judge(inputs: &Inputs<'_>, budget: u64, trace: &mut Trace) -> Verdict {
     };
     // R6: the verdict, the record and the `dark 255` atoms, derived from
     // the source alone, in the same pass and within the same budget.
-    let r6 = if r4.shadow {
-        None
-    } else {
-        match verdict::derive(&source, &report, &r4, &mut meter) {
-            Ok(d) => d,
-            Err(_) => return Verdict::Uncertain { budget },
-        }
+    // Exactly one `unknown` line, decided before anything is judged (Note
+    // §6.3 at mirror `928de53c`; Q53): after `io` and `unreadable`, `shadow
+    // under W` from the source, then `budget` from the certificate's
+    // `erasure` line (§6.5 R5: only `tick … ticks` on a positive source is
+    // judged).
+    if r4.shadow {
+        return Verdict::Shadow;
+    }
+    if let Some(e) = performance
+        .erasures
+        .iter()
+        .find(|e| e.rounds || e.run != certificate::Run::Tick || !r4.positive)
+    {
+        return Verdict::Budget {
+            run: match e.run {
+                certificate::Run::Tick => "tick",
+                certificate::Run::Under => "under",
+                certificate::Run::Over => "over",
+            },
+            unit: if e.rounds { "rounds" } else { "ticks" },
+        };
+    }
+    let Ok(r6) = verdict::derive(&source, &report, &r4, &mut meter) else {
+        return Verdict::Uncertain { budget };
     };
     let mut intervals = Vec::new();
     // The first stratum some check couldn't replay, in [`STRATA`]'s order.
@@ -463,9 +488,6 @@ fn judge(inputs: &Inputs<'_>, budget: u64, trace: &mut Trace) -> Verdict {
         // One list across strata: by stratum, then by bytes (Note §6.2).
         interval::sort(&mut intervals);
         return Verdict::Dissonant(intervals);
-    }
-    if r4.shadow {
-        return Verdict::Shadow;
     }
     conclude(&STRATA[waiting.unwrap_or(REPLAYED)..])
 }
