@@ -1,0 +1,10 @@
+cut         4dd20e0f00e7b4958535af4755f10eab32820e8460e3a23a12ec10c58d017286
+question    f28db25ee0c7487a4c4583e7b6e80eb56ecf82446d7d0b4407654f843b53a4c3
+read        4dd20e0f00e7b4958535af4755f10eab32820e8460e3a23a12ec10c58d017286 commit
+read        284446d4f8f1fdfb7790bdc26a08ab55bf600d8f855adbe6c6d83f796554f055 tree
+read        1acea3410145d93a184bfc592f024c053a2e701772aa366d273a2049256d743b blob "a.pact-text"
+selection   "a.pact-text"
+selection   "d/x.pact-text"
+selection   "odd.pact-text"
+scope       3
+record      b9f9775027cfbe5857d5f0e43f33cf9c6329ee85d842f30cd61855260490070a

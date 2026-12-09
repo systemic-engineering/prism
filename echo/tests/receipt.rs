@@ -165,11 +165,14 @@ fn answer(v: &Path) -> Verdict {
 /// Every vector: echo's verdict is its `expect` (a `False`'s hole is pinned
 /// in `every_non_canonical_receipt_is_false_at_its_hole`). Since R6 prints
 /// P, none is pending: the 22 that waited on `record` (m01–m12, x07,
-/// g02–g09) are compared like the rest. MEASURED counts per verdict.
+/// g02–g09) are compared like the rest. MEASURED counts per verdict. 58
+/// since Seam's `7ff4964` (m09-spec-1, -2: §6.5 R2's records; m09-1, -2
+/// now the binary's refuted record, `True(Mismatch)` at line 8) and Taut's
+/// `e80d332` (g09-fixed, the fixed wall's receipt).
 #[test]
 fn every_vector_answers_its_expect() {
     let all = vectors();
-    assert_eq!(all.len(), 55);
+    assert_eq!(all.len(), 58);
     let index = fs::read_to_string(dir().join("INDEX")).expect("INDEX");
     let listed: Vec<&str> = index.lines().map(|l| fields(l)[0].0).collect();
     let mut names: Vec<&str> = all.iter().map(|p| name(p)).collect();
@@ -189,14 +192,14 @@ fn every_vector_answers_its_expect() {
             _ => assert_eq!(got, want, "{n}"),
         }
     }
-    eprintln!("R-receipt, MEASURED: {counts:?}; 55 against expect");
+    eprintln!("R-receipt, MEASURED: {counts:?}; 58 against expect");
     assert_eq!(
         counts.into_iter().collect::<Vec<_>>(),
         vec![
             ("False", 16),
             ("Maybe", 3),
-            ("True(Match)", 21),
-            ("True(Mismatch)", 15)
+            ("True(Match)", 22),
+            ("True(Mismatch)", 17)
         ]
     );
     // g09-binary is mirror's binary, which fetches the odd tree and blob:
@@ -512,7 +515,7 @@ fn every_receipt_that_reads_prints_back_byte_for_byte() {
             n += 1;
         }
     }
-    assert_eq!(n, 39);
+    assert_eq!(n, 42);
 }
 
 fn hole(line: usize, column: usize, what: Unfit) -> Hole {
