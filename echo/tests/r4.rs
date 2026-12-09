@@ -493,13 +493,30 @@ fn structure(kind: &str, left: &str, right: &str, tick: u64, by: u64) -> String 
     format!("interval structure {kind} {left} {right} about none at tick {tick} by {by}")
 }
 
-fn note(head: &str, line: &str, premises: &[&str]) -> String {
-    let ps: Vec<Atom> = premises.iter().map(|p| atom(p)).collect();
-    hex(&model::note(&atom(head), line, &ps))
+/// The `derive` atom a `derive` line prints (certificate §3.1:
+/// `derive(addr head, sym rule-id, addr p₁, …)`, the positive premises in
+/// body order, at `@mirror/certificate`; head and premises at the store's
+/// τ): what `missing` and `extra` name (Note §6.2 at mirror `928de53c`;
+/// Q50, Q41).
+fn derive_atom(head: &str, rule: &str, premises: &[&str]) -> String {
+    let fact = Tau::pact_fact();
+    let mut args = vec![
+        Value::Addr(address::atom(&fact, &atom(head))),
+        Value::Sym(rule.into()),
+    ];
+    args.extend(
+        premises
+            .iter()
+            .map(|p| Value::Addr(address::atom(&fact, &atom(p)))),
+    );
+    hex(&address::atom(
+        &Tau::mirror_certificate(),
+        &Atom {
+            pred: "derive".into(),
+            args,
+        },
+    ))
 }
-
-const BASE: &str = "rule path-base path(?x, ?y) requires edge(?x, ?y)";
-const STEP: &str = "rule path-step path(?x, ?z) requires path(?x, ?y), edge(?y, ?z)";
 
 /// The cheats whose cheat lives in the model, its depths or its
 /// derivations, refused for their own reason, line by line.
@@ -512,7 +529,7 @@ fn the_structure_cheats() {
         [structure(
             "missing",
             "none",
-            &note("d", "rule cd d requires c", &["c"]),
+            &derive_atom("d", "cd", &["c"]),
             2,
             1
         )]
@@ -544,7 +561,7 @@ fn the_structure_cheats() {
             structure(
                 "missing",
                 "none",
-                &note("path(a, d)", STEP, &["path(a, c)", "edge(c, d)"]),
+                &derive_atom("path(a, d)", "path-step", &["path(a, c)", "edge(c, d)"]),
                 3,
                 1
             ),
@@ -775,17 +792,17 @@ fn an_extra_derivation_is_refused() {
     let cases = [
         (
             "derive       path(b, c) by path-step from path(b, b) & edge(b, c)",
-            note("path(b, c)", STEP, &["path(b, b)", "edge(b, c)"]),
+            derive_atom("path(b, c)", "path-step", &["path(b, b)", "edge(b, c)"]),
             1,
         ),
         (
             "derive       path(a, d) by path-base from edge(a, d)",
-            note("path(a, d)", BASE, &["edge(a, d)"]),
+            derive_atom("path(a, d)", "path-base", &["edge(a, d)"]),
             3,
         ),
         (
             "derive       path(a, b) by path-base from edge(a, b)",
-            note("path(a, b)", BASE, &["edge(a, b)"]),
+            derive_atom("path(a, b)", "path-base", &["edge(a, b)"]),
             1,
         ),
     ];
@@ -836,14 +853,31 @@ fn depth_by_distance_and_an_unlayered_fact() {
 
 /// What R4 can't print bytes for stays unreplayed, never accepted: a
 /// layer line repeated (Q42), a derivation of an atom neither in the model
-/// nor layered (Q40), a rule id the source doesn't have (Q41).
+/// nor layered (Q40). A rule id the source doesn't have (Q41) is printable
+/// since Q50: its `derive` atom is `extra`.
 #[test]
 fn what_r4_cannot_print_stays_unreplayed() {
     let f = fixture("pos-v01");
+    let mut c = f.certificate.clone();
+    c.extend_from_slice(b"derive       path(a, b) by nowhere from edge(a, b)\n");
+    let a = run(&Triple {
+        source: f.source.clone(),
+        certificate: c,
+        record: f.record.clone(),
+    });
+    assert_eq!(
+        lines(&a)[3..],
+        [structure(
+            "extra",
+            &derive_atom("path(a, b)", "nowhere", &["edge(a, b)"]),
+            "none",
+            1,
+            1
+        )]
+    );
     for line in [
         "layer        0 edge(a, b)",
         "derive       path(d, a) by path-base from edge(d, a)",
-        "derive       path(a, b) by nowhere from edge(a, b)",
     ] {
         let mut c = f.certificate.clone();
         c.extend_from_slice(line.as_bytes());

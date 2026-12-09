@@ -332,10 +332,29 @@ fn context(left: &str, right: &str, index: u64) -> String {
     format!("interval structure context {left} {right} about none at none {index} by 1")
 }
 
-fn note(head: &str, line: &str, negs: &[&str], premises: &[&str]) -> String {
-    let ns: Vec<Atom> = negs.iter().map(|p| atom(p)).collect();
-    let ps: Vec<Atom> = premises.iter().map(|p| atom(p)).collect();
-    hex(&model::note_with(&atom(head), line, &ns, &ps))
+/// The `derive` atom a `derive` line prints (certificate §3.1:
+/// `derive(addr head, sym rule-id, addr p₁, …)`, the positive premises in
+/// body order, at `@mirror/certificate`; head and premises at the store's
+/// τ): what `missing` and `extra` name (Note §6.2 at mirror `928de53c`;
+/// Q50, Q41).
+fn derive_atom(head: &str, rule: &str, premises: &[&str]) -> String {
+    let fact = Tau::pact_fact();
+    let mut args = vec![
+        Value::Addr(address::atom(&fact, &atom(head))),
+        Value::Sym(rule.into()),
+    ];
+    args.extend(
+        premises
+            .iter()
+            .map(|p| Value::Addr(address::atom(&fact, &atom(p)))),
+    );
+    hex(&address::atom(
+        &Tau::mirror_certificate(),
+        &Atom {
+            pred: "derive".into(),
+            args,
+        },
+    ))
 }
 
 /// CT-A1 (Seam's checker audit case 1): a stable model `{q, r}` with a
@@ -357,27 +376,9 @@ fn ct_a1_is_refused_for_its_context() {
         structure("stray", &fact_addr("q"), "none", "under", 1),
         structure("unlayered", "none", &fact_addr("p"), "over", 1),
         structure("unlayered", "none", &fact_addr("t"), "over", 2),
-        structure(
-            "missing",
-            "none",
-            &note("p", "rule p p requires not q", &["q"], &[]),
-            "over",
-            1,
-        ),
-        structure(
-            "missing",
-            "none",
-            &note("q", "rule q q requires not p", &["p"], &[]),
-            "over",
-            1,
-        ),
-        structure(
-            "missing",
-            "none",
-            &note("t", "rule t t requires p", &[], &["p"]),
-            "over",
-            2,
-        ),
+        structure("missing", "none", &derive_atom("p", "p", &[]), "over", 1),
+        structure("missing", "none", &derive_atom("q", "q", &[]), "over", 1),
+        structure("missing", "none", &derive_atom("t", "t", &["p"]), "over", 2),
     ];
     want.sort();
     // R5's ten lines; R6 adds its record's (a stable model claimed as the
@@ -635,9 +636,8 @@ fn the_fixture_table() {
 
 /// What R5 can't print bytes for, and says so (`unknown unreplayed
 /// verdict`, never accepted): a context index claimed twice, or an atom
-/// twice in one context (a repeat in a set, §3.2; Q42); a W `derive` line
-/// that is no instance of its rule, whose Note has no `negs` (Q50); a
-/// positive-mode `layer` line in a W performance (Q51).
+/// twice in one context (a repeat in a set, §3.2; Q42); a positive-mode
+/// `layer` line in a W performance (Q51).
 #[test]
 fn what_r5_cannot_print_stays_unreplayed() {
     for (drop, add) in [
@@ -646,11 +646,28 @@ fn what_r5_cannot_print_stays_unreplayed() {
             &["context      under 2"],
             &["context      under 2 = [r & r]"],
         ),
-        (&[], &["derive       over p by q"]),
-        (&[], &["derive       over p by p from q"]),
         (&[], &["layer        1 r"]),
     ] {
         let a = run(&edited("pos-v04", drop, add));
         assert_eq!(lines(&a)[0], NEXT, "{add:?}");
+    }
+    // A W `derive` line that is no instance of its rule names its `derive`
+    // atom (Note §6.2 at `928de53c`; Q50): `extra`, at the head's over-tick.
+    for (add, rule, premises) in [
+        ("derive       over p by q", "q", &[][..]),
+        ("derive       over p by p from q", "p", &["q"][..]),
+    ] {
+        let a = run(&edited("pos-v04", &[], &[add]));
+        assert_eq!(
+            lines(&a)[3..],
+            [structure(
+                "extra",
+                &derive_atom("p", rule, premises),
+                "none",
+                "over",
+                1
+            )],
+            "{add}"
+        );
     }
 }
