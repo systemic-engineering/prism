@@ -93,32 +93,50 @@ pub struct Derived {
     undefined_atoms: BTreeSet<Atom>,
 }
 
-/// An atom in the record's surface form (certificate §3.2: "pact has only
-/// `sym`"; Note §6.5 R2's canonical atom form): `p`, or `p(a, b)`, every
-/// `sym` bare. `None` for any other constant: its record text isn't pinned
-/// (docs/spec/echo.md Q61).
-pub fn surface(a: &Atom) -> Option<String> {
+/// Whether `s` reads back as a bare pact name: lowercase first, then
+/// lowercase, digits and `_`, and not a keyword (`not`, `requires`; the
+/// reader's `plain`, docs/spec/echo.md §10.4).
+fn bare(s: &str) -> bool {
+    let mut b = s.bytes();
+    b.next().is_some_and(|c| c.is_ascii_lowercase())
+        && b.all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'_')
+        && s != "not"
+        && s != "requires"
+}
+
+/// An argument in the spelling pact reads back (Note §6.5 R2 at mirror
+/// 7f720973; fixpoint §5.0.1 item 6, narrowed; Q61): a `sym` that reads as
+/// a bare name prints bare, any other `sym "…"` (`\"`, `\\` escaped); `nat
+/// N`, `addr <hex>` and `bytes "<hex>"` always print typed.
+pub fn spell(v: &Value) -> String {
+    match v {
+        Value::Sym(s) if bare(s) => s.clone(),
+        other => format!("{other}"),
+    }
+}
+
+/// An atom in the record's canonical form (Note §6.5 R2): `p`, or `p(a,
+/// b)`, each argument [`spell`]ed, so every line reads back to the one
+/// atom it names (W4).
+pub fn surface(a: &Atom) -> String {
     let mut out = a.pred.clone();
     if a.args.is_empty() {
-        return Some(out);
+        return out;
     }
     out.push('(');
     for (i, v) in a.args.iter().enumerate() {
         if i > 0 {
             out.push_str(", ");
         }
-        match v {
-            Value::Sym(s) => out.push_str(s),
-            _ => return None,
-        }
+        out.push_str(&spell(v));
     }
     out.push(')');
-    Some(out)
+    out
 }
 
-fn texts<'a>(atoms: impl Iterator<Item = &'a Atom>) -> Option<Vec<String>> {
-    let set: BTreeSet<String> = atoms.map(surface).collect::<Option<_>>()?;
-    Some(set.into_iter().collect())
+fn texts<'a>(atoms: impl Iterator<Item = &'a Atom>) -> Vec<String> {
+    let set: BTreeSet<String> = atoms.map(surface).collect();
+    set.into_iter().collect()
 }
 
 /// `q` joins when a rule with head `q` has a body literal, positive or
@@ -217,13 +235,6 @@ fn violated<'a>(d: &Decl, stable: &'a BTreeSet<Atom>) -> BTreeMap<Vec<&'a Value>
     groups
 }
 
-fn value_text(v: &Value) -> Option<&str> {
-    match v {
-        Value::Sym(s) => Some(s),
-        _ => None,
-    }
-}
-
 /// The total-dark record (H3 `unknown`, H4): no counts, no atom lines.
 fn unknown(report: &Report) -> Derived {
     Derived {
@@ -249,9 +260,8 @@ fn unknown(report: &Report) -> Derived {
 /// Derive the verdict, the record and the `dark 255` atoms of `source`.
 /// `Ok(None)` where echo has no method yet (docs/spec/echo.md §10.12): W
 /// beside a removable atom (H2's forced W run), W beside a hole that adds
-/// (R5's `unknown shadow under W`, or H3 v3.3's reduced paradox form), a
-/// constant other than `sym` in a printed atom (Q61). The forced run is
-/// charged to `meter`.
+/// (R5's `unknown shadow under W`, or H3 v3.3's reduced paradox form). The
+/// forced run is charged to `meter`.
 pub fn derive<'a>(
     source: &'a Source,
     report: &Report,
@@ -361,14 +371,13 @@ pub fn derive<'a>(
         shaped_by.insert(decl.line.clone());
         let mut members: BTreeSet<Address> = BTreeSet::new();
         for (key, atoms) in &groups {
-            let key: Option<Vec<&str>> = key.iter().map(|v| value_text(v)).collect();
-            let values: Option<BTreeSet<&str>> = atoms
+            // Keys and values in R2's spelling (Q61); the hub the least
+            // value by that text's bytes.
+            let key: Vec<String> = key.iter().map(|v| spell(v)).collect();
+            let values: BTreeSet<String> = atoms
                 .iter()
-                .map(|a| value_text(&a.args[decl.value]))
+                .map(|a| spell(&a.args[decl.value]))
                 .collect();
-            let (Some(key), Some(values)) = (key, values) else {
-                return Ok(None);
-            };
             let mut values = values.into_iter();
             let hub = values.next().unwrap_or_default();
             for other in values {
@@ -473,13 +482,11 @@ pub fn derive<'a>(
         .iter()
         .filter(|x| intensional.contains(x.pred.as_str()))
         .collect();
-    let (Some(true_texts), Some(undefined), Some(falses)) = (
+    let (true_texts, undefined, falses) = (
         texts(trues.iter().copied()),
         texts(undef.iter()),
         texts(falses.into_iter()),
-    ) else {
-        return Ok(None);
-    };
+    );
     // H7's shadow (Q60, mirror 2650790f): R⁺, R⁻, and every predicate a
     // paradox declares (H2's shadow, v3.1.1).
     let mut reach = plus;
@@ -625,9 +632,7 @@ fn canonical(key: &str, value: &[u8]) -> String {
         "true" if v.strip_prefix(">= ").and_then(count).is_some() => {
             format!(">= {}", v.strip_prefix(">= ").and_then(count).unwrap_or(0))
         }
-        "true" | "undefined" | "false" => atom(v)
-            .and_then(|a| surface(&a))
-            .unwrap_or_else(|| v.into()),
+        "true" | "undefined" | "false" => atom(v).map_or_else(|| v.into(), |a| surface(&a)),
         _ => v.into(),
     };
     format!("{key} {value}")

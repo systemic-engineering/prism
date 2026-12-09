@@ -161,7 +161,7 @@ pub const PARITY: [(&str, &str); 38] = [
     ),
     (
         "typed-corpus-unheard",
-        "638a5865a685bad07dc923261070f75455b8cd0b91d994a2742e5df138d1793f",
+        "7f29c2f727798a6ddc774aad260962f6d3fc12a617f3ff859dd1740b22505a4b",
     ),
 ];
 
@@ -316,6 +316,6 @@ pub const WITNESS: [(&str, &str); 38] = [
     ),
     (
         "typed-corpus-unheard",
-        "218a100600bad65494efa78fe5c24c361e9353622ad6619bf6bcab99e421e404",
+        "37990c76d9b40ae9454006291b2affef61a8982017136c7abdff6c06d246fad5",
     ),
 ];
