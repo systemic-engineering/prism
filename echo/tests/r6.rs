@@ -645,7 +645,10 @@ fn findings_are_spelled_too() {
 /// lacks `x` and `y` would be light. `y3` needs `not x3`, `x3` the false
 /// `r(c, v)`, which `not z` derives once `z`'s only derivation (by `r(a,
 /// t)`) is forced out: with every removable atom allowed, the over-run has
-/// `x3` and `y3` would not be light. Only `y3` is.
+/// `x3` and `y3` would not be light. `w` is true by `not r(d, e)`, an
+/// atom no run has, but removable, so no under-run lets that `not` hold:
+/// `w` isn't light (a mutant that lets it hold survived without it). Only
+/// `y3` is.
 #[test]
 fn w_forced_run() {
     let p = verdict::record_text(
@@ -669,11 +672,12 @@ rule z1 z requires r(a, t)
 rule r3 r(c, v) requires not z
 rule x3 x3 requires r(c, v)
 rule y3 y3 requires not x3
+rule w1 w requires not r(d, e)
 functional r(1) -> 2
 ";
     let p = verdict::record_text(src.as_bytes(), "s").expect("derives");
     assert_eq!(
         p,
-        "verdict     uncertain\nfile        \"s\"\nshaped_by   none\ntrue        >= 1\nundefined   4\nfindings    0\n\ntrue        y3\nundefined   m\nundefined   n\nundefined   r(b, u)\nundefined   x\nshadow      r\nshadow      x\nshadow      x3\nshadow      y\nshadow      y3\nshadow      z\n"
+        "verdict     uncertain\nfile        \"s\"\nshaped_by   none\ntrue        >= 1\nundefined   4\nfindings    0\n\ntrue        y3\nundefined   m\nundefined   n\nundefined   r(b, u)\nundefined   x\nshadow      r\nshadow      w\nshadow      x\nshadow      x3\nshadow      y\nshadow      y3\nshadow      z\n"
     );
 }
