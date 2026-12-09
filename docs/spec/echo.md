@@ -750,7 +750,7 @@ Every line ends in LF; the exit is the verdict's (§10.1), unchanged.
 | `Maybe(absent <addr>)` | echo's store lacks an object the receipt read whole |
 | `Maybe(store-local <addr>)` | `missing` or `re-hash` on an object echo holds whole, or echo's object doesn't re-hash and the receipt says otherwise: a fact about one store |
 | `Maybe(unreplayed record)` | `record` (§12.5) |
-| `Maybe(spec silent: entry mode)` | a tree entry whose mode is none of S-d's five, the one case no text names |
+| `Maybe(mode)` | a selected path that meets a tree entry whose mode is none of S-d's five, at any segment (Mara's second S-f addendum (c), identity `e9b7b7e4f20`): given at that path's `selection` line |
 | `False(hole)` | the receipt doesn't read (W4), at a located hole |
 
 A refutation outranks a Maybe (Kleene: a refuted conjunct refutes). A Maybe is sticky: a receipt that agrees everywhere else stays Maybe. `Verdict::status` gives the wire string, `true`, `maybe` or `false`. Never "passed".
@@ -761,7 +761,7 @@ Canonical or `False`, in echo's style (§4): a frozen grammar, holes located at 
 
 ### 12.4 G, the read order (Mara's G0–G5)
 
-`receipt::reads` replays the wall over echo's store. A selection the wall refuses reads nothing. The commit comes first, and if it faults nothing more is read. Then come the trees, first-need: the paths are walked in selection order, each directory prefix down to the last segment's parent, and each tree address is read once, so one tree under two directories is one line. Resolution stops at an absent prefix, a blob, a link, a gitlink, or a faulted tree. The last segment is looked up and never fetched in phase 1. Finally one `blob` line is written per path whose last segment is a regular file (100644 or 100755), even when two paths name one address. It isn't a sort of the prefixes: `a-b/x`, `a/y` read root, `a-b`, `a` (g08). Every `get` inflates the loose object (`echo::zlib`, RFC 1950/1951), re-hashes it with SHA-256 (`echo::sha256`, FIPS 180-4), then reads it as the kind asked; anything else is `malformed`, a fact about content, so a receipt that claims otherwise is refuted (x04, x05, g05).
+`receipt::reads` replays the wall over echo's store. A selection the wall refuses reads nothing. The commit comes first, and if it faults nothing more is read. Then come the trees, first-need: the paths are walked in selection order, each directory prefix down to the last segment's parent, and each tree address is read once, so one tree under two directories is one line. Resolution stops at an absent prefix, a blob, a link, a gitlink, or a faulted tree. The last segment is looked up and never fetched in phase 1. Finally one `blob` line is written per path whose last segment is a regular file (100644 or 100755), even when two paths name one address. A tree entry whose mode is none of S-d's five (`40000`, `100644`, `100755`, `120000`, `160000`), met at any segment of a selected path, ends that path `maybe` (mode): nothing is fetched for it and no read line is written, as for a link; the tree that holds it parsed, so it isn't `malformed` and its other entries resolve (Mara's (c); her rejected readings were `malformed` for the whole tree and `not-there`). The selection's strict increase is bytewise (Mara's (a)), and `scope` is the number of `selection` lines, paths ending `not-there` or `maybe` included (her (b); m03 1, m04 0, m05 3). It isn't a sort of the prefixes: `a-b/x`, `a/y` read root, `a-b`, `a` (g08). Every `get` inflates the loose object (`echo::zlib`, RFC 1950/1951), re-hashes it with SHA-256 (`echo::sha256`, FIPS 180-4), then reads it as the kind asked; anything else is `malformed`, a fact about content, so a receipt that claims otherwise is refuted (x04, x05, g05).
 
 ### 12.5 R, what `record` hashes: B is echo's, P is R6's
 
@@ -776,10 +776,12 @@ Of 53 vectors: **13 `True(Mismatch)`, 24 `Maybe`, 16 `False`**. 32 are compared 
 Each was killed and reverted:
 - `malformed` taken as store-local: 2 tests, among them x04 and x05 in the vector table;
 - trees not de-duplicated by address: 3 tests (g07, g07x, the synthetic shared tree);
-- blobs read in phase 1, giving per-path chains: 4 tests (x01c, m02, m07, g08, the synthetic order).
+- blobs read in phase 1, giving per-path chains: 4 tests (x01c, m02, m07, g08, the synthetic order);
+- an odd entry mode read as a `malformed` tree (Mara's rejected reading (ii)): `receipt::the_five_choices_and_the_entry_mode`.
 
 ### 12.8 Open
 
 - **R6:** P, pact's record text. Until it lands, 21 vectors wait, and so does `record` on every receipt.
-- **Entry mode:** a tree entry with a mode outside S-d's five (`40000`, `100644`, `100755`, `120000`, `160000`) is `Maybe(spec silent: entry mode)`. No spec text names it.
+- **Entry mode: decided, its vector pending.** Mara's second S-f addendum (identity `e9b7b7e4f20`, (c)) decides it: the path is `maybe` (mode), with no read line, and the tree isn't `malformed`. echo implements it (`Reason::Mode`; `receipt::the_five_choices_and_the_entry_mode`, on a synthetic store, at an inner and at the last segment). **Seam owes the vector**; the binary wasn't measured on it, so if it differs, the binary gets a red. Until the vector lands, echo's reading is tested against Mara's text only.
+- **One asymmetry, for Mara.** A link or gitlink also ends its path `maybe` (G3, G4), yet a receipt that agrees there isn't a Maybe in echo (it is `True(Match)` once `record` replays); an odd mode makes the whole receipt `Maybe(mode)`, as the brief stated her decision. Is the mode case a Maybe about the receipt, or only about the path's answer, like a link? (§12.1: `True(Match)` is about the inputs, never the answer.)
 - **Mara's sentence on doubled blobs:** her addendum says one blob under two paths changes the record. Seam's g06 MEASURED otherwise, since pact's record is a function of the fact set. Her rule stands as written, and echo implements the rule.
