@@ -34,15 +34,17 @@ use crate::model::{self, Meter};
 use crate::program;
 use crate::record;
 use crate::source;
+use crate::verdict;
 
-/// The prism commit whose `docs/spec/echo.md` echo implements: `00a02b3`,
-/// §10 with R4 as built, §11 and §12. Full and lowercase (Note §4.2, Q2:
-/// prism's repository is SHA-1). Always an earlier commit than the one
-/// that sets it (the self-reference rule).
-pub const SPEC: &str = "00a02b34bf2b90b6a7d9422b80f386e377187473";
+/// The prism commit whose `docs/spec/echo.md` echo implements: `12178f5`,
+/// §10 with R5 as built and check 2 printed (Q26), §11 and §12. Full and
+/// lowercase (Note §4.2, Q2: prism's repository is SHA-1). Always an
+/// earlier commit than the one that sets it (the self-reference rule).
+pub const SPEC: &str = "12178f5b74819b94f08f8a81d302756788bd8edf";
 
 /// The git tree of `docs/spec/echo-vectors` echo was verified against: the
-/// tree at `a313af9`, the R5 red commit that added vector 28.
+/// tree at `a313af9`, the R5 red commit that added vector 28 (unchanged at
+/// R6's red, `3618bac`).
 pub const VECTORS: &str = "edb828781df6618c07d5bea4d706a878771a0378";
 
 /// The work budget, in ground rule instances considered (certificate §3.2
@@ -58,9 +60,12 @@ pub const STRATA: [&str; 8] = [
 ];
 
 /// How many of [`STRATA`] echo replays so far: R2 retired `source`, R3
-/// `program`, R4 `model`, R5 `contexts`. Each slice removes its word from
-/// the front.
-pub const REPLAYED: usize = 4;
+/// `program`, R4 `model`, R5 `contexts`, R6 `verdict`. Each slice removes
+/// its word from the front.
+pub const REPLAYED: usize = 5;
+
+/// `verdict`'s place in [`STRATA`].
+const VERDICT: usize = 4;
 
 /// echo's four inputs, in the order every list of them is printed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -340,8 +345,19 @@ fn judge(inputs: &Inputs<'_>, budget: u64, trace: &mut Trace) -> Verdict {
     // out is `uncertain` whatever else differs. A positive source runs its
     // eval program; a W source only its positive core, and only where the
     // header turns on a certain paradox (H3 v3.3; Taut's 95, 97).
-    let Ok(r4) = model::replay(&source, &report, &mut Meter::new(budget)) else {
+    let mut meter = Meter::new(budget);
+    let Ok(r4) = model::replay(&source, &report, &mut meter) else {
         return Verdict::Uncertain { budget };
+    };
+    // R6: the verdict, the record and the `dark 255` atoms, derived from
+    // the source alone, in the same pass and within the same budget.
+    let r6 = if r4.shadow {
+        None
+    } else {
+        match verdict::derive(&source, &report, &r4, &mut meter) {
+            Ok(d) => d,
+            Err(_) => return Verdict::Uncertain { budget },
+        }
     };
     let mut intervals = Vec::new();
     // The first stratum some check couldn't replay, in [`STRATA`]'s order.
@@ -423,6 +439,25 @@ fn judge(inputs: &Inputs<'_>, budget: u64, trace: &mut Trace) -> Verdict {
     } else {
         wait(REPLAYED);
         outcome(0, Some(Undecided::Waits))
+    };
+    // R6: check 7, the verdict, the record and the declarations. A budget
+    // claim is R7's: the record it calls for turns on whether the claim is
+    // true (Note §6.5 E1, R7).
+    trace.strata[VERDICT] = match &r6 {
+        Some(d) if performance.erasures.is_empty() => {
+            let found = verdict::judge(d, &record, &performance);
+            let n = found.len();
+            intervals.extend(found);
+            outcome(n, None)
+        }
+        Some(_) => {
+            wait(VERDICT);
+            outcome(0, Some(Undecided::Waits))
+        }
+        None => {
+            wait(VERDICT);
+            outcome(0, Some(Undecided::Open))
+        }
     };
     if !intervals.is_empty() {
         // One list across strata: by stratum, then by bytes (Note §6.2).

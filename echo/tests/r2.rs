@@ -115,7 +115,7 @@ fn hole_atom(words: &[&str]) -> String {
     })
 }
 
-const NEXT: &str = "unknown unreplayed verdict";
+const NEXT: &str = "unknown unreplayed budget";
 
 /// R2's lines (stratum `verdict`) on all 38 fixtures. The interval lines
 /// are exact: the hole texts' digests are b3sum 1.8.7's, run by hand; the
@@ -178,10 +178,15 @@ fn the_fixture_table() {
             )],
         ),
     ];
+    // R2's kinds only: R6's `verdict`, `record` and `shadowed` share the
+    // stratum, and ct-a3's one `dark` line is check 7's (R6's `dark 255`,
+    // r6::ct_a3_and_vector_54).
     let r2_lines = |a: &Answer| -> Vec<String> {
         intervals(a)
             .into_iter()
-            .filter(|l| l.starts_with("interval verdict "))
+            .filter(|l| {
+                l.starts_with("interval verdict hole ") || l.starts_with("interval verdict dark ")
+            })
             .collect()
     };
     let names: BTreeSet<&str> = dissonant.iter().map(|(n, _)| *n).collect();
@@ -197,7 +202,7 @@ fn the_fixture_table() {
             .file_name()
             .into_string()
             .expect("name");
-        if names.contains(name.as_str()) {
+        if names.contains(name.as_str()) || name == "ct-a3-clear-hides-functional" {
             continue;
         }
         let a = run(&fixture(&name).0);
@@ -225,9 +230,11 @@ fn r2_kinds_agree_with_the_tune() {
             .iter()
             .map(|l| l.split(' ').nth(2).expect("kind").to_string())
             .collect();
+        // ct-a3's `dark` line is check 7's `dark 255` (R6), not R2's.
         let echo: BTreeSet<String> = all
             .iter()
             .filter(|k| R2.contains(&k.as_str()))
+            .filter(|k| !(name == "ct-a3-clear-hides-functional" && k.as_str() == "dark"))
             .cloned()
             .collect();
         match expect.strip_prefix("dissonant ") {
@@ -550,8 +557,11 @@ fn dark_atoms_pair_only_one_for_one() {
 /// judges neither record. The W one's header R4 decides from its positive
 /// core (no certain paradox: `unknown`, so `none`, and v01's claimed P and
 /// F are two `source` lines); the other's header waits for the light
-/// (`r3::check_1_waits_for_the_light_it_needs`). A Dark source printed
-/// with a model (check 2, Q26) is `r3::a_dark_source_with_a_model`.
+/// (`r3::check_1_waits_for_the_light_it_needs`), which R6 decides from the
+/// run: `e(a, b)` is in D(#), so no light at all, `unknown` (H3), and the
+/// bogus record's `clear` and its missing `basis unread 2` are R6's two
+/// lines. A Dark source printed with a model (check 2, Q26) is
+/// `r3::a_dark_source_with_a_model`.
 #[test]
 fn what_r2_cannot_tell_is_left_to_the_next_stratum() {
     let (v01, _) = fixture("pos-v01");
@@ -568,7 +578,12 @@ fn what_r2_cannot_tell_is_left_to_the_next_stratum() {
     assert!(intervals(&a)
         .iter()
         .all(|i| i.starts_with("interval source source ")));
-    assert_eq!(lines(&run(&t(b"fact e(a, b)\nfact X\n")))[0], NEXT);
+    let a = run(&t(b"fact e(a, b)\nfact X\n"));
+    assert_eq!(lines(&a)[0], "dissonant 2");
+    assert_eq!(
+        intervals(&a)[1],
+        "interval verdict verdict clear unknown about none at none 0 by 1"
+    );
 }
 
 /// Lines are sorted by stratum, then by the printed line's bytes (Note
@@ -583,6 +598,6 @@ fn intervals_are_sorted_and_counted() {
     let Verdict::Dissonant(found) = &a.verdict else {
         panic!("dissonant")
     };
-    assert_eq!(found.len(), 2);
+    assert_eq!(found.len(), 6);
     assert_eq!(found.iter().map(Interval::text).collect::<Vec<_>>(), l);
 }

@@ -284,8 +284,8 @@ fn the_verdict_then_heard_then_implements() {
 #[test]
 fn what_echo_cannot_replay_is_unknown_never_rings() {
     let a = run(&fixture("pos-v01"), BUDGET);
-    assert_eq!(a.verdict, Verdict::Unreplayed("verdict"));
-    assert_eq!(lines(&a)[0], "unknown unreplayed verdict");
+    assert_eq!(a.verdict, Verdict::Unreplayed("budget"));
+    assert_eq!(lines(&a)[0], "unknown unreplayed budget");
     assert_eq!(a.exit(), 2);
 }
 
@@ -558,8 +558,9 @@ fn record_hole_text_is_opaque() {
         &f.certificate,
         &with_line(&f.record, 8, "hole        arity q #\u{201c}B\u{201d} \t \r"),
     );
-    // It reads, and pos-v01's source has no `arity q` hole (R2).
-    assert_eq!(lines(&a)[0], "dissonant 1");
+    // It reads, and pos-v01's source has no `arity q` hole (R2); the line
+    // it replaced, `true path(a, b)`, is R6's `record` line.
+    assert_eq!(lines(&a)[0], "dissonant 2");
     let a = unreadable(
         &f.certificate,
         &with_line(&f.record, 8, "hole        arity \u{e9} #q"),
@@ -616,8 +617,11 @@ fn an_unreadable_source_is_not_unreadable() {
     );
     // A reader-Dark source whose certificate claims P and F and carries a
     // model: check 1's two `source` intervals (R3), check 2's `dark-source`
-    // (Q26), and R2's `dark` and `hole` (r3::a_dark_source_with_a_model).
-    assert_eq!(lines(&a)[0], "dissonant 5");
+    // (Q26), and R2's `dark` and `hole` (r3::a_dark_source_with_a_model);
+    // and R6's 14 against pos-v01's record, which claims a clear light for
+    // an `unknown` source (its verdict, its counts and nine `true` lines,
+    // the missing `basis`).
+    assert_eq!(lines(&a)[0], "dissonant 19");
     assert_eq!(a.exit(), 1);
 }
 
@@ -635,7 +639,7 @@ fn the_budget_is_pinned() {
 #[test]
 fn the_budget_counts_ground_rule_instances() {
     let f = fixture("pos-v01");
-    assert_eq!(lines(&run(&f, 38))[0], "unknown unreplayed verdict");
+    assert_eq!(lines(&run(&f, 38))[0], "unknown unreplayed budget");
     for budget in [37, 9, 1, 0] {
         let a = run(&f, budget);
         assert_eq!(a.verdict, Verdict::Uncertain { budget });

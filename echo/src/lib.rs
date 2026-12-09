@@ -30,6 +30,7 @@ pub mod replay;
 pub mod sha256;
 pub mod source;
 pub mod value;
+pub mod verdict;
 pub mod witness;
 pub mod zlib;
 

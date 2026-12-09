@@ -113,9 +113,10 @@ fn the_echo_description_is_generated_from_echo() {
     assert_eq!(
         d,
         "An independent replayer of pact's certificate, positive and well-founded \
-         (R1\u{2013}R5 of `docs/spec/echo.md` §10: the surface, then the strata source, program, model, contexts), sharing blake3 \
-         1.8.7 and the spec's authorship lineage with mirror. Strata it can't replay (verdict, \
-         budget, address, score) answer `unknown`, never `rings`."
+         (R1\u{2013}R6 of `docs/spec/echo.md` §10: the surface, then the strata source, \
+         program, model, contexts, verdict), sharing blake3 1.8.7 and the spec's authorship \
+         lineage with mirror. Strata it can't replay (budget, address, score) answer \
+         `unknown`, never `rings`."
     );
     let replayed = &echo::replay::STRATA[..echo::replay::REPLAYED];
     assert!(d.contains(&replayed.join(", ")));

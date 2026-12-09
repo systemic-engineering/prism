@@ -20,6 +20,7 @@ use echo::model::{self, Meter, Positive};
 use echo::replay::{self, Answer, Inputs, Verdict, BUDGET};
 use echo::source;
 use echo::value::{Atom, Value};
+use echo::verdict;
 
 fn data(rel: &str) -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -111,11 +112,23 @@ fn run(t: &Triple) -> Answer {
     run_with(t, BUDGET)
 }
 
+/// R4's `structure` lines (R6's `verdict`-stratum lines are r6.rs's).
+fn structure_of(a: &Answer) -> Vec<String> {
+    lines(a)
+        .into_iter()
+        .filter(|l| l.starts_with("interval structure "))
+        .collect()
+}
+
 fn lines(a: &Answer) -> Vec<String> {
     a.print().lines().map(str::to_string).collect()
 }
 
-const NEXT: &str = "unknown unreplayed verdict";
+const NEXT: &str = "unknown unreplayed budget";
+
+/// Where R6 waits: a budget claim (R7's), a typed constant in a record atom
+/// (Q61).
+const WAITS: &str = "unknown unreplayed verdict";
 
 /// echo's own run of a source's eval program, and what it charged.
 fn positive_run(src: &[u8]) -> (Positive, u64) {
@@ -495,7 +508,7 @@ fn the_structure_cheats() {
     // CT-A2: d's first-tick derivation via c is omitted (check 8).
     let a = run(&fixture("ct-a2-missing-derivation"));
     assert_eq!(
-        lines(&a)[3..],
+        structure_of(&a)[..],
         [structure(
             "missing",
             "none",
@@ -508,7 +521,7 @@ fn the_structure_cheats() {
     // CT-A8: path(a, d) at 4, its depth 3 (check 4).
     let a = run(&fixture("ct-a8-layer-off-by-one"));
     assert_eq!(
-        lines(&a)[3..],
+        structure_of(&a)[..],
         [structure("depth", &fact_addr("path(a, d)"), "none", 4, 1)]
     );
     // CT-A9: p and q support only each other; neither is in the model
@@ -520,13 +533,13 @@ fn the_structure_cheats() {
         structure("stray", &fact_addr("q"), "none", 1, 1),
     ];
     want.sort();
-    assert_eq!(lines(&a)[3..], want);
+    assert_eq!(structure_of(&a)[..], want);
     // CT-A10: the naive stage 2 presented as the fixed point: path(a, d)
     // is unlayered (checks 4, 5), and its first-tick derivation missing
     // (check 8; Q44).
     let a = run(&fixture("ct-a10-truncated-claims-fixed"));
     assert_eq!(
-        lines(&a)[3..],
+        structure_of(&a)[..],
         [
             structure(
                 "missing",
@@ -587,7 +600,8 @@ fn vector_68_byte_for_byte() {
 /// Every fixture under R4: the first line and the interval kinds, in
 /// print order. The tune's `expect` is a lower bound (each kind it names
 /// must appear); echo's kinds beyond it are listed and asked (Q35, Q44,
-/// Q45). Nothing rings.
+/// Q45). Nothing rings. Moved to R6's answers: its `verdict`, `record`,
+/// `shadowed` and ct-a3's `dark 255` (r6.rs) join the list.
 #[test]
 fn the_fixture_table() {
     let table: &[(&str, &str, &[&str])] = &[
@@ -595,10 +609,10 @@ fn the_fixture_table() {
         ("a1-record-dark-engine", NEXT, &[]),
         ("a1-record-dark-in-clear", "dissonant 1", &["hole"]),
         ("a1-record-dark-reader", NEXT, &[]),
-        ("a8-budget-query-unknown", NEXT, &[]),
+        ("a8-budget-query-unknown", WAITS, &[]),
         (
             "ct-a1-stable-model-witness",
-            "dissonant 10",
+            "dissonant 19",
             &[
                 "context",
                 "context",
@@ -610,30 +624,57 @@ fn the_fixture_table() {
                 "stray",
                 "unlayered",
                 "unlayered",
+                "record",
+                "record",
+                "record",
+                "record",
+                "record",
+                "record",
+                "shadowed",
+                "shadowed",
+                "verdict",
             ],
         ),
         (
             "ct-a10-truncated-claims-fixed",
-            "dissonant 2",
-            &["missing", "unlayered"],
+            "dissonant 5",
+            &["missing", "unlayered", "record", "record", "record"],
         ),
         ("ct-a11-model-text-sorted", NEXT, &[]),
         ("ct-a12-budget-stop", "dissonant 2", &["source", "source"]),
         ("ct-a2-missing-derivation", "dissonant 1", &["missing"]),
-        ("ct-a3-clear-hides-functional", NEXT, &[]),
+        (
+            "ct-a3-clear-hides-functional",
+            "dissonant 12",
+            &[
+                "dark", "record", "record", "record", "record", "record", "record", "record",
+                "record", "record", "shadowed", "verdict",
+            ],
+        ),
         (
             "ct-a4-spurious-fact",
-            "dissonant 3",
-            &["source", "stray", "stray"],
+            "dissonant 6",
+            &["source", "stray", "stray", "record", "record", "record"],
         ),
         (
             "ct-a5-readable-dark",
-            "dissonant 3",
-            &["source", "source", "dark"],
+            "dissonant 16",
+            &[
+                "source", "source", "dark", "record", "record", "record", "record", "record",
+                "record", "record", "record", "record", "record", "record", "record", "verdict",
+            ],
         ),
-        ("ct-a6-unsafe-with-model", "dissonant 2", &["hole", "hole"]),
+        (
+            "ct-a6-unsafe-with-model",
+            "dissonant 6",
+            &["hole", "hole", "record", "record", "shadowed", "verdict"],
+        ),
         ("ct-a8-layer-off-by-one", "dissonant 1", &["depth"]),
-        ("ct-a9-circular-pair", "dissonant 2", &["stray", "stray"]),
+        (
+            "ct-a9-circular-pair",
+            "dissonant 6",
+            &["stray", "stray", "record", "record", "record", "record"],
+        ),
         ("dark2-not-canonical", "dissonant 1", &["dark"]),
         (
             "e1-false-budget-clear",
@@ -663,7 +704,7 @@ fn the_fixture_table() {
         ("taut-23", NEXT, &[]),
         ("taut-24", NEXT, &[]),
         ("taut-48", NEXT, &[]),
-        ("typed-corpus-unheard", NEXT, &[]),
+        ("typed-corpus-unheard", WAITS, &[]),
     ];
     assert_eq!(
         table
@@ -884,7 +925,11 @@ fn the_budget_on_every_fixture() {
             let s = source::read(&t.source);
             let report = dark2::report(&s);
             let mut meter = Meter::new(BUDGET);
-            model::replay(&s, &report, &mut meter).expect("budget");
+            let r4 = model::replay(&s, &report, &mut meter).expect("budget");
+            // R6's forced run (H2) is charged in the same pass.
+            if !r4.shadow {
+                verdict::derive(&s, &report, &r4, &mut meter).expect("budget");
+            }
             let n = meter.spent();
             // The boundary is exact: n fits, n - 1 doesn't (when n > 0).
             assert_ne!(

@@ -99,7 +99,7 @@ fn lines(a: &Answer) -> Vec<String> {
     a.print().lines().map(str::to_string).collect()
 }
 
-const NEXT: &str = "unknown unreplayed verdict";
+const NEXT: &str = "unknown unreplayed budget";
 
 fn atom(text: &str) -> Atom {
     let src = source::read(format!("fact {text}\n").as_bytes());
@@ -380,8 +380,15 @@ fn ct_a1_is_refused_for_its_context() {
         ),
     ];
     want.sort();
-    assert_eq!(lines(&a)[0], "dissonant 10");
-    assert_eq!(lines(&a)[3..], want);
+    // R5's ten lines; R6 adds its record's (a stable model claimed as the
+    // well-founded one: `clear`, `q` and `r` true), r6.rs's.
+    assert_eq!(lines(&a)[0], "dissonant 19");
+    let structure: Vec<String> = lines(&a)[3..]
+        .iter()
+        .filter(|l| l.starts_with("interval structure "))
+        .cloned()
+        .collect();
+    assert_eq!(structure, want);
     assert_eq!(a.exit(), 1);
 }
 
@@ -390,9 +397,14 @@ fn ct_a1_is_refused_for_its_context() {
 /// eval --explain` on corpus 04, its stdout split at byte 194, M1).
 #[test]
 fn the_correct_w_performances_agree() {
-    for name in ["pos-v03", "pos-v04", "taut-23", "typed-corpus-unheard"] {
+    for name in ["pos-v03", "pos-v04", "taut-23"] {
         assert_eq!(lines(&run(&fixture(name)))[0], NEXT, "{name}");
     }
+    // R6 waits on typed-corpus-unheard's typed constants (Q61).
+    assert_eq!(
+        lines(&run(&fixture("typed-corpus-unheard")))[0],
+        "unknown unreplayed verdict"
+    );
     let all = read("28-stdout-w.stdout");
     let at: usize = field("28-stdout-w.split", "split_at").parse().expect("at");
     let t = Triple {
@@ -517,8 +529,12 @@ fn the_budget_under_w() {
 /// `context`; nothing R2–R4 decided moves; nothing rings.
 #[test]
 fn the_fixture_table() {
-    let changed: BTreeMap<&str, &str> =
-        BTreeMap::from([("ct-a1-stable-model-witness", "dissonant 10")]);
+    let changed: BTreeMap<&str, &str> = BTreeMap::from([
+        ("ct-a1-stable-model-witness", "dissonant 19"),
+        // R6 waits: a budget claim (R7's), typed constants (Q61).
+        ("a8-budget-query-unknown", "unknown unreplayed verdict"),
+        ("typed-corpus-unheard", "unknown unreplayed verdict"),
+    ]);
     let names: Vec<String> = {
         let mut n: Vec<String> = fs::read_dir(data("fixtures"))
             .expect("fixtures")
@@ -542,7 +558,7 @@ fn the_fixture_table() {
         }
         assert_ne!(a.verdict, Verdict::Rings, "{name}");
     }
-    assert_eq!(next, 23);
+    assert_eq!(next, 20);
 }
 
 /// What R5 can't print bytes for, and says so (`unknown unreplayed

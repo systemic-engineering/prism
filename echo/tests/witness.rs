@@ -106,171 +106,173 @@ fn b3(p: &PathBuf) -> String {
     hex(&address::hash(&std::fs::read(p).expect("fixture")))
 }
 
-/// Every fixture's parity output, as R5 prints it: BLAKE3 of stdout ‖ `exit N\n`.
+/// Every fixture's parity output, as R6 prints it: BLAKE3 of stdout ‖ `exit N\n`.
 const PARITY: [(&str, &str); 38] = [
     (
         "a1-record-dark-disagrees",
-        "ca1ed8f02c893f5cd86a5a7373a8f280b377dc64b3cc4a534f3df0ad725cdde6",
+        "fe5a8a705642937d8345ea5fa5e1d6834074c3c5ec66bd34035a9fbbfb21cf03",
     ),
     (
         "a1-record-dark-engine",
-        "697f3e8ed5710f3d237bb222312b34ab16ad3f01b03de6ca4da09612d8df6d66",
+        "e55b4cad241a013b9a2ad6c8777da404008c9bad055c781ed07a7e6141ee7178",
     ),
     (
         "a1-record-dark-in-clear",
-        "dc82b31c2f9b9681bd0fe5d5c744127895956c1307d4df1381ac623e9945751f",
+        "4f6302587d350510118186177e36dc411d5b74e764e2f356bbeaa72f4993f036",
     ),
     (
         "a1-record-dark-reader",
-        "f59050fe6b408cf692a72004c4bedd50cbd6c8cb3c4c10716f45fa24c0137f21",
+        "9f39d82b5c34332dd199edd7b6c294ff1d171ab1e094b8658c479a0fd3d1a1a7",
     ),
     (
         "a8-budget-query-unknown",
-        "d7e4e7420e6567bb0ed6ce9316c605ada3fb7c1682264ffd46cfc068d4de52d3",
+        "f07abd2bfbc3d6e9b9e08825ae5b4870128ae3524f41a956471780816e52e47b",
     ),
     (
         "ct-a1-stable-model-witness",
-        "71f5aa10afc32cbd09f44114c178cf17d60953e119d0b9225b61db9415f8e748",
+        "b7f83583d2ead0ccc377a0f68bd59819dec012b29f94c0ea44af8c2449ececfa",
     ),
     (
         "ct-a10-truncated-claims-fixed",
-        "c7335227ae83b0c3b1a99918d6f6a32fb0c093dc46a52063a58eb848b0e2ccb8",
+        "56c6ca989fb69e4ab64248564b841765ca4647bf9eef1b3e2da9aa62f62ce34c",
     ),
     (
         "ct-a11-model-text-sorted",
-        "1fd1e525b96b7038891e43d1619a5e3aaebe5219033636724fc4f33acf17f287",
+        "c140a8264758bb4501ee77c2387d8650fc89e4d91c4fa2f48112bc466d7b690a",
     ),
     (
         "ct-a12-budget-stop",
-        "5092428bcbc333c7b125c04f5229b598b01ff433b5e39b112941766b205389fb",
+        "9ba131b0765c0379cbc2e82f4a79d37498c5cbed35d5c157d1dea23ed0a4aa65",
     ),
     (
         "ct-a2-missing-derivation",
-        "7332358bde26d95e5933b238ee186d578965db68388e2f90d56da21460501629",
+        "d66b352792b7e6752d71f39eacae7eca304c1d83dafbe7dc81ec286b592078f7",
     ),
     (
         "ct-a3-clear-hides-functional",
-        "f590c377cef49e6be8840cfd77e8084fb6dd11b5c1b031ce54d8fbb950f4b1e3",
+        "7c980726767a7cd2101b4a55e89e787c17bbe09ed8958464118288ff5dcbfc2c",
     ),
     (
         "ct-a4-spurious-fact",
-        "65c88b577f4a8f7e305aeaaeefd3887addb9bf80868b30439e503294037c0691",
+        "1fcf574f946d4e6e97d839f464d86e06705a26a5ff6630c96fad4b9eebd4b888",
     ),
     (
         "ct-a5-readable-dark",
-        "f646f22adf7a33c97fecc4cfdcb5ae6a641d8ed14c1b1e3394fce7109b90ecbe",
+        "a73806a5150fce932f941f5e10c16fe33ffc23f6db28f0a11779fcdcb7ee9d7e",
     ),
     (
         "ct-a6-unsafe-with-model",
-        "78dd78f670f1dd46bd8edec7dbe14479a21aa396d72c200654f167b8e486573b",
+        "4ad55b0870f6d22b52ded464632c66306fd816e1ed6bc95a0d1394b7e6eaf1e9",
     ),
     (
         "ct-a8-layer-off-by-one",
-        "8b1a0a0c9defd67e5d57ecb107a864fddb07542a77876d84b58725147c7e6470",
+        "22509de1e586207faa861aa7d74651455519e06b1cea096bdb25c57c4e0086be",
     ),
     (
         "ct-a9-circular-pair",
-        "c2cd4affe0ace3bd122b6c6ff924fc21e810b328f64f36c633082765a166b5b8",
+        "b3fc7aff69de33d5e113cc8f3042f94f212998b2f7398af82f4e45b152851ee6",
     ),
     (
         "dark2-not-canonical",
-        "26c9304dda5489be419d9fc75afaef6f42a5a1d6965a69242bc28800293779f5",
+        "0ee2d707d2f821d4af218b8cc07a4b4d0b9b5b0a8b99c855f8a3364b4ffbfbbe",
     ),
     (
         "e1-false-budget-clear",
-        "62b74c818d6700d479a45bf3cff95be57e681c9137188b7a6b4454bee9c91593",
+        "77759de5117128c1aeb37b5d704c2eb87788301337830de3959d3858412994d2",
     ),
     (
         "e1-false-budget-opaque",
-        "9a7ead4d748ff4e5ec3f66d3d808b7578537c647896679526dea4a21c52defc1",
+        "46b5f204cf4f060fb921e3f19b817605f9faf78d200ff500dfd09c9a6e240424",
     ),
     (
         "e4-dark-order",
-        "e1f126394ea867c712a8541ab2113e6563b1afe51694b30f313ae27b333895cc",
+        "d7cb7fe0a0951c34f488decf535f07a836a5ad50db04f7e86566f9e0f71ce91c",
     ),
     (
         "p8-one-line",
-        "997665584b35203cd2eb43e7abf0985b8226de7b7994b4004ae7b0608fe12b5d",
+        "5f90cd600c28e797f30a8ec5b1c7974abc4089b8dd4b064cba01bc88186939ed",
     ),
     (
         "p8-swapped",
-        "7bc8c63eae3710012b4b94ee2e001a1a0e52da129df73d17c9f04ff89c68db45",
+        "04767731ff7bd2a9fabe81465b96edebe5b5ee0bf9dd68805003a254ea1d7b1a",
     ),
     (
         "pos-dark2-engine",
-        "c1ca4a4c79ee8b74e918679732975b420f9ea4d52679eda782adb4ad17b1ac1e",
+        "f7ade28ebbbf1dae069084f3609ac33a437015f243fbc7c3f3d7722b5f5d82d7",
     ),
     (
         "pos-dark2-reader",
-        "82fb3329f71a943c805dae48a0fa39cbdc8efd896d63cc9500dece6f60c0be23",
+        "ee2e8e6e7607f8be64a461ea354ad4036fde64bc0dd290d4d6e0f444edf977df",
     ),
     (
         "pos-diamond",
-        "45e4266f2a34c435033e4b352066d61556c60e6549b22ad8e2ce602eafce93c3",
+        "d6dbff0449b3988f4b2f160b52183d01131f749f6311c86ca95ce83398b3da11",
     ),
     (
         "pos-v01",
-        "ee9c2e5cea3e2cbb6bc1003e1ae11d3fd5727fb6cfc0ba0b22caec8c5e02d638",
+        "432664c7da054de11b19c642ed24eaba25645fcdf2a39492ad76b9267c52880a",
     ),
     (
         "pos-v03",
-        "fc9426cd6b4e8e97daf6022c6b5b751be186cb0dd513101eec16dd28f1cce009",
+        "fe8c2aeae2670e1996b4f036ec5928cdadac33d1f61023faade8c725a5c57b71",
     ),
     (
         "pos-v04",
-        "e57523c0b95a4e7572f2dcca28c57371a932fac4ca8a48b9eea09a43521889fe",
+        "3d2972e36d47458e90b44a9307ea0294773144e66b755c8bb68205af4eb986fc",
     ),
     (
         "pos-v05",
-        "3f4ec0eeb2ad60a86c1e99228c5012ea5f3bca6e6029ff17086637241f0fe6ac",
+        "a97c81aa8deb07edf42c1fa71fd9a4d0ae06e3cfbba344babcc406d9aa308a30",
     ),
     (
         "pos-v05-control",
-        "4b319227df5f9fe1f5023f1c26ada413ac20df1b5c457ec8ce979e670c1dee26",
+        "9b81975fe90b63bb796c4b39b8fc3d37ee67508f386915e561479a64e986ba9b",
     ),
     (
         "score-missing-note",
-        "8ebc9351aa60f4678ffbad906f64a479fd4aea77580dc8ec277869dac6f87686",
+        "b7b89ef471759a949b6e5c271327349b653288a8096577ad98adf4140c75511c",
     ),
     (
         "taut-20",
-        "a189260b294b3bb5d06f119cf90405a27ab8391faad1f42298bb8886ff45dffc",
+        "740dd6f615c9385316babd1c117bb9bd0f37595be2f47b26b6a5bf445be53aa6",
     ),
     (
         "taut-21",
-        "afa49b18794dc1f8c4b31368f172f8afd3ee7773162f55b95621c1734ad0bf18",
+        "85c0f3c6d9e7064962045afb9559cf53069901bdd0d0edbfe451e016220900f4",
     ),
     (
         "taut-22",
-        "0b21a37c9eb2fd50560a06e503555f0ce5b2d2009ac8b3c99c9d0a8faf90ca7e",
+        "439d72f820b9c41babda7a8002eed409d59c32b0b12be606b3bb77f4fe783de4",
     ),
     (
         "taut-23",
-        "97a43057bd3d1c67e4278be5fa31f213c8dceedbaa1e4068d7cee3b51161889c",
+        "1d4d03a76b074e6e51e860568058f6c8c4b278b336e0cd4bb60934cf7fbbe9e9",
     ),
     (
         "taut-24",
-        "8ace68610228924101821a67368762b28e6d8c1f4d85cc21f2b6eb6fc40e420b",
+        "ab5450bf3946f56dbe9895abdfbb9ca93c19a82078e9dbe5c85120b272159b2f",
     ),
     (
         "taut-48",
-        "d7abfe04848f8474e32cfbb496ae3cb22892a4ec9bbf8e25d77b699f814d82b0",
+        "352999fb670a8df5b6051cec6632afed4948f447604c0e6d215b9733b015d18a",
     ),
     (
         "typed-corpus-unheard",
-        "6f03ad20c2c8e452e7ac9b3558481d868414d586b2c521d39db190c5297af436",
+        "638a5865a685bad07dc923261070f75455b8cd0b91d994a2742e5df138d1793f",
     ),
 ];
 
-/// The 15 fixtures R2–R5 refuse (§10.4, §10.6, §10.8, §10.10); the other 23
-/// answer `unknown unreplayed verdict`.
-const REFUSED: [&str; 15] = [
+/// The 16 fixtures R2–R6 refuse (§10.4, §10.6, §10.8, §10.10, §10.12); of
+/// the other 22, [`WAITING`] answer `unknown unreplayed verdict` and the
+/// rest `unknown unreplayed budget`.
+const REFUSED: [&str; 16] = [
     "a1-record-dark-disagrees",
     "a1-record-dark-in-clear",
     "ct-a1-stable-model-witness",
     "ct-a10-truncated-claims-fixed",
     "ct-a12-budget-stop",
     "ct-a2-missing-derivation",
+    "ct-a3-clear-hides-functional",
     "ct-a4-spurious-fact",
     "ct-a5-readable-dark",
     "ct-a6-unsafe-with-model",
@@ -281,6 +283,10 @@ const REFUSED: [&str; 15] = [
     "e1-false-budget-opaque",
     "p8-one-line",
 ];
+
+/// Where R6 waits: a8's budget claim (R7's), typed-corpus-unheard's typed
+/// constants (Q61).
+const WAITING: [&str; 2] = ["a8-budget-query-unknown", "typed-corpus-unheard"];
 
 fn parity_digest(o: &Output) -> String {
     let mut bytes = o.stdout.clone();
@@ -424,8 +430,8 @@ fn respond_maps_every_verdict() {
     }
 }
 
-/// Per fixture: the 15 R2–R5 refuse are `refuse`, the 23 others `not now
-/// unreplayed verdict`; none is `accept` (the floor of echo).
+/// Per fixture: the 16 R2–R6 refuse are `refuse`, the 22 others `not now
+/// unreplayed verdict` or `budget`; none is `accept` (the floor of echo).
 #[test]
 fn every_fixture_answers_by_the_mapping() {
     for (name, _) in PARITY {
@@ -437,9 +443,12 @@ fn every_fixture_answers_by_the_mapping() {
         if REFUSED.contains(&name) {
             assert!(verdict.starts_with("dissonant "), "{name}");
             assert_eq!(answer, "refuse", "{name}");
-        } else {
+        } else if WAITING.contains(&name) {
             assert_eq!(verdict, "unknown unreplayed verdict", "{name}");
             assert_eq!(answer, "not now unreplayed verdict", "{name}");
+        } else {
+            assert_eq!(verdict, "unknown unreplayed budget", "{name}");
+            assert_eq!(answer, "not now unreplayed budget", "{name}");
         }
         assert_ne!(answer, "accept", "{name}");
     }
@@ -477,11 +486,11 @@ fn the_record_is_in_order() {
         })
         .collect();
     let mut want = vec!["witness", "answer", "address", "key", "pin"];
-    want.extend(["derived"; 4]);
+    want.extend(["derived"; 5]);
     want.extend(["ci"; 3]);
     want.push("ui");
-    want.extend(["cs"; 4]);
-    want.extend(["us"; 4]);
+    want.extend(["cs"; 5]);
+    want.extend(["us"; 3]);
     want.push("uncovered");
     assert_eq!(keys, want, "{r:#?}");
     let implements = stdout(&o).lines().nth(2).expect("implements").to_string();
@@ -580,36 +589,38 @@ fn coverage_names_the_inputs_read_and_the_strata_replayed() {
     }
 }
 
-/// A fixture that needs R6 or later is `not now`, and its coverage leaves
-/// the verdict stratum out: pos-v01 (positive: R2–R5 agree) and pos-v04
-/// (W, with a score: R5 judges its runs and its contexts, and the score is
-/// heard, not read).
+/// A fixture that needs R7 or later is `not now`, and its coverage leaves
+/// the budget stratum out: pos-v01 (positive: R2–R6 agree) and pos-v04
+/// (W, with a score: R5 judges its runs and its contexts, R6 its record,
+/// and the score is heard, not read).
 #[test]
-fn a_fixture_needing_r6_is_not_now_and_verdict_is_not_covered() {
+fn a_fixture_needing_r7_is_not_now_and_budget_is_not_covered() {
     let r = record(&prism(true, &paths("pos-v01").list()));
-    assert_eq!(line(&r, "answer "), "not now unreplayed verdict");
+    assert_eq!(line(&r, "answer "), "not now unreplayed budget");
     assert_eq!(
         starting(&r, "derived "),
         vec![
             "source agreed",
             "program agreed",
             "model agreed",
-            "contexts agreed"
+            "contexts agreed",
+            "verdict agreed"
         ]
     );
     assert_eq!(
         starting(&r, "covered stratum "),
-        vec!["source", "program", "model", "contexts"]
+        vec!["source", "program", "model", "contexts", "verdict"]
     );
-    assert!(r.contains(&"uncovered stratum verdict unreplayed".to_string()));
-    assert!(!r.iter().any(|l| l.starts_with("covered stratum verdict")));
+    assert!(r.contains(&"uncovered stratum budget unreplayed".to_string()));
+    assert!(!r.iter().any(|l| l.starts_with("covered stratum budget")));
 
     let p = paths("pos-v04");
     let r = record(&prism(true, &p.list()));
-    assert_eq!(line(&r, "answer "), "not now unreplayed verdict");
+    assert_eq!(line(&r, "answer "), "not now unreplayed budget");
     assert_eq!(starting(&r, "derived ")[2], "model agreed");
     assert_eq!(starting(&r, "derived ")[3], "contexts agreed");
-    assert!(r.contains(&"uncovered stratum verdict unreplayed".to_string()));
+    assert_eq!(starting(&r, "derived ")[4], "verdict agreed");
+    assert!(r.contains(&"uncovered stratum budget unreplayed".to_string()));
     let score = p.score.as_ref().expect("pos-v04 has a score");
     assert!(r.contains(&format!("uncovered input score {} unread", b3(score))));
 }

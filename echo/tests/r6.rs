@@ -157,9 +157,14 @@ fn unsaid(record: &str) -> String {
     record
         .lines()
         .filter(|l| !l.starts_with('#'))
-        .map(|l| match (l.starts_with("hole "), l.find(" #")) {
-            (true, Some(at)) => format!("{}\n", &l[..at + 2]),
-            _ => format!("{l}\n"),
+        .map(|l| {
+            match (
+                l.starts_with("hole "),
+                l.get(12..).and_then(|v| v.find(" #")),
+            ) {
+                (true, Some(at)) => format!("{}\n", &l[..12 + at + 2]),
+                _ => format!("{l}\n"),
+            }
         })
         .collect()
 }
@@ -180,7 +185,11 @@ fn taut_record_vectors_byte_for_byte() {
         let p = verdict::record_text(&read(&format!("{nn}-source.pact-text")), &label)
             .unwrap_or_else(|| panic!("{nn}: echo derives its record"));
         assert_eq!(p.as_bytes(), unhex(&field(name, "hex")), "{nn}");
-        assert_eq!(hex(&address::hash(p.as_bytes())), field(name, "blake3"), "{nn}");
+        assert_eq!(
+            hex(&address::hash(p.as_bytes())),
+            field(name, "blake3"),
+            "{nn}"
+        );
     }
 }
 
@@ -223,7 +232,11 @@ fn rings_records_are_derived() {
             .expect("a file line");
         let p = verdict::record_text(&t.source, &label)
             .unwrap_or_else(|| panic!("{name}: echo derives its record"));
-        assert_eq!(unsaid(&p), unsaid(&record), "{name}");
+        // The fixtures' Dark-2 records predate H4 v3.3.1's W1 (the blank
+        // line before an `unknown` record's hole lines); the tune reads sets,
+        // so blank lines are compared only in Taut's byte vectors above.
+        let unblank = |s: &str| unsaid(s).replace("\n\n", "\n");
+        assert_eq!(unblank(&p), unblank(&record), "{name}");
     }
 }
 
@@ -272,11 +285,7 @@ fn ct_a3_and_vector_54() {
     let l = verdict_lines(&a);
     let v54 = field("54-interval-verdict-words.vector", "text");
     assert!(l.contains(&v54), "{l:?}");
-    let kind = |k: &str| {
-        l.iter()
-            .filter(|x| x.split(' ').nth(2) == Some(k))
-            .count()
-    };
+    let kind = |k: &str| l.iter().filter(|x| x.split(' ').nth(2) == Some(k)).count();
     assert_eq!(kind("verdict"), 1);
     assert_eq!(kind("record"), 9, "{l:?}");
     assert_eq!(kind("shadowed"), 1, "{l:?}");
@@ -414,7 +423,10 @@ fn vector_84_shadowed() {
         record: record.clone().into_bytes(),
     });
     assert!(verdict_lines(&a).is_empty(), "{:?}", verdict_lines(&a));
-    let with = record.replace("true        m(a)\n", "true        m(a)\ntrue        p(a, b)\n");
+    let with = record.replace(
+        "true        m(a)\n",
+        "true        m(a)\ntrue        p(a, b)\n",
+    );
     let a = run(&Triple {
         source,
         certificate,
@@ -453,7 +465,11 @@ fn the_fixture_table() {
         assert_ne!(a.verdict, Verdict::Rings, "{name}");
         let budgeted = String::from_utf8_lossy(&t.certificate).contains("\nerasure ");
         if expect == "rings" {
-            assert!(!matches!(a.verdict, Verdict::Dissonant(_)), "{name}: {:?}", intervals(&a));
+            assert!(
+                !matches!(a.verdict, Verdict::Dissonant(_)),
+                "{name}: {:?}",
+                intervals(&a)
+            );
             if !budgeted {
                 assert_eq!(lines(&a)[0], NEXT, "{name}");
             }

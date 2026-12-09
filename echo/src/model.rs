@@ -265,8 +265,31 @@ pub fn gamma(
     context: &BTreeSet<Atom>,
     meter: &mut Meter,
 ) -> Result<Positive, Exhausted> {
+    stages(facts, rules, context, &|_| false, meter)
+}
+
+/// The least model of `facts` and `rules` in which no atom `removable`
+/// holds may be used or derived (Note §6.7 H2, light truths of a positive
+/// program: "the least model of the eval program in which no removable
+/// atom may be used or derived"). Charged as γ is.
+pub fn forced(
+    facts: &[Atom],
+    rules: &[Rule<'_>],
+    removable: &dyn Fn(&Atom) -> bool,
+    meter: &mut Meter,
+) -> Result<Positive, Exhausted> {
+    stages(facts, rules, &BTreeSet::new(), removable, meter)
+}
+
+fn stages(
+    facts: &[Atom],
+    rules: &[Rule<'_>],
+    context: &BTreeSet<Atom>,
+    removable: &dyn Fn(&Atom) -> bool,
+    meter: &mut Meter,
+) -> Result<Positive, Exhausted> {
     let mut run = Positive::default();
-    for f in facts {
+    for f in facts.iter().filter(|f| !removable(f)) {
         run.depth.insert(f.clone(), 0);
     }
     let mut round = 0;
@@ -283,7 +306,7 @@ pub fn gamma(
             instances(rule, &index, &mut formed);
             for (head, premises, negs) in formed {
                 meter.spend()?;
-                if negs.iter().any(|n| context.contains(n)) {
+                if negs.iter().any(|n| context.contains(n)) || removable(&head) {
                     continue;
                 }
                 if !run.depth.contains_key(&head) {

@@ -153,7 +153,7 @@ fn replace(bytes: &[u8], prefix: &str, with: &str) -> Vec<u8> {
 
 /// What R2, R3 and R4 agree with answers the next stratum (R4 retired
 /// `model`).
-const NEXT: &str = "unknown unreplayed verdict";
+const NEXT: &str = "unknown unreplayed budget";
 
 fn source_line(left: &str, right: &str) -> String {
     format!("interval source source {left} {right} about none at none 0 by 1")
@@ -581,13 +581,15 @@ fn check_1_judges_each_address() {
 /// `ct-a4-spurious-fact`, refused for its own reason: `dissonant source`.
 /// The certificate claims F with `edge(a, z)`; echo's F is 20b's. From R4
 /// on, its layers' `edge(a, z)` and `path(a, z)` are `stray` too (Note
-/// §6.2's row: "CT-A4: one cause, named once").
+/// §6.2's row: "CT-A4: one cause, named once"). From R6 on, its record's
+/// `true 10` and `true path(a, z)` are `record` lines, and so is the
+/// `true 9` echo derives.
 #[test]
 fn ct_a4_is_refused_for_its_spurious_fact() {
     let (t, expect) = fixture("ct-a4-spurious-fact");
     assert_eq!(expect, "dissonant source");
     let a = run(&t);
-    assert_eq!(lines(&a)[0], "dissonant 3");
+    assert_eq!(lines(&a)[0], "dissonant 6");
     assert_eq!(
         intervals(&a)[0],
         source_line(
@@ -595,9 +597,12 @@ fn ct_a4_is_refused_for_its_spurious_fact() {
             &field("20b-facts.vector", "blake3"),
         )
     );
-    assert!(intervals(&a)[1..]
+    assert!(intervals(&a)[1..3]
         .iter()
         .all(|i| i.starts_with("interval structure stray ")));
+    assert!(intervals(&a)[3..]
+        .iter()
+        .all(|i| i.starts_with("interval verdict record ")));
     assert_eq!(a.exit(), 1);
 }
 
@@ -634,7 +639,9 @@ fn dark_headers_are_judged() {
 /// can: W beside a hole that adds, whose positive core has no certain
 /// paradox, is `unknown`, so `none` (the claimed P and F are two `source`
 /// lines). A positive source with no certain paradox still turns on the
-/// light (R6), so check 1 waits, whatever the claim.
+/// light, so check 1 waits, whatever the claim; R6 judges the record
+/// against the light it derives (v01's record isn't this source's: only
+/// `verdict`-stratum lines).
 #[test]
 fn check_1_waits_for_the_light_it_needs() {
     let (v01, _) = fixture("pos-v01");
@@ -643,7 +650,11 @@ fn check_1_waits_for_the_light_it_needs() {
         certificate: v01.certificate.clone(),
         record: v01.record.clone(),
     };
-    assert_eq!(lines(&run(&t(b"fact e(a, b)\nfact X\n")))[0], NEXT);
+    let a = run(&t(b"fact e(a, b)\nfact X\n"));
+    assert!(lines(&a)[0].starts_with("dissonant "));
+    assert!(intervals(&a)
+        .iter()
+        .all(|i| i.starts_with("interval verdict ")));
     let a = run(&t(
         b"fact p(a)\nrule r q(?x) requires p(?x), not s(?x)\nfact X\n",
     ));
@@ -653,7 +664,11 @@ fn check_1_waits_for_the_light_it_needs() {
         source_line(&hex(&header.facts.expect("F")), "none"),
     ];
     want.sort();
-    assert_eq!(intervals(&a), want);
+    let upstream: Vec<String> = intervals(&a)
+        .into_iter()
+        .filter(|i| !i.starts_with("interval verdict "))
+        .collect();
+    assert_eq!(upstream, want);
 }
 
 /// A Dark source printed with a model: check 1 judges its header, and
@@ -672,13 +687,14 @@ fn a_dark_source_with_a_model() {
         .head()
         .expect("a Dark source has a head");
     let head = hex(&address::atom(&Tau::mirror_certificate(), &head));
-    let dark_source =
-        format!("interval source dark-source none {head} about none at none 0 by 1");
+    let dark_source = format!("interval source dark-source none {head} about none at none 0 by 1");
     let dark = format!("interval verdict dark none {head} about performance at none 0 by 1");
+    // The record right for this source (H4's `unknown` form; R6 agrees).
+    let record = b"verdict     unknown\nfile        \"s\"\nshaped_by   none\n\nhole        # 1:6 #\nbasis       unread 1\n".to_vec();
     let t = Triple {
         source: source.clone(),
         certificate: v01.certificate.clone(),
-        record: v01.record.clone(),
+        record: record.clone(),
     };
     let a = run(&t);
     let header = certificate::read(&v01.certificate).expect("reads").header;
@@ -688,19 +704,13 @@ fn a_dark_source_with_a_model() {
     ];
     want.sort();
     want.insert(0, dark_source.clone());
-    let l = intervals(&a);
-    assert_eq!(lines(&a)[0], "dissonant 5", "{l:?}");
-    assert_eq!(&l[..3], &want[..]);
-    assert_eq!(l[3], dark);
-    assert!(l[4].starts_with("interval verdict hole none "), "{l:?}");
-    assert!(l[4].ends_with(" about record at none 0 by 1"), "{l:?}");
+    want.push(dark.clone());
+    assert_eq!(intervals(&a), want);
 
     // The header right for a reader Dark (all `none`), the record right,
     // and each of the three model keys alone: check 2's line, beside the
     // `dark` line.
     let bare = "certificate  1\nresult       none\nprogram      none\nfacts        none\nengine       none\ndark-order   none\n\n";
-    let record =
-        b"verdict     unknown\nfile        \"s\"\nshaped_by   none\n\nhole        # 1:6 #\n".to_vec();
     let with = |body: &str| Triple {
         source: source.clone(),
         certificate: format!("{bare}{body}").into_bytes(),
@@ -717,11 +727,14 @@ fn a_dark_source_with_a_model() {
     // The head claimed too: check 2 alone.
     let a = run(&with("layer        0 edge(a, b)\ndark         2 at 1:6\n"));
     assert_eq!(lines(&a)[0], "dissonant 1");
-    assert_eq!(intervals(&a), [dark_source.clone()]);
+    assert_eq!(intervals(&a), std::slice::from_ref(&dark_source));
     // A `result` alone is not check 2's: it is the `address` interval (R8).
     let resulted = format!(
         "{}dark         2 at 1:6\n",
-        bare.replace("result       none", &format!("result       {}", "ab".repeat(32)))
+        bare.replace(
+            "result       none",
+            &format!("result       {}", "ab".repeat(32))
+        )
     );
     let a = run(&Triple {
         source,
@@ -777,9 +790,16 @@ fn the_fixture_table() {
     for name in &names {
         let a = run(&fixture(name).0);
         assert_ne!(a.verdict, Verdict::Rings, "{name}");
+        // R2's and R3's lines: R4's and R5's `structure` lines and R6's
+        // (`verdict`, `record`, `shadowed`, ct-a3's `dark 255`) are their
+        // tables'.
         let l: Vec<String> = intervals(&a)
             .into_iter()
             .filter(|i| !i.starts_with("interval structure "))
+            .filter(|i| {
+                !["verdict", "record", "shadowed"].contains(&i.split(' ').nth(2).unwrap_or(""))
+            })
+            .filter(|_| name != "ct-a3-clear-hides-functional")
             .collect();
         if let Some((_, source, r2)) = refused.iter().find(|(n, _, _)| n == name) {
             assert_eq!(l.len(), source.len() + r2, "{name}");
@@ -804,10 +824,17 @@ fn the_fixture_table() {
 /// among the printed intervals", the tune's test docstring), so a kind
 /// beyond it is no disagreement; echo's are listed exactly: `source` on
 /// the four fixtures that claim `none` for P and F (Q35); `stray` on ct-a4
-/// (its spurious atoms' layers) and `missing` on ct-a10 (Q44).
+/// (its spurious atoms' layers) and `missing` on ct-a10 (Q44). R6's
+/// (`verdict`, `record`, `shadowed`; ct-a3's `dark 255`) are owned where
+/// the certificate claims no budget (a budget's record is R7's): the
+/// records that claim another light (ct-a1, ct-a3, ct-a4, ct-a5, ct-a6,
+/// ct-a9, ct-a10) print `record` lines beyond the tune's lower bound.
 #[test]
 fn the_kinds_agree_with_the_tune() {
-    const OWNED: [&str; 9] = [
+    const OWNED: [&str; 12] = [
+        "verdict",
+        "record",
+        "shadowed",
         "hole",
         "dark",
         "dark-source",
@@ -839,9 +866,12 @@ fn the_kinds_agree_with_the_tune() {
                 for k in echo.difference(&tune) {
                     beyond.push(format!("{name} {k}"));
                 }
+                // A budget claim's record is R7's (R6 waits on it).
+                let budgeted = String::from_utf8_lossy(&t.certificate).contains("\nerasure ");
                 let owned: BTreeSet<String> = tune
                     .iter()
                     .filter(|k| OWNED.contains(&k.as_str()))
+                    .filter(|k| !(budgeted && OWNED[..3].contains(&k.as_str())))
                     .cloned()
                     .collect();
                 assert!(owned.is_subset(&echo), "{name}: {owned:?} not in {echo:?}");
@@ -859,6 +889,7 @@ fn the_kinds_agree_with_the_tune() {
             "a1-record-dark-in-clear",
             "ct-a10-truncated-claims-fixed",
             "ct-a2-missing-derivation",
+            "ct-a3-clear-hides-functional",
             "ct-a4-spurious-fact",
             "ct-a5-readable-dark",
             "ct-a6-unsafe-with-model",
@@ -872,12 +903,24 @@ fn the_kinds_agree_with_the_tune() {
         beyond,
         [
             "ct-a1-stable-model-witness missing",
+            "ct-a1-stable-model-witness record",
+            "ct-a1-stable-model-witness shadowed",
             "ct-a1-stable-model-witness stray",
             "ct-a1-stable-model-witness unlayered",
+            "ct-a1-stable-model-witness verdict",
             "ct-a10-truncated-claims-fixed missing",
+            "ct-a10-truncated-claims-fixed record",
             "ct-a12-budget-stop source",
+            "ct-a3-clear-hides-functional dark",
+            "ct-a3-clear-hides-functional record",
+            "ct-a3-clear-hides-functional shadowed",
+            "ct-a4-spurious-fact record",
             "ct-a4-spurious-fact stray",
+            "ct-a5-readable-dark record",
             "ct-a5-readable-dark source",
+            "ct-a5-readable-dark verdict",
+            "ct-a6-unsafe-with-model record",
+            "ct-a9-circular-pair record",
             "e1-false-budget-clear source",
             "e1-false-budget-opaque source",
         ]
@@ -1005,7 +1048,7 @@ fn intervals_sort_by_stratum_then_bytes() {
         .iter()
         .map(|i| match i.left {
             Side::Addr(a) => (i.stratum, a[0]),
-            Side::None => (i.stratum, 255),
+            Side::None | Side::Word(_) => (i.stratum, 255),
         })
         .collect();
     assert_eq!(
@@ -1033,12 +1076,20 @@ fn strata_compose_in_one_list() {
     record.extend_from_slice(b"hole        # 9:9 #\n");
     let t = Triple { record, ..t };
     let a = run(&t);
-    assert_eq!(lines(&a)[0], "dissonant 4");
+    // R6's three `record` lines (r3::ct_a4_is_refused_for_its_spurious_fact)
+    // sort after R2's `hole` in the verdict stratum.
+    assert_eq!(lines(&a)[0], "dissonant 7");
     let l = intervals(&a);
     assert!(l[0].starts_with("interval source source "), "{l:?}");
     assert!(l[1].starts_with("interval structure stray "), "{l:?}");
     assert!(l[2].starts_with("interval structure stray "), "{l:?}");
     assert!(l[3].starts_with("interval verdict hole "), "{l:?}");
+    assert!(
+        l[4..]
+            .iter()
+            .all(|i| i.starts_with("interval verdict record ")),
+        "{l:?}"
+    );
     let Verdict::Dissonant(found) = &a.verdict else {
         panic!("dissonant")
     };

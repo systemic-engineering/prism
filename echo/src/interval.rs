@@ -33,11 +33,13 @@ pub const STRATA: [&str; 7] = [
     "piece",
 ];
 
-/// One side of an interval: an address, or `none`.
+/// One side of an interval: an address, or `none`; for kind `verdict`
+/// only, the verdict word as a `sym` (Note §6.2, Taut O9), printed bare.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Side {
     None,
     Addr(Address),
+    Word(&'static str),
 }
 
 impl Side {
@@ -45,12 +47,14 @@ impl Side {
         match self {
             Side::None => Value::Sym("none".into()),
             Side::Addr(a) => Value::Addr(*a),
+            Side::Word(w) => Value::Sym((*w).into()),
         }
     }
 
     fn print(&self, out: &mut String) {
         match self {
             Side::None => out.push_str("none"),
+            Side::Word(w) => out.push_str(w),
             Side::Addr(a) => {
                 for b in a {
                     let _ = write!(out, "{b:02x}");

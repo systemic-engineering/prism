@@ -137,9 +137,7 @@ impl Performance {
     /// §6.2, "Check 2, `dark-source`", mirror `1deb986d`). A Dark source's
     /// performance carries none (check 2).
     pub fn carries_model(&self) -> bool {
-        !self.layers.is_empty()
-            || !self.derives.is_empty()
-            || !self.contexts.is_empty()
+        !self.layers.is_empty() || !self.derives.is_empty() || !self.contexts.is_empty()
     }
 
     /// The model's address, recomputed from the layers: the positive run's
