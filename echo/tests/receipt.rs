@@ -1061,6 +1061,33 @@ fn a_typed_record_is_decided() {
     );
 }
 
+/// A B that R6 has no method for (W beside a hole that adds: R5's
+/// `unknown shadow under W`, a `not` and a line that doesn't read):
+/// `record` is `Maybe(unreplayed record)`, never a Match and never a
+/// refutation. The only gap left in P since Q61 and Q66.
+#[test]
+fn a_record_r6_cannot_print_is_a_gap() {
+    let mut m = Mem::default();
+    let body = b"fact ok(a)\nrule n n requires not m\nfact X\n";
+    let blob = m.put("blob", body);
+    let root = m.tree(&[("100644", "a", blob)]);
+    let c = m.commit(root);
+    let call = call_of(c, &["a"]);
+    assert_eq!(record_text(&composed(&[body], &call.q), "query"), None);
+    let s = format!(
+        "cut         {}\nquestion    {}\nread        {}\nread        {}\nread        {}\nselection   \"a\"\nscope       1\nrecord      {RECORD}\n",
+        hex(&c),
+        hex(echo::address::hash(call.q.as_bytes()).as_slice()),
+        r(c, "commit"),
+        r(root, "tree"),
+        r(blob, "blob \"a\"")
+    );
+    assert_eq!(
+        replay(s.as_bytes(), &call, &m),
+        Verdict::Maybe(Reason::Unreplayed)
+    );
+}
+
 /// A fault on a tree (Mara's fifth choice, measured by g03–g05): absent and
 /// `missing` agree, and nothing under it is read; read whole or `re-hash`
 /// over an absent tree is a gap. A commit's fault (m10–m12): one without its

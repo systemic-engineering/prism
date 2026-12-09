@@ -759,3 +759,43 @@ fn the_flag_is_the_second_word_only() {
         "usage: prism echo <source> <certificate> <record> [<score>]\n"
     );
 }
+
+/// The trace's two undecided shapes (the gate's coverage found them
+/// unexercised after Q61, Q66 and Q69 took their old cases): a stratum
+/// with intervals and an open claim (vector 01 with a layer line repeated,
+/// Q42, and a derivation by a rule id it doesn't have, `extra`), and the
+/// verdict stratum `open` where R6 has no method (W, an open light, no
+/// certain paradox: nothing lit to run).
+#[test]
+fn the_trace_prints_open_strata() {
+    let p = paths("pos-v01");
+    let src = std::fs::read(&p.source).expect("s");
+    let rec = std::fs::read(&p.record).expect("r");
+    let mut cert = std::fs::read(&p.certificate).expect("c");
+    cert.extend_from_slice(
+        b"layer        0 edge(a, b)\nderive       path(a, b) by nowhere from edge(a, b)\n",
+    );
+    let inputs = Inputs {
+        source: Some(&src),
+        certificate: Some(&cert),
+        record: Some(&rec),
+        score: None,
+    };
+    let (_, w) = witness::witness(&inputs, BUDGET);
+    let printed = w.print();
+    assert!(printed.contains(" dissonant 1 open\n"), "{printed}");
+
+    let src = b"fact p(a, b)\nrule r q(?x) requires p(?x, ?y), not s(?x)\nfunctional p(1) -> 2\nfunctional p(5) -> 1\n";
+    let w4 = paths("pos-v04");
+    let cert = std::fs::read(&w4.certificate).expect("c");
+    let rec = std::fs::read(&w4.record).expect("r");
+    let inputs = Inputs {
+        source: Some(src),
+        certificate: Some(&cert),
+        record: Some(&rec),
+        score: None,
+    };
+    let (_, w) = witness::witness(&inputs, BUDGET);
+    let printed = w.print();
+    assert!(printed.contains("stratum verdict open\n"), "{printed}");
+}
