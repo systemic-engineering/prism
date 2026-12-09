@@ -374,10 +374,8 @@ pub fn derive<'a>(
             // Keys and values in R2's spelling (Q61); the hub the least
             // value by that text's bytes.
             let key: Vec<String> = key.iter().map(|v| spell(v)).collect();
-            let values: BTreeSet<String> = atoms
-                .iter()
-                .map(|a| spell(&a.args[decl.value]))
-                .collect();
+            let values: BTreeSet<String> =
+                atoms.iter().map(|a| spell(&a.args[decl.value])).collect();
             let mut values = values.into_iter();
             let hub = values.next().unwrap_or_default();
             for other in values {

@@ -902,19 +902,16 @@ fn what_r4_cannot_print_stays_unreplayed() {
         lines(&a)[3..],
         [structure("stray", &fact_addr("path(d, a)"), "none", 2, 1)]
     );
-    for line in ["layer        0 edge(a, b)"] {
-        let mut c = f.certificate.clone();
-        c.extend_from_slice(line.as_bytes());
-        c.push(b'\n');
-        let t = Triple {
-            source: f.source.clone(),
-            certificate: c,
-            record: f.record.clone(),
-        };
-        let a = run(&t);
-        assert_eq!(lines(&a)[0], NEXT, "{line}");
-        assert_eq!(a.exit(), 2);
-    }
+    // A layer line repeated (Q42).
+    let mut c = f.certificate.clone();
+    c.extend_from_slice(b"layer        0 edge(a, b)\n");
+    let a = run(&Triple {
+        source: f.source.clone(),
+        certificate: c,
+        record: f.record.clone(),
+    });
+    assert_eq!(lines(&a)[0], NEXT);
+    assert_eq!(a.exit(), 2);
 }
 
 /// Taut's 95 and 97: W beside a line that doesn't read, so `unknown`
