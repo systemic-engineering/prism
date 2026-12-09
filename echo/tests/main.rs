@@ -4,7 +4,8 @@
 //! docs/spec/echo-vectors/mirror (see its README for the commit and the
 //! paths); everything else is written here from mirror's spec text, each case
 //! citing its section. No test reads mirror's engine source, or derives from
-//! it.
+//! it. The receipt vectors (docs/spec/echo-vectors/receipt) are Seam's,
+//! written from mirror's S-f by a second author (prism-036).
 
 mod address;
 mod bin;
@@ -16,6 +17,7 @@ mod r2;
 mod r3;
 mod r4;
 mod readers;
+mod receipt;
 mod refusals;
 mod replay;
 mod source;
