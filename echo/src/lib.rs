@@ -24,11 +24,14 @@ pub mod integrity;
 pub mod interval;
 pub mod model;
 pub mod program;
+pub mod receipt;
 pub mod record;
 pub mod replay;
+pub mod sha256;
 pub mod source;
 pub mod value;
 pub mod witness;
+pub mod zlib;
 
 pub use address::{Address, Tau};
 pub use cut::{cut, Cut, Reflection};

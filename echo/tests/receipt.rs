@@ -739,6 +739,19 @@ fn inflate_refuses_what_isnt_one_zlib_stream() {
     assert_eq!(inflate(&long), None, "a byte after the stream");
     assert_eq!(inflate(&good[..good.len() - 1]), None, "cut short");
     assert_eq!(inflate(&[0x78, 0x01, 0x07]), None, "BTYPE 3");
+    // a fixed block: length code 257 (0000001), then distance code 30
+    // (11110), which §3.2.6 says never occurs: no code of any length
+    assert_eq!(
+        inflate(&[0x78, 0x01, 0x03, 0x3e, 0x00, 0x00]),
+        None,
+        "distance 30"
+    );
+    // two stored blocks, the first not final: "a" then "b"
+    let two = [
+        0x78, 0x01, 0x00, 0x01, 0x00, 0xfe, 0xff, b'a', 0x01, 0x01, 0x00, 0xfe, 0xff, b'b', 0x01,
+        0x26, 0x00, 0xc4,
+    ];
+    assert_eq!(inflate(&two), Some(b"ab".to_vec()), "two blocks");
 }
 
 // ── synthetic stores: what the vectors don't reach ───────────────────────────
