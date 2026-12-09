@@ -120,7 +120,7 @@ fn name(p: &Path) -> &str {
 /// `Maybe(unreplayed record)`. R is spec, but its P (pact's record text) is
 /// certificate replay R6's. Every other line of each agrees. When R6 lands,
 /// these rows go and their `expect` is compared like the rest.
-const PENDING: [(&str, &str); 21] = [
+const PENDING: [(&str, &str); 22] = [
     ("m01-one-file", "every line but `record` agrees"),
     ("m02-nested-each-tree-once", "G agrees on every read"),
     ("m03-not-there", "no blob read, B = q"),
@@ -166,6 +166,10 @@ const PENDING: [(&str, &str); 21] = [
     ("g06-two-paths-one-blob", "one blob line per path (G5)"),
     ("g07-one-tree-two-dirs", "one tree line per address (G2)"),
     ("g08-order-not-a-sort", "root, a-b, a (G2)"),
+    (
+        "g09-unknown-entry-mode",
+        "two odd modes, inner and last, not fetched (Mara's (c))",
+    ),
 ];
 
 fn pending(name: &str) -> Option<Reason> {
@@ -228,7 +232,7 @@ fn answer(v: &Path) -> Verdict {
 #[test]
 fn every_vector_answers_its_expect_or_its_pending_maybe() {
     let all = vectors();
-    assert_eq!(all.len(), 53);
+    assert_eq!(all.len(), 55);
     let index = fs::read_to_string(dir().join("INDEX")).expect("INDEX");
     let listed: Vec<&str> = index.lines().map(|l| fields(l)[0].0).collect();
     let mut names: Vec<&str> = all.iter().map(|p| name(p)).collect();
@@ -261,10 +265,10 @@ fn every_vector_answers_its_expect_or_its_pending_maybe() {
         compared += 1;
     }
     eprintln!("R-receipt, MEASURED: {counts:?}; {compared} against expect, {held} pending");
-    assert_eq!((compared, held), (32, 21));
+    assert_eq!((compared, held), (33, 22));
     assert_eq!(
         counts.into_iter().collect::<Vec<_>>(),
-        vec![("False", 16), ("Maybe", 24), ("True(Mismatch)", 13)]
+        vec![("False", 16), ("Maybe", 25), ("True(Mismatch)", 14)]
     );
     for (n, why) in PENDING {
         assert!(all.iter().any(|p| name(p) == n), "{n} is a vector");
@@ -292,7 +296,6 @@ fn g_decides_the_order_and_r_waits_on_p() {
         Verdict::Maybe(Reason::Unreplayed)
     );
     assert_eq!(format!("{}", Reason::Unreplayed), "unreplayed record");
-    assert_eq!(format!("{}", Reason::Mode), "mode");
 }
 
 /// G, as echo derives it: the commit; trees first-need, walking the paths in
@@ -394,8 +397,9 @@ fn r_composes_b() {
 /// of S-d's five, at any segment of a selected path, makes that path `maybe`
 /// (mode); nothing is fetched for it and no read line is written, as for a
 /// link; the tree that holds it parsed, so it isn't `malformed`, and its
-/// other entries resolve. A receipt that agrees is `Maybe(mode)`; one that
-/// differs is refuted like any other.
+/// other entries resolve. The path's `maybe` is about the answer, not the
+/// receipt: one that agrees is a Match by S-f (Seam's g09), so in echo it
+/// waits only on `record`; one that differs is refuted like any other.
 #[test]
 fn the_five_choices_and_the_entry_mode() {
     let mut m = Mem::default();
@@ -489,8 +493,7 @@ fn the_five_choices_and_the_entry_mode() {
             .map(|l| format!("read        {l}"))
             .collect::<Vec<_>>()
     );
-    let mode = Verdict::Maybe(Reason::Mode);
-    assert_eq!(replay(&receipt(&call, &honest), &call, &m), mode);
+    assert_eq!(replay(&receipt(&call, &honest), &call, &m), unreplayed);
     // the odd tree's line dropped: refuted, never a Maybe
     let wrong = [
         r(c2, "commit"),
@@ -575,7 +578,7 @@ fn every_receipt_that_reads_prints_back_byte_for_byte() {
             n += 1;
         }
     }
-    assert_eq!(n, 37);
+    assert_eq!(n, 39);
 }
 
 fn hole(line: usize, column: usize, what: Unfit) -> Hole {
@@ -807,7 +810,7 @@ fn every_fixture_object_inflates_and_all_but_the_forged_one_rehash() {
             }
         }
     }
-    assert_eq!(whole, 66);
+    assert_eq!(whole, 73);
     let mut forged: Vec<String> = forged
         .iter()
         .map(|p| {
