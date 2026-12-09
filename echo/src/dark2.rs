@@ -364,14 +364,12 @@ pub fn report(source: &Source) -> Report {
     } else {
         // Every predicate a hole or a declaration could remove (H1's `D`,
         // the general rule, a paradox's group): D(#) is every predicate
-        // used with arity >= 2 in a line that read; a declaration hole's,
-        // its predicate at arity >= 2 (G1); and every declared predicate.
-        let wide = |p: &String| {
-            arity.get(p).is_some_and(|a| a.iter().any(|&n| n >= 2))
-                || queries
-                    .iter()
-                    .any(|(q, _)| &q.pred == p && q.args.len() >= 2)
-        };
+        // used with arity >= 2 in a line that read, counted over the set
+        // H1 counts arities over (G7: the facts and the rules, never a
+        // query; R6's reading, docs/spec/echo.md Q68); a declaration
+        // hole's, its predicate at arity >= 2 (G1); and every declared
+        // predicate.
+        let wide = |p: &String| arity.get(p).is_some_and(|a| a.iter().any(|&n| n >= 2));
         let removable = |p: &String| {
             (unread && wide(p)) || (ill_preds.contains(p) && wide(p)) || declared.contains(p)
         };
