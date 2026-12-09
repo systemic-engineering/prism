@@ -150,7 +150,7 @@ const PARITY: [(&str, &str); 38] = [
     ),
     (
         "ct-a3-clear-hides-functional",
-        "7c980726767a7cd2101b4a55e89e787c17bbe09ed8958464118288ff5dcbfc2c",
+        "5e3fe47e38661dcedcfa11e1cfbac99bbcb18fea218c2df11f62fa56a679626b",
     ),
     (
         "ct-a4-spurious-fact",

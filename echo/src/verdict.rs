@@ -480,8 +480,11 @@ pub fn derive<'a>(
     ) else {
         return Ok(None);
     };
+    // H7's shadow (Q60, mirror 2650790f): R⁺, R⁻, and every predicate a
+    // paradox declares (H2's shadow, v3.1.1).
     let mut reach = plus;
     reach.extend(minus);
+    reach.extend(paradox.iter().cloned());
     Ok(Some(Derived {
         word,
         shaped_by: shaped_by.into_iter().collect(),
@@ -827,8 +830,8 @@ pub fn judge(derived: &Derived, record: &RecordLines, performance: &Performance)
 
 impl Derived {
     /// H7: a claimed light line the shadow covers. A `true <atom>` that
-    /// isn't a light truth, on a predicate in `R⁺` (or `R⁺ = *`) or `R⁻`,
-    /// or one of W's undefined atoms; a `false <atom>` on such a predicate;
+    /// isn't a light truth, on a predicate in `R⁺` (or `R⁺ = *`), `R⁻` or
+    /// declared by a paradox (Q60), or one of W's undefined atoms; a `false <atom>` on such a predicate;
     /// an exact `true <k>` while a hole is open.
     fn shades(&self, text: &str) -> bool {
         let Some((key, value)) = text.split_once(' ') else {

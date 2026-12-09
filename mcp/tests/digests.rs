@@ -53,7 +53,7 @@ pub const PARITY: [(&str, &str); 38] = [
     ),
     (
         "ct-a3-clear-hides-functional",
-        "7c980726767a7cd2101b4a55e89e787c17bbe09ed8958464118288ff5dcbfc2c",
+        "5e3fe47e38661dcedcfa11e1cfbac99bbcb18fea218c2df11f62fa56a679626b",
     ),
     (
         "ct-a4-spurious-fact",
@@ -208,7 +208,7 @@ pub const WITNESS: [(&str, &str); 38] = [
     ),
     (
         "ct-a3-clear-hides-functional",
-        "e0e128c51a1b2cf22d08f50225d8cb5e2f42ec19f2ff434d5390b08b5bee1bdf",
+        "ca95cc9dec469f5594428cbf52f06c07f9889fd756df9f39c73bd442bf52f2bd",
     ),
     (
         "ct-a4-spurious-fact",

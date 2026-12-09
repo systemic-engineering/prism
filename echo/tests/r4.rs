@@ -665,7 +665,7 @@ fn the_fixture_table() {
             "dissonant 12",
             &[
                 "dark", "record", "record", "record", "record", "record", "record", "record",
-                "record", "record", "shadowed", "verdict",
+                "shadowed", "shadowed", "shadowed", "verdict",
             ],
         ),
         (
