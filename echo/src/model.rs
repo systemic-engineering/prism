@@ -636,10 +636,12 @@ fn judge_run(
     let mut matched: BTreeSet<Address> = BTreeSet::new();
     for d in derives {
         let Some(&depth) = run.depth.get(&d.head) else {
-            // Not in the model: `stray` names it by its layer. A head that
-            // isn't layered either has no pinned interval (Q40).
+            // Not in the model: `stray` names it by its layer; a head that
+            // isn't layered either is `stray` at `<run> 0` (Note §6.2 at
+            // mirror 2650790f, Q69, prism-022 Q40), as `other_mode` does.
             if !layered.contains(&d.head) {
-                out.undecided = true;
+                out.intervals
+                    .push(line("stray", addr(&d.head), Side::None, 0, 1));
             }
             continue;
         };
