@@ -17,6 +17,7 @@ mod r2;
 mod r3;
 mod r4;
 mod r5;
+mod r6;
 mod readers;
 mod receipt;
 mod refusals;
