@@ -126,7 +126,7 @@ Inputs are JSON strings (text), canonical base64 (bytes), JSON integers, or exac
 - **`heard`** is echo's own: BLAKE3 of each input's bytes as received, the UTF-8 of the decoded JSON string.
 - **The description travels with the tool** (Seam; prism-025 §2). It is built from `echo::replay::STRATA` and `REPLAYED`, so it can't drift from the code:
 
-  > An independent replayer of the positive fragment (R1–R4 of `docs/spec/echo.md` §10: the surface, then the strata source, program, model), sharing blake3 1.8.7 and the spec's authorship lineage with mirror. Strata it can't replay (contexts, verdict, budget, address, score) answer `unknown`, never `rings`.
+  > An independent replayer of the positive fragment (R1–R5 of `docs/spec/echo.md` §10: the surface, then the strata source, program, model, contexts), sharing blake3 1.8.7 and the spec's authorship lineage with mirror. Strata it can't replay (verdict, budget, address, score) answer `unknown`, never `rings`.
 
   A test holds the `1.8.7` against `echo/Cargo.toml`'s pin.
 
