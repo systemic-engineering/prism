@@ -1,0 +1,3 @@
+case        same-tree
+verdict     True(Match)
+note        d1 and d2 are one tree: one line

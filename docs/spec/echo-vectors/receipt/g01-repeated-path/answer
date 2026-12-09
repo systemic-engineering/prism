@@ -1,0 +1,1 @@
+query refused: `paths` must be strictly ascending root-relative paths with no empty, `.` or `..` segment.

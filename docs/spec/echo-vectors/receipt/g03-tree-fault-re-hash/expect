@@ -1,0 +1,3 @@
+case        tree-fault
+verdict     True(Match)
+note        d's tree fails re-hash: its line carries the word, nothing under it is read

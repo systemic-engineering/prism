@@ -1,0 +1,12 @@
+cut         ccca061e803ad107d3414ac8611938744af7f08215baad86bd9a30307ad055f4
+question    f28db25ee0c7487a4c4583e7b6e80eb56ecf82446d7d0b4407654f843b53a4c3
+read        ccca061e803ad107d3414ac8611938744af7f08215baad86bd9a30307ad055f4 commit
+read        50f4919f2a246130a1373d1fb25172131776b9487636eab63108a42a1d1a5770 tree
+read        86ab9d7ee1ac4e0bb1810953846825f8b8525e6555ab1a1c2d3049b23620d68b tree
+read        e875d3e9ce7e2b0b7d44e767f9bb7d67f7be68e0a9ac3be8a416f49972f74b52 tree
+read        e16ba5c6fd5229ce07c6f05c0d03f32af0410a9e3d551b0ab66c089690fe49ee blob "a-b/x.pact-text"
+read        fad95cdb75b09388b125112f72ae95c20659d51f443e0d802e57da832406829c blob "a/y.pact-text"
+selection   "a-b/x.pact-text"
+selection   "a/y.pact-text"
+scope       2
+record      25fd43a73eeafefc07c7d8d00dcba0eb4965db39298d245ddda189dceab07407

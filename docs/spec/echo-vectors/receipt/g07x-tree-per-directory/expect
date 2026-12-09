@@ -1,0 +1,6 @@
+case        same-tree
+verdict     True(Mismatch)
+where       line 6
+expected    "read        4b774fa4168e783e3902d8199a56e14ca94aaba4c21cc79e0aae84e5529d062c blob \"d1/x.pact-text\""
+found       "read        8459df08fef3d2aaadee56103bbb1b00b5cdbc1513d4651afc98846de291004e tree"
+note        trees are de-duplicated by address (G2)

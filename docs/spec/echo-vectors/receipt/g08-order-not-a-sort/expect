@@ -1,0 +1,3 @@
+case        read-order
+verdict     True(Match)
+note        root, a-b, a: '-' sorts before '/'

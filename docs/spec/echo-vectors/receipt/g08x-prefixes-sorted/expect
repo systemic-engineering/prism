@@ -1,0 +1,6 @@
+case        read-order
+verdict     True(Mismatch)
+where       line 5
+expected    "read        e875d3e9ce7e2b0b7d44e767f9bb7d67f7be68e0a9ac3be8a416f49972f74b52 tree"
+found       "read        86ab9d7ee1ac4e0bb1810953846825f8b8525e6555ab1a1c2d3049b23620d68b tree"
+note        a bytewise sort of the prefixes (root, a, a-b) is not G2

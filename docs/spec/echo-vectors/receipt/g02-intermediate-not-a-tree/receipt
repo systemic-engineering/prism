@@ -1,0 +1,9 @@
+cut         ccca061e803ad107d3414ac8611938744af7f08215baad86bd9a30307ad055f4
+question    f28db25ee0c7487a4c4583e7b6e80eb56ecf82446d7d0b4407654f843b53a4c3
+read        ccca061e803ad107d3414ac8611938744af7f08215baad86bd9a30307ad055f4 commit
+read        50f4919f2a246130a1373d1fb25172131776b9487636eab63108a42a1d1a5770 tree
+selection   "f.pact-text/z"
+selection   "lnk/z"
+selection   "sub/z"
+scope       3
+record      1edb91d4934b30ab6bc6a1895aa664ceea46ff2dfd1b683f5946db4ab2d7e23c

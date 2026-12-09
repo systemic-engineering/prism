@@ -1,0 +1,3 @@
+case        tree-fault
+verdict     True(Match)
+note        the entry says tree, the object is a blob: malformed

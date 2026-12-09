@@ -4,11 +4,14 @@
 Usage (stdlib only; b3sum on PATH for the question cross-check):
   nix shell nixpkgs#b3sum -c python3 -I generate.py <mirror-bin> <out-dir> <work-dir>
 
-The fixtures are built here, the merged binary answers each call over
-them, and its receipt is kept byte for byte. Every other receipt is one
-hand mutation of a kept one. Before a receipt is kept, it is checked
-against Seam's own reading of S-d/S-f (the walk below, from git's own
-listing, and BLAKE3(q) by b3sum); a disagreement stops the run.
+The fixtures are built here and the merged binary answers each call over
+them. `spec_receipt` replays S-f (Mara's G0-G5 and R, mirror-050 addendum
+07572dac759) over the store's loose objects with its own reader; the only
+borrowed piece is P, pact's record, which R defines as what `mirror pact
+eval` prints. On a measured case the binary's receipt must equal S-f's, or
+the run stops. On Mara's chosen cases (g*) S-f's receipt is the Match, and
+a differing binary receipt is kept as `<id>-binary`, a Mismatch (DIFFS).
+Every other receipt is one hand mutation of a kept one.
 """
 import os
 import shutil
@@ -16,6 +19,7 @@ import subprocess
 import sys
 import zlib
 import json
+import hashlib
 
 BIN, OUT, WORK = (os.path.abspath(a) for a in sys.argv[1:4])
 GIT_ENV = {
@@ -80,7 +84,8 @@ def serve(r, q, cut, paths):
         timeout=60,
     ).stdout.decode().splitlines()
     res = json.loads(out[1])["result"]
-    assert res["isError"] is False, res
+    if res["isError"]:
+        return res["content"][0]["text"], None
     answer, receipt = (c["text"] for c in res["content"])
     return answer, receipt
 
@@ -95,57 +100,93 @@ def line(key, value):
     return f"{key:<12}{value}"
 
 
-def my_reads(r, cut, paths):
-    """Seam's reading of the get order (README, comma G), from git's own
-    listing: the commit; with any path, its tree; then the trees on the
-    way to each path's last segment, walking the paths in selection order,
-    each tree once; then, in selection order, the blob of each path whose
-    last entry is a regular file. A link, a gitlink, a tree or a missing
-    entry is never fetched. Honest objects only (no faults)."""
-    tree = git(r, "rev-parse", f"{cut}^{{tree}}").strip()
-    reads = [line("read", f"{cut} commit")]
-    if not paths:
-        return reads
-    reads.append(line("read", f"{tree} tree"))
-    blobs = []
-    seen = {tree}
-    for p in paths:
-        cur = tree
-        segs = p.split("/")
-        for i, seg in enumerate(segs):
-            entries = {}
-            for ent in git(r, "ls-tree", cur).splitlines():
-                meta, name = ent.split("\t", 1)
-                mode, kind, addr = meta.split()
-                entries[name] = (mode, kind, addr)
-            if seg not in entries:
-                break
-            mode, kind, addr = entries[seg]
-            last = i == len(segs) - 1
-            if kind == "tree" and not last:
-                if addr not in seen:
-                    reads.append(line("read", f"{addr} tree"))
-                    seen.add(addr)
-                cur = addr
-                continue
-            if kind == "blob" and mode in ("100644", "100755") and last:
-                blobs.append(line("read", f"{addr} blob {quote(p)}"))
-            break
-    return reads + blobs
+def get(gitdir, addr, kind):
+    """One `get` from a store of loose objects, by S-d and W1: the body, or
+    the fault word (`missing`, `re-hash`, `malformed`)."""
+    p = loose(gitdir, addr)
+    if not os.path.exists(p):
+        return "missing", None
+    try:
+        raw = zlib.decompress(open(p, "rb").read())
+    except zlib.error:
+        return "re-hash", None
+    if hashlib.sha256(raw).hexdigest() != addr:
+        return "re-hash", None
+    head, _, body = raw.partition(b"\0")
+    if head.split(b" ")[0] != kind.encode():
+        return "malformed", None
+    return None, body
 
 
-def check_mine(r, q, cut, paths, receipt):
-    """The second route: the kept receipt agrees with Seam's reading."""
-    want = [line("cut", cut), line("question", b3(q.encode()))]
-    want += my_reads(r, cut, paths)
-    want += [line("selection", quote(p)) for p in paths]
-    want += [line("scope", str(len(paths)))]
-    got = receipt.split("\n")
-    assert receipt.endswith("\n"), receipt
-    got = got[:-1]
-    assert got[-1].startswith("record      "), got
-    if got[:-1] != want:
-        sys.exit(f"Seam's reading disagrees with the binary:\nmine {want}\nbin  {got}")
+def entries(body):
+    """A sha256 tree's entries: name -> (mode, address)."""
+    out, i = {}, 0
+    while i < len(body):
+        sp = body.index(b" ", i)
+        nul = body.index(b"\0", sp)
+        out[body[sp + 1:nul].decode()] = (body[i:sp].decode(), body[nul + 1:nul + 33].hex())
+        i = nul + 33
+    return out
+
+
+def pact_record(composed):
+    """P(B, `query`): what `mirror pact eval` prints for a file named
+    `query` holding B (Mara's R, mirror-050 addendum 07572dac759)."""
+    d = os.path.join(WORK, "rec")
+    os.makedirs(d, exist_ok=True)
+    with open(os.path.join(d, "query"), "wb") as f:
+        f.write(composed)
+    return subprocess.run(
+        [BIN, "pact", "eval", "query"], cwd=d, capture_output=True, timeout=60,
+        env={"PATH": os.environ["PATH"], "HOME": os.path.join(WORK, "home")},
+    ).stdout
+
+
+def spec_receipt(gitdir, q, cut, paths):
+    """The receipt S-f says a wall writes (Mara's G0-G5 and R, mirror-050
+    addendum 07572dac759), replayed over a store of loose objects by
+    Seam's own reader: no git, no mirror code. `pact_record` is P."""
+    assert all(a < b for a, b in zip(paths, paths[1:])), "G0: strictly increasing"
+    out = [line("cut", cut), line("question", b3(q.encode()))]
+    blobs_read = []
+    fault, body = get(gitdir, cut, "commit")  # G1
+    if fault is None and not body.startswith(b"tree "):
+        fault = "malformed"
+    out.append(line("read", f"{cut} commit" + (f" unreadable: {fault}" if fault else "")))
+    if fault is None and paths:
+        root = body[5:69].decode()
+        trees = {}  # address -> entries, or None when faulted (G2: by address)
+
+        def tree(addr):
+            if addr not in trees:
+                f, b = get(gitdir, addr, "tree")
+                out.append(line("read", f"{addr} tree" + (f" unreadable: {f}" if f else "")))
+                trees[addr] = None if f else entries(b)
+            return trees[addr]
+
+        wanted = []
+        for p in paths:  # G2, G3, G4
+            cur = tree(root)
+            segs = p.split("/")
+            for seg in segs[:-1]:
+                if cur is None or seg not in cur or cur[seg][0] != "40000":
+                    cur = None
+                    break
+                cur = tree(cur[seg][1])
+            if cur is not None and segs[-1] in cur:
+                mode, addr = cur[segs[-1]]
+                if mode in ("100644", "100755"):
+                    wanted.append((p, addr))
+        for p, addr in wanted:  # G5: one line per path
+            f, b = get(gitdir, addr, "blob")
+            out.append(line("read", f"{addr} blob {quote(p)}" + (f" unreadable: {f}" if f else "")))
+            if f is None:
+                blobs_read.append(b)
+    out += [line("selection", quote(p)) for p in paths]
+    out.append(line("scope", str(len(paths))))
+    composed = b"\n".join(blobs_read + [q.encode()])  # R
+    out.append(line("record", b3(pact_record(composed))))
+    return unlines(out)
 
 
 def export(r, name, edit=None):
@@ -193,6 +234,7 @@ def drop(addr):
 
 
 VECTORS = []
+DIFFS = []  # where the binary differs from S-f (the `-binary` vectors)
 
 
 def vector(vid, case, fixture, q, cut, paths, receipt, answer, expect, note=None):
@@ -303,10 +345,12 @@ def main():
     WD = ["d/e/c.pact-text", "d/h.pact-text", "f/g.pact-text"]
 
     # ── True(Match): the binary's own receipts over their own stores ──
-    def honest(r, q, cut, paths, check=True):
+    def honest(r, q, cut, paths):
+        """Measured choices: the binary's receipt must equal S-f's."""
         ans, rec = serve(r, q, cut, paths)
-        if check:
-            check_mine(r, q, cut, paths, rec)
+        spec = spec_receipt(os.path.join(r, ".git"), q, cut, paths)
+        if rec != spec:
+            sys.exit(f"S-f and the binary disagree on a measured vector:\n{spec}\n{rec}")
         return ans, rec
 
     a1, r1 = honest(one, Q1, cut1, A)
@@ -340,14 +384,14 @@ def main():
     vector("m09-record-collides-2", "answer-level", "collide-2", Q2, cutc2, A, rc2, ac2,
            MATCH, coll)
 
-    af, rf = serve(forged, Q1, cut1, A)
+    af, rf = honest(forged, Q1, cut1, A)
     assert lines(rf)[4].endswith("unreadable: re-hash"), rf
     vector("m10-fault-re-hash", "fault-word", "one-forged", Q1, cut1, A, rf, af, MATCH)
-    at, rt = serve(tag, Q1, cutt, A)
+    at, rt = honest(tag, Q1, cutt, A)
     assert lines(rt)[2].endswith("commit unreadable: malformed"), rt
     vector("m11-fault-malformed-tag-cut", "fault-word", "tag", Q1, cutt, A, rt, at, MATCH)
     missing = "f" * 64
-    am, rm = serve(one, Q1, missing, A)
+    am, rm = honest(one, Q1, missing, A)
     assert lines(rm)[2].endswith("commit unreadable: missing"), rm
     vector("m12-fault-missing-cut", "fault-word", "one", Q1, missing, A, rm, am, MATCH)
 
@@ -448,6 +492,107 @@ def main():
     bad("f14-raw-control-in-path", "a raw TAB inside a quoted path",
         raw.replace(quote("a.pact-text"), quote("a\t.pact-text")))
     bad("f15-not-utf8", "bytes that aren't UTF-8", raw.encode()[:-1] + b"\xff\n")
+
+    # ── Mara's chosen-not-measured cases (mirror-050 addendum 07572dac759) ──
+    # S-f decides; the binary is measured against it. Where they differ, the
+    # binary's receipt is the broken variant `<id>-binary`, a Mismatch.
+    def variant(src, name, edit):
+        export(src, name, edit)
+        w = os.path.join(WORK, "repos", name)
+        shutil.copytree(src, w, symlinks=True)
+        edit(os.path.join(w, ".git"))
+        return w
+
+    def judged(vid, case, fixture, r, q, cut, paths, note):
+        ans, rec = serve(r, q, cut, paths)
+        spec = spec_receipt(os.path.join(r, ".git"), q, cut, paths)
+        vector(vid, case, fixture, q, cut, paths, spec, ans, MATCH, note)
+        if rec != spec:
+            vector(vid + "-binary", case, fixture, q, cut, paths, rec, ans,
+                   mismatch(spec, rec), "the binary at dc2a2828 differs from S-f here")
+            DIFFS.append(vid)
+        return spec
+
+    shapes = repo("shapes", {
+        "a.pact-text": "fact ok(a)\n",
+        "b.pact-text": "fact ok(a)\n",
+        "d1/x.pact-text": "fact ok(x)\n",
+        "d2/x.pact-text": "fact ok(x)\n",
+        "a-b/x.pact-text": "fact ok(p)\n",
+        "a/y.pact-text": "fact ok(q)\n",
+        "f.pact-text": "fact ok(f)\n",
+    }, links=[("lnk", "a.pact-text")], gitlinks=["sub"])
+    cuts = git(shapes, "rev-parse", "HEAD").strip()
+    export(shapes, "shapes")
+    tree_d = git(nested, "rev-parse", "HEAD:d").strip()
+    tforged = variant(nested, "nested-tree-forged", forge(tree_d, b"not a tree\n"))
+    tabsent = variant(nested, "nested-tree-absent", drop(tree_d))
+    # A root tree whose `dir` entry says tree (40000) but names a blob.
+    bad = repo("tree-malformed", {"a.pact-text": "fact ok(a)\n"})
+    blob_m = git(bad, "rev-parse", "HEAD:a.pact-text").strip()
+    raw = (b"100644 a.pact-text\0" + bytes.fromhex(blob_m)
+           + b"40000 dir\0" + bytes.fromhex(blob_m))
+    root_m = subprocess.run(
+        ["git", "-C", bad, "hash-object", "-t", "tree", "--literally", "-w", "--stdin"],
+        env=GIT_ENV, input=raw, capture_output=True, check=True).stdout.decode().strip()
+    cutm = git(bad, "commit-tree", root_m, "-m", "c").strip()
+    git(bad, "update-ref", "refs/heads/trunk", cutm)
+    export(bad, "tree-malformed")
+    NT = ["a.pact-text", "d/b.pact-text", "d/e/c.pact-text"]
+
+    # 1. G0: a repeated path is refused; a receipt naming one can't be canonical.
+    ans, rec = serve(shapes, Q1, cuts, ["a.pact-text", "a.pact-text"])
+    base = spec_receipt(os.path.join(shapes, ".git"), Q1, cuts, ["a.pact-text"])
+    lb = lines(base)
+    dup = lb[:-3] + [lb[-3], lb[-3], line("scope", "2"), lb[-1]]
+    vector("g01-repeated-path", "repeated-path", "shapes", Q1, cuts, ["a.pact-text"] * 2,
+           unlines(dup), ans, false("selection not strictly increasing (G0)"),
+           "the call is refused, nothing is read; the binary refuses it (MEASURED)"
+           if rec is None else "the binary answered a repeated path")
+    if rec is not None:
+        vector("g01-repeated-path-binary", "repeated-path", "shapes", Q1, cuts,
+               ["a.pact-text"] * 2, rec, ans, false("G0: a repeated path is refused"))
+        DIFFS.append("g01")
+    # 2. G3: an intermediate blob, link and gitlink; a faulted tree.
+    judged("g02-intermediate-not-a-tree", "intermediate", "shapes", shapes, Q1, cuts,
+           ["f.pact-text/z", "lnk/z", "sub/z"],
+           "a blob, a link and a gitlink on the way end the walk: root tree only")
+    judged("g03-tree-fault-re-hash", "tree-fault", "nested-tree-forged", tforged, Q1, cutn,
+           NT, "d's tree fails re-hash: its line carries the word, nothing under it is read")
+    judged("g04-tree-fault-missing", "tree-fault", "nested-tree-absent", tabsent, Q1, cutn,
+           NT, "d's tree is missing: its line carries the word, nothing under it is read")
+    judged("g05-tree-fault-malformed", "tree-fault", "tree-malformed", bad, Q1, cutm,
+           ["a.pact-text", "dir/x.pact-text"],
+           "the entry says tree, the object is a blob: malformed")
+    # 3. G5 and R: two paths, one blob address: two lines, B holds it twice.
+    s = judged("g06-two-paths-one-blob", "same-blob", "shapes", shapes, Q1, cuts,
+               ["a.pact-text", "b.pact-text"], "one line per path; B holds the blob twice")
+    ls_ = lines(s)
+    body = b"fact ok(a)\n"
+    once = [l for l in ls_ if not l.endswith('blob "b.pact-text"')]
+    once[-1] = line("record", b3(pact_record(body + b"\n" + Q1.encode())))
+    vector("g06x-one-line-per-address", "same-blob", "shapes", Q1, cuts,
+           ["a.pact-text", "b.pact-text"], unlines(once), "", mismatch(s, unlines(once)),
+           "reading (b), one line per address, is not S-f's G5")
+    # 4. G2: one tree address under two directories is one line.
+    s = judged("g07-one-tree-two-dirs", "same-tree", "shapes", shapes, Q1, cuts,
+               ["d1/x.pact-text", "d2/x.pact-text"], "d1 and d2 are one tree: one line")
+    lt2 = lines(s)
+    ti = [i for i, l in enumerate(lt2) if l.endswith(" tree")][-1]
+    twice = lt2[:ti + 1] + [lt2[ti]] + lt2[ti + 1:]
+    vector("g07x-tree-per-directory", "same-tree", "shapes", Q1, cuts,
+           ["d1/x.pact-text", "d2/x.pact-text"], unlines(twice), "",
+           mismatch(s, unlines(twice)), "trees are de-duplicated by address (G2)")
+    # Mara's order case: first-need in selection order is not a sort of prefixes.
+    s = judged("g08-order-not-a-sort", "read-order", "shapes", shapes, Q1, cuts,
+               ["a-b/x.pact-text", "a/y.pact-text"], "root, a-b, a: '-' sorts before '/'")
+    lo = lines(s)
+    srt = lo[:4] + [lo[5], lo[4]] + lo[6:]
+    vector("g08x-prefixes-sorted", "read-order", "shapes", Q1, cuts,
+           ["a-b/x.pact-text", "a/y.pact-text"], unlines(srt), "", mismatch(s, unlines(srt)),
+           "a bytewise sort of the prefixes (root, a, a-b) is not G2")
+    with open(os.path.join(OUT, "DIFFS"), "w") as f:
+        f.write("".join(d + "\n" for d in DIFFS) or "none\n")
 
     with open(os.path.join(OUT, "INDEX"), "w") as f:
         for vid, case, verdict in VECTORS:

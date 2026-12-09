@@ -1,0 +1,6 @@
+case        same-blob
+verdict     True(Mismatch)
+where       line 6
+expected    "read        1acea3410145d93a184bfc592f024c053a2e701772aa366d273a2049256d743b blob \"b.pact-text\""
+found       "selection   \"a.pact-text\""
+note        reading (b), one line per address, is not S-f's G5
