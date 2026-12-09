@@ -21,8 +21,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use echo::receipt::{
-    composed, reads, replay, Call, Fault, Finding, Hole, Kind, Line, Oid, Read, Reason,
-    Receipt, Store, Unfit, Verdict,
+    composed, reads, replay, Call, Fault, Finding, Hole, Kind, Line, Oid, Read, Reason, Receipt,
+    Store, Unfit, Verdict,
 };
 use echo::sha256::sha256;
 use echo::zlib::inflate;

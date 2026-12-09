@@ -478,21 +478,6 @@ pub trait Store {
     fn loose(&self, oid: &Oid) -> Option<Vec<u8>>;
 }
 
-/// A case no spec text names. Mara's five chosen cases are measured
-/// (Seam's g01–g08x); this one is left.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Choice {
-    /// A tree entry whose mode is none of S-d's five (`40000`, `100644`,
-    /// `100755`, `120000`, `160000`).
-    Mode,
-}
-
-impl fmt::Display for Choice {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str("entry mode")
-    }
-}
-
 /// Why a check can't reach.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Reason {
@@ -503,8 +488,10 @@ pub enum Reason {
     /// echo's store holds the object whole, or echo's object doesn't re-hash
     /// and the receipt says otherwise: another store can't refute it.
     StoreLocal(Oid),
-    /// A case no spec text names.
-    SpecSilent(Choice),
+    /// A selected path that meets a tree entry whose mode is none of S-d's
+    /// five (`40000`, `100644`, `100755`, `120000`, `160000`): the path is
+    /// `maybe` (mode), as Mara decided (identity `e9b7b7e4f20`, (c)).
+    Mode,
     /// `record`: R is BLAKE3 of pact's record P(B, `query`), and echo prints
     /// P only from certificate replay R6, not yet built.
     Unreplayed,
@@ -515,7 +502,7 @@ impl fmt::Display for Reason {
         match self {
             Reason::Absent(a) => f.write_str("absent ").and_then(|_| hex(f, a)),
             Reason::StoreLocal(a) => f.write_str("store-local ").and_then(|_| hex(f, a)),
-            Reason::SpecSilent(c) => write!(f, "spec silent: {c}"),
+            Reason::Mode => f.write_str("mode"),
             Reason::Unreplayed => f.write_str("unreplayed record"),
         }
     }
@@ -562,6 +549,8 @@ enum Mode {
     File,
     Link,
     Gitlink,
+    /// A mode outside S-d's five: the entry parsed, its path is `maybe`.
+    Odd,
 }
 
 #[derive(Clone, Debug)]
@@ -577,8 +566,6 @@ enum Got {
     Absent,
     Forged,
     Malformed,
-    /// A tree with an entry mode outside S-d's five.
-    Odd,
     Commit(Oid),
     Tree(Vec<Entry>),
     Blob(Vec<u8>),
@@ -588,7 +575,7 @@ fn fault(got: &Got) -> Option<Fault> {
     match got {
         Got::Absent => Some(Fault::Missing),
         Got::Forged => Some(Fault::ReHash),
-        Got::Malformed | Got::Odd => Some(Fault::Malformed),
+        Got::Malformed => Some(Fault::Malformed),
         _ => None,
     }
 }
@@ -613,7 +600,7 @@ fn object(raw: &[u8], kind: Kind) -> Option<Got> {
     (w == word(&KINDS, kind) && decimal(size)? == body.len() as u64).then_some(())?;
     Some(match kind {
         Kind::Commit => Got::Commit(tree_line(body)?),
-        Kind::Tree => entries(body).map_or_else(|odd| odd, Got::Tree),
+        Kind::Tree => Got::Tree(entries(body)?),
         Kind::Blob => Got::Blob(body.to_vec()),
     })
 }
@@ -632,41 +619,39 @@ fn tree_line(body: &[u8]) -> Option<Oid> {
     Some(out)
 }
 
-/// A tree's entries, `<mode> <name>\0<32 bytes>`; one that doesn't read is
-/// malformed, and a mode outside S-d's five is `Odd`.
-fn entries(mut body: &[u8]) -> Result<Vec<Entry>, Got> {
+/// A tree's entries, `<mode> <name>\0<32 bytes>`; `None` if one doesn't
+/// read (malformed). A mode outside S-d's five reads, as `Odd`: the tree
+/// parsed, and the fault words stay three.
+fn entries(mut body: &[u8]) -> Option<Vec<Entry>> {
     let mut out = Vec::new();
     while !body.is_empty() {
-        let sp = body.iter().position(|b| *b == b' ').ok_or(Got::Malformed)?;
+        let sp = body.iter().position(|b| *b == b' ')?;
         let mode = match &body[..sp] {
             b"40000" => Mode::Tree,
             b"100644" | b"100755" => Mode::File,
             b"120000" => Mode::Link,
             b"160000" => Mode::Gitlink,
-            _ => return Err(Got::Odd),
+            _ => Mode::Odd,
         };
-        let name = body[sp + 1..]
-            .iter()
-            .position(|b| *b == 0)
-            .ok_or(Got::Malformed)?;
+        let name = body[sp + 1..].iter().position(|b| *b == 0)?;
         let nul = sp + 1 + name;
         let oid = body.get(nul + 1..nul + 33).and_then(|o| o.try_into().ok());
         out.push(Entry {
             mode,
             name: body[sp + 1..nul].to_vec(),
-            oid: oid.ok_or(Got::Malformed)?,
+            oid: oid?,
         });
         body = &body[nul + 33..];
     }
-    Ok(out)
+    Some(out)
 }
 
 /// The reads a wall makes at the cut for the selection, over echo's store
-/// (Mara's G0–G5), with the first unnamed case they turn on.
+/// (Mara's G0–G5), and the selected paths that end `maybe` (mode).
 struct Wall<'a> {
     store: &'a dyn Store,
     lines: Vec<(Read, Got)>,
-    choice: Option<Choice>,
+    odd: Vec<String>,
 }
 
 impl Wall<'_> {
@@ -698,12 +683,19 @@ impl Wall<'_> {
         };
         match got {
             Got::Tree(e) => Some(e),
-            Got::Odd => {
-                self.choice.get_or_insert(Choice::Mode);
-                None
-            }
             _ => None,
         }
+    }
+
+    /// The entry a segment names, if any; one whose mode is outside S-d's
+    /// five ends the path `maybe` (mode), with nothing fetched for it.
+    fn entry<'e>(&mut self, entries: &'e [Entry], seg: &str, path: &str) -> Option<&'e Entry> {
+        let e = entries.iter().find(|e| e.name == seg.as_bytes())?;
+        if e.mode == Mode::Odd {
+            self.odd.push(path.into());
+            return None;
+        }
+        Some(e)
     }
 
     /// G2–G4: walk one path's directory prefixes; the blob its last segment
@@ -715,12 +707,13 @@ impl Wall<'_> {
         for seg in inner {
             // G3: an absent prefix is `not-there`; a blob, link or gitlink,
             // or a tree whose `get` faults, is `maybe`: no further line.
-            let e = entries.iter().find(|e| e.name == seg.as_bytes())?;
+            // An odd mode is `maybe` (mode), as for a link.
+            let e = self.entry(&entries, seg, path)?;
             (e.mode == Mode::Tree).then_some(())?;
             entries = self.tree(e.oid)?;
         }
         // G4: the last segment is looked up, never fetched in phase 1.
-        let e = entries.iter().find(|e| e.name == last.as_bytes())?;
+        let e = self.entry(&entries, last, path)?;
         (e.mode == Mode::File).then_some(e.oid)
     }
 }
@@ -729,7 +722,7 @@ fn wall<'a>(call: &Call, store: &'a dyn Store) -> Wall<'a> {
     let mut w = Wall {
         store,
         lines: Vec::new(),
-        choice: None,
+        odd: Vec::new(),
     };
     // G0, S-b: a selection the wall refuses reads nothing.
     if !accepted(&call.paths) {
@@ -756,10 +749,10 @@ fn wall<'a>(call: &Call, store: &'a dyn Store) -> Wall<'a> {
 }
 
 /// The `read` lines a wall writes at the call's cut over `store` (Mara's
-/// G), and the first case no spec text names that they turn on.
-pub fn reads(call: &Call, store: &dyn Store) -> (Vec<Read>, Option<Choice>) {
+/// G), and the selected paths that end `maybe` (mode), in selection order.
+pub fn reads(call: &Call, store: &dyn Store) -> (Vec<Read>, Vec<String>) {
     let w = wall(call, store);
-    (w.lines.into_iter().map(|(r, _)| r).collect(), w.choice)
+    (w.lines.into_iter().map(|(r, _)| r).collect(), w.odd)
 }
 
 /// R's B: the bytes of every unfaulted blob line, in read order, then `q`,
@@ -800,10 +793,10 @@ fn same(expected: Line, found: &Line) -> Check {
 /// A receipt's `read` line against the wall's: the same read, then the
 /// fault word. `missing` and `re-hash` are facts about one store; a
 /// `malformed` is a fact about content, so it can be refuted.
-fn claim(mine: &Read, got: &Got, found: &Read, differ: impl Fn(String) -> Check) -> Check {
-    let line = || Line::Read(mine.clone()).to_string();
+fn claim(mine: &Read, got: &Got, found: &Read) -> Check {
+    let differ = || Check::Differ(Line::Read(mine.clone()).to_string());
     if (mine.oid, mine.kind, &mine.path) != (found.oid, found.kind, &found.path) {
-        return differ(line());
+        return differ();
     }
     match (got, found.fault) {
         (Got::Absent, Some(Fault::Missing)) | (Got::Forged, Some(Fault::ReHash)) => Check::Agree,
@@ -811,7 +804,7 @@ fn claim(mine: &Read, got: &Got, found: &Read, differ: impl Fn(String) -> Check)
         (Got::Forged, _) => Check::Gap(Reason::StoreLocal(mine.oid)),
         (_, Some(Fault::Missing | Fault::ReHash)) => Check::Gap(Reason::StoreLocal(mine.oid)),
         _ if mine.fault == found.fault => Check::Agree,
-        _ => differ(line()),
+        _ => differ(),
     }
 }
 
@@ -863,17 +856,11 @@ fn judge(r: &Receipt, call: &Call, store: &dyn Store) -> Result<Option<Reason>, 
     expected.push(Line::Scope(call.paths.len() as u64));
 
     let w = wall(call, store);
-    let choice = w.choice.map(Reason::SpecSilent);
-    if let Some(c) = choice {
-        j.see(3, &lines[2], Check::Gap(c))?;
-    }
-    // Under an unnamed case, a read that differs is a Maybe too.
-    let differ = |e: String| choice.map_or(Check::Differ(e), Check::Gap);
     let mut open = true;
     for (i, read) in found.iter().enumerate() {
         let check = match w.lines.get(i) {
-            None => differ(expected[0].to_string()),
-            Some((mine, got)) => claim(mine, got, read, differ),
+            None => Check::Differ(expected[0].to_string()),
+            Some((mine, got)) => claim(mine, got, read),
         };
         open = check == Check::Agree;
         j.see(3 + i, &lines[2 + i], check)?;
@@ -885,11 +872,16 @@ fn judge(r: &Receipt, call: &Call, store: &dyn Store) -> Result<Option<Reason>, 
         j.see(
             tail_at,
             &tail[0],
-            differ(Line::Read(mine.clone()).to_string()),
+            Check::Differ(Line::Read(mine.clone()).to_string()),
         )?;
     }
     for (i, (e, f)) in expected.iter().zip(tail).enumerate() {
-        j.see(tail_at + i, f, same(e.clone(), f))?;
+        // A path the wall ends `maybe` (mode) is a Maybe at its selection.
+        let check = match (same(e.clone(), f), e) {
+            (Check::Agree, Line::Selection(p)) if w.odd.contains(p) => Check::Gap(Reason::Mode),
+            (c, _) => c,
+        };
+        j.see(tail_at + i, f, check)?;
     }
 
     let blobs: Vec<&[u8]> = w
