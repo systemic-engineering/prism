@@ -1,6 +1,6 @@
 # echo: prism's second reader of mirror
 
-*prism-022 (mirror-Reed → prism-Reed, 2026-11-18). Version 7: the witness (§11, `prism echo --witness`), beside S5's mechanical checks, prism-020 P1 (the facts reader), P3 (the cut), P2 (the address law `H`), P4 (V0 integrity), and certificate replay's slices R1 (the surface), R2 (the source and the Dark-2 report, §10.4), R3 (P, F and the interval, §10.6) and R4 (the positive run, §10.8). Crate `echo`: a no_std library and the std binary `prism echo …`.*
+*prism-022 (mirror-Reed → prism-Reed, 2026-11-18). Version 8: certificate replay R5 (W, §10.10), the witness (§11, `prism echo --witness`), beside S5's mechanical checks, prism-020 P1 (the facts reader), P3 (the cut), P2 (the address law `H`), P4 (V0 integrity), and certificate replay's slices R1 (the surface), R2 (the source and the Dark-2 report, §10.4), R3 (P, F and the interval, §10.6) R4 (the positive run, §10.8) and R5 (W, the alternating fixpoint, §10.10). Crate `echo`: a no_std library and the std binary `prism echo …`.*
 
 Echo can only give back the last words she was given, and she never speaks first. The checker never authors: it replays the engine's own record from the text and gives it back exactly, so where the two differ, the difference is named and located.
 
@@ -19,12 +19,13 @@ Echo can only give back the last words she was given, and she never speaks first
 | **S1/S2, certificate replay, R2** | `echo::source` (the pact reader), `echo::dark2` (the Dark-2 report and check 10), `echo::interval` | Seam's pact-eval audit §1.2; certificate §2.4, §3.1, §3.1.1 J, J′, M4; Note v3.3.2 §6.2, §6.4, §6.5 G7, G8, §6.7 H1–H5, H7 (§10.4 here) |
 | **S1/S2, certificate replay, R3** | `echo::program` (P, F, check 1) | certificate §3.1, §3.1.1 A, B, F, G, §3.2; Note v3.3.2 §6.2, §6.7 H5 (§10.6 here) |
 | **S1/S2, certificate replay, R4** | `echo::model` (the positive run, checks 3, 4, 5, 8; the positive core) | certificate §1, §2.1, §3.1, §3.2, §4.1, §4.2; Note v3.3.2 §2.1, §2.2, §6.2 (the `structure` rows), §6.5 G5, §6.7 H1, H3 v3.3 (§10.8 here) |
+| **S1/S2, certificate replay, R5** | `echo::model` (`gamma`, `alternate`, `WellFounded`, `judge_w`, `judge_contexts`; check 6; W's checks 3, 4, 5, 8); `Verdict::Shadow` | certificate §1 (W's layers), §2.3, §3.1 (contexts), §3.1.1 H, I; Note v3.3.2 §2.1 (`negs`), §6.2 (`context`), §6.3 (`unknown shadow under W`), §6.7 H1 (C3) (§10.10 here) |
 
 | **The witness** (prism-025 Addendum item 3) | `echo::witness` (`Response`, `Roll`, the record); `prism echo --witness` | Mara 052e5a13 §1.1, §1.2; Seam SF §5; mirror-029 §6 (§11 here) |
 
 | **R-receipt, replaying a `query` receipt** (prism-036) | `echo::receipt` (`Receipt::read`, `reads`, `composed`, `replay`, `Verdict`); `echo::sha256`, `echo::zlib` (echo's own store reader) | mirror `reed/ship`: the gate audit's S-f (l. 54), S-b, S-d; the attack audit's C2, C3, §21–§32; Mara's S-f addendum, R and G (identity `07572dac759`); data: `docs/spec/echo-vectors/receipt` (Seam, 55 vectors) (§12 here) |
 
-Not yet: P5 (V2, the second reading), and certificate replay's R5–R10 (§10).
+Not yet: P5 (V2, the second reading), and certificate replay's R6–R10 (§10). Check 2's `dark-source` interval, pinned in Note §6.2 on 2026-12-09 (Q26), waits for its own pair.
 
 ## 2. Independence
 
@@ -221,6 +222,10 @@ Each of these was applied, killed by the suite, and reverted:
 | witness: `contexts` listed as a covered stratum, never replayed | 4 `witness::` tests: the coverage table over 38 fixtures, R5's not-now, an input not read, the record's order |
 | witness: the record hashed into the certificate's `heard` address | `witness::the_witness_never_enters_the_certificate_address`, `witness::with_the_flag_the_parity_lines_come_first_then_the_seam` |
 | witness: a parity line changed with the flag off (`rig  none`) | `witness::without_the_flag_every_fixture_is_byte_identical`, `witness::with_the_flag_the_parity_lines_come_first_then_the_seam`, `bin::the_binary_prints_the_library_answer` |
+| R5: γ ignores its context (no instance blocked) | 13 tests: 7 `r5::` (Taut's runs, ct-a1, the edges, the budget, the agreeing fixtures, the fixture table, what R5 can't print), R2–R4's fixture and kind tables, 3 `witness::` |
+| R5: the over-run's derivations carried for true heads too | 11 tests: 5 `r5::` (ct-a1, the edges, the agreeing fixtures, the fixture table, what R5 can't print), R2–R4's tables, 3 `witness::` |
+| R5: `under₀` empty instead of F | 8 tests: `r5::the_sequence_ends_at_the_first_repeated_under`, `r5::the_correct_w_performances_agree`, `r5::the_fixture_table`, R2–R4's tables, 2 `witness::` |
+| R-receipt: an odd entry mode read as a `malformed` tree | `receipt::the_five_choices_and_the_entry_mode` |
 
 ## 9. Open questions for Mara
 
@@ -266,7 +271,7 @@ Certificate replay (prism-022 S1/S2; certificate §4; Note v3.3.2 §6) recompute
 | **R2. The source and the Dark-2 report** | pact text (`fact`, `rule`, `functional`, `query`, comments, blanks); the reader checks (a repeated rule id, a non-ground query, query arity); the engine checks (arity, safety, declaration positions); `@mirror/dark-order`'s merge; `basis`; check 2 and check 10 | Seam's pact-eval audit §1.2; certificate §2.4, §3.1 (Dark atoms), §3.1.1 F, J, J′, M4 (OPEN: both readings recorded); Note §6.4, §6.5 G7, G8, §6.7 H1, H4 | `pos-dark2-engine`, `pos-dark2-reader`, `taut-22`, `taut-24`, `taut-48`, `p8-swapped`, `p8-one-line`, `a1-record-dark-*`, `dark2-not-canonical`, `ct-a5`, `ct-a6`; vectors 37, 48, 55, 56, 71 | `source` |
 | **R3. P, F and the interval** | the program fragment (canonical record lines) and the facts fragment (check 1); the interval atom, its text, its order and `dissonant <n>` | certificate §3.1, §3.1.1 B, G; Note §6.2 (bytes, text, order, distance), §6.5 R2 | `ct-a4`; vectors 20–24 (headers), 45, 46, 46a, 68 | `program` |
 | **R4. The positive run** | naive evaluation; depths (§1's conventions); all first-tick derivations; checks 3, 4, 5, 8; `stray`, `unlayered`, `depth`, `missing`, `extra`. The budget's real charge point: each ground rule instance attempted | certificate §1, §2.1, §3.1 (layers, derivations), §3.2, §4.1–§4.2; Note §6.2's structure rows | `ct-a2`, `ct-a8`, `ct-a9`, `ct-a10`, `pos-v01`, `pos-diamond`, `pos-v03`, `taut-20`; vector 27 | `model` |
-| **R5. W** | the alternating fixpoint; the whole context sequence (check 6); under- and over-layers and derivations; `context`; `unknown shadow under W` | certificate §1 (W's layers), §2.3, §3.1 (contexts), §3.1.1 H, I; Note §6.7 H1 (C3) | `ct-a1`, `pos-v04`, `taut-23`; vector 28 | `contexts` |
+| **R5. W** (§10.10, built) | the alternating fixpoint; the whole context sequence (check 6); under- and over-layers and derivations; `context`; `unknown shadow under W` | certificate §1 (W's layers), §2.3, §3.1 (contexts), §3.1.1 H, I; Note §6.7 H1 (C3) | `ct-a1`, `pos-v03`, `pos-v04`, `taut-23`, `typed-corpus-unheard`; vector 28; Taut's 23, 30, 88, 94, 95, 97 | `contexts` |
 | **R6. Declarations, the verdict, the record** | every `functional` declaration on every result (check 7); holes, light, shadow and the verdict words; the derived record; `verdict`, `record` and `dark` intervals | certificate §2.4, §3.1 (dark), §3.1.1 D, E, §3.2 (violating; N1, N2); Note §6.5 R1–R3, §6.7 H1–H5 | `ct-a3`, `pos-v05`, `pos-v05-control`, `taut-21`; vectors 29, 36, 54, 66, 77–86 | `verdict` |
 | **R7. Budget claims** | the `erasure … budget` line; E1's true and false claims; the stopped set; `budget`; `unknown budget <run> <unit>` | Note §6.5 R4–R7, E1, S1, S2, §7 | `ct-a12`, `e1-false-budget-*`, `a8-budget-query-unknown`; vectors 49, 67, 69, 70 | `budget` |
 | **R8. The certificate's address and the instrument** | the certificate fragment (check 9) and the `address` interval; the header's `engine` / `dark-order` (E4) and `instrument` | certificate §3, §3.1; Note §4.3, §6.5 E3, E4 | `ct-a11`, `e4-dark-order`; vectors 20h–24h, 30, 31, 35 | `address` |
@@ -318,10 +323,10 @@ implements spec <commit> vectors <tree> rig none
 
 ### 10.2 Questions R1 adds for Mara
 
-- **Q20. A line for "no method yet".** §6.3 has no line for a stratum the checker can't replay. echo prints `unknown unreplayed <stratum>` (exit 2, by the litmus: there is no step to take). Should it be one of §6.3's forms instead, or a new pinned form? It exists only until R9, but the overlap (S7) will see it.
-- **Q21. The budget's number.** The certificate spec fixes the budget as "a constant in the checker's own tree" and names its unit (ground rule instances considered). prism-022 quotes the tune's 10M. Is the number pinned in any spec text, and must echo's equal the tune's for parity (S2)? Where both run out at different points, they print different lines.
-- **Q22. The form of `<where>`.** §6.3 has `unknown unreadable <where>`; the `typed-corpus-unheard` fixture records the tune's answer as `certificate:8, expected ',' or ')'`, and the T1 pin-move proposal writes `unknown unreadable record`. echo prints `<input>:<L>:<C>` and no free text. What is pinned, byte for byte?
-- **Q23. `unknown budget` exits 2 or 1?** §6.3 (v3.2) and the contract delta say 2; §6.5 R5 and vector 67's README row still say 1. echo follows §6.3.
+- **Q20. A line for "no method yet".** §6.3 has no line for a stratum the checker can't replay. echo prints `unknown unreplayed <stratum>` (exit 2, by the litmus: there is no step to take). Should it be one of §6.3's forms instead, or a new pinned form? It exists only until R9, but the overlap (S7) will see it. **Answered** (Mara, 2026-11-24; mirror-050's second addendum, identity `e9b7b7e4f20`): echo's own form, exit 2, retired at R10. Closed.
+- **Q21. The budget's number.** The certificate spec fixes the budget as "a constant in the checker's own tree" and names its unit (ground rule instances considered). prism-022 quotes the tune's 10M. Is the number pinned in any spec text, and must echo's equal the tune's for parity (S2)? Where both run out at different points, they print different lines. **Answered** (same): no spec number; 10 000 000 is echo's own ruler. Closed.
+- **Q22. The form of `<where>`.** §6.3 has `unknown unreadable <where>`; the `typed-corpus-unheard` fixture records the tune's answer as `certificate:8, expected ',' or ')'`, and the T1 pin-move proposal writes `unknown unreadable record`. echo prints `<input>:<L>:<C>` and no free text. What is pinned, byte for byte? **Answered in spec text:** Note §6.3 (mirror `reed/ship` `1deb986d`) pins `unknown unreadable <input>:<L>:<C>`, 1-based, C in bytes, the least offset where that input's grammar can't continue (certificate §3.1.1 J), no free text. echo already prints it: `replay::an_unreadable_certificate_is_located`, `replay::an_unreadable_record_is_located` (e.g. `unknown unreadable certificate:9:16`), `replay::exit_codes_and_first_lines`. The tune's free text is tune drift, Seam's to move.
+- **Q23. `unknown budget` exits 2 or 1?** §6.3 (v3.2) and the contract delta say 2; §6.5 R5 and vector 67's README row still say 1. echo follows §6.3. **Answered in spec text** (`1deb986d`): certificate §3.2's heading is now UNCERTAIN, and the checker's own budget prints `uncertain budget <n> ground rule instances`, exit 1; Note §6.5 R5's `unknown budget <run> <unit>` (a W or Rounds budget no checker can judge yet) exits 2. echo already printed its own budget that way (`replay::exit_codes_and_first_lines`: exit 1; `r4::the_budget_is_charged_per_instance`), so no red: echo never followed the old `unknown <what ran out>` / exit 1 for its own budget, and doesn't print `unknown budget <run> <unit>` at all yet (R7).
 
 ### 10.3 R1, as built
 
@@ -453,8 +458,8 @@ When the light is open, R2 judges nothing. When the source is dark and the perfo
 
 - **Q24. Typed constants in pact sources.** Since C6 `pact eval` reads typed **facts**. echo reads `sym`/`nat`/`addr`/`bytes` constants in `fact` lines only, never in `rule` terms or `query` lines, and keeps a `sym` string to printable ASCII (pact-eval §1.2's byte set). Is that the bin's surface, or do rules and queries take typed constants too, and may a `sym` string hold UTF-8 (§5.0.1 item 6)?
 - **Q25. "Can't continue" at a keyword or an overflow.** echo locates `fact not` at the byte after `not` (the name could have grown into `nota`), `rule r not requires q` at the space after `not`, and `nat 18446744073709551616` at the digit that overflows. Is that the pinned reading of J's "least byte offset at which the grammar cannot continue"?
-- **Q26. Check 2's `dark-source` bytes.** §6.2: "the performance / the source's least Dark". Which typed constant is the performance's side (its `result`, its address, `none`)? Does it print beside `dark none <head> about performance` or instead of it? Until pinned, a Dark source printed with a model is `unknown unreplayed program`.
-- **Q27. A dissonance before every stratum is replayed.** echo prints `dissonant <n>` with the intervals of the strata it has replayed (R2: `hole`, `dark`). R3–R9 may add lines for the same input, so `<n>` is a lower bound until R10, never a claim that nothing else differs. Acceptable for the overlap (S7), or should a partial dissonance say so?
+- **Q26. Check 2's `dark-source` bytes.** §6.2: "the performance / the source's least Dark". Which typed constant is the performance's side (its `result`, its address, `none`)? Does it print beside `dark none <head> about performance` or instead of it? Until pinned, a Dark source printed with a model is `unknown unreplayed program`. **Answered in spec text** (Note §6.2, `1deb986d`): `interval source dark-source none <addr> about none at none 0 by 1`, right the address of the performance `dark` atom the Dark-2 report's head calls for, at `@mirror/certificate`; triggered by a `layer`, `derive` or `context` line (or a roll's `settle`), **not** by `result` alone (that is the `address` interval only); printed beside the `dark` lines. echo doesn't print it yet: today `Performance::carries_model` counts `result` too and the case answers `unknown unreplayed source`. That is its own 🔴→🟢 pair, next.
+- **Q27. A dissonance before every stratum is replayed.** echo prints `dissonant <n>` with the intervals of the strata it has replayed (R2: `hole`, `dark`). R3–R9 may add lines for the same input, so `<n>` is a lower bound until R10, never a claim that nothing else differs. Acceptable for the overlap (S7), or should a partial dissonance say so? **Answered** (Mara, 2026-11-24): sound as a lower bound; the coverage is named by `implements spec`. Closed.
 - **Q28. A non-ground query.** Certificate §3.1 lists "a non-ground query" among the reader's checks, at column 1; pact-eval §1.2 makes a query's body a `ground-atom`, so `?x` fails the grammar where it stands, a `#` hole; and H1 has no hole type for it. echo follows the grammar (`query p(?x)` is `# L:9`). Which?
 - **Q29. Which lines carry arity.** echo counts facts and rules (heads and bodies, `not` included) for `arity p` and for a declaration's `n`, and never queries, since M4 (a) makes a query's mismatch the reader's `arity L:1`. For `D(#)`'s "used with arity ≥ 2 in a line that read", do queries count? (echo counts them there; that only widens what R2 treats as removable, so it can only make R2 answer `open`.)
 - **Q30. A declaration on a predicate only a query uses.** "Used by no line that read" (H7 rule 1): echo reads queries as giving no arity, so it's ill-formed. Right?
@@ -629,6 +634,61 @@ Atoms are addressed at `@pact/fact` root. A derivation is named by its **Note** 
 - **Q47. Which declarations make a paradox certain.** echo checks the eval program's well-formed, non-trivial declarations over the stable set's key groups, and decides the header with it only where R3 couldn't (a reader hole beside open light). Confirm that an ill-formed declaration (a hole) and a trivial one (value among its keys) never make one certain.
 
 **Gates at `a2bddbb`:** `just check` clean; echo's 151 tests pass; `checks.coverage` 96.28% of lines (the ratchet is 94; echo 99.17%, 2503 of 2524; `model.rs` 329 of 336, `replay.rs` 138 of 138, `dark2.rs` 466 of 467, `interval.rs` 92 of 92); `checks.doctest`; `checks.echo-independent` (R4 adds no dependency); `checks.echo-portable` (wasm32, thumbv7em). Five mutations, each killed and reverted (§8). No rustc abort under `-j 4`.
+
+### 10.10 R5, as built: W, the alternating fixpoint
+
+`a313af9` 🔴 → `251b293` 🟢. The `implements` line moves to `spec 00a02b34bf2b90b6a7d9422b80f386e377187473` (§10 with R4 as built, §11, §12) and `vectors edb828781df6618c07d5bea4d706a878771a0378` (`docs/spec/echo-vectors` at the red commit, which added vector 28). R5 retires the word `contexts`: what R2–R5 agree with answers `unknown unreplayed verdict`. Nothing rings.
+
+**The run** (`echo::model`), from the definitions, never from the certificate:
+- **γ(S)** (certificate §2.3; §1: "negative premises … judged against that run's fixed context") is naive evaluation of the eval program (H1) from its facts, where an instance whose ground negated atoms meet S adds nothing. A W source is one with a `not` in a rule that read (§3.2; Q31).
+- **The sequence** (§2.3, §3.1.1 H): `under₀ = F`, `over_k = γ(under_k)`, `under_{k+1} = γ(over_k)`, ending at the first `under` equal to the one before: `2K + 3` contexts (vector 04 five, pos-v03 three). Every transition is a γ run echo makes itself.
+- **The runs** (§1's W conventions, §3.1): the final under-run `γ(over_K)` gives the true atoms, their depths and first-tick derivations; the final over-run `γ(under_K)` is carried whole (true atoms included), and its derivations for the **undefined** heads only. The result is the true set's address.
+- **The Notes** (Note §2.1): `negs` is the set of the instance's ground negated atoms (`fragment(@pact/fact, "negs", sorted)`); a positive rule's is the empty set, as in R4.
+- **The budget:** every instance each γ run forms from its stage, blocked by the context or not ("considered"; Q48), every round, the closure round included: vector 04 costs 11 + 6 + 11 + 6 = **34**, typed-corpus-unheard **120**, pos-v03 0. The W run happens in R4's pre-judgement pass, so a run that runs out is `uncertain` before anything is judged.
+
+**What R5 judges** (stratum `structure`, about `none`, distance 1):
+
+| kind | check | left / right | beat |
+|---|---|---|---|
+| `stray`, `depth`, `unlayered`, `missing`, `extra` | 3, 4, 5, 8 per run | as R4's (§10.8) | `under <t>` or `over <t>` (Note §6.2, Seam N1: one atom has a depth per run) |
+| `context` | 6 | the claimed context's address / echo's, index by index (`under k` at `2k`, `over k` at `2k + 1`); `none` where one side has no context there | `none <sequence index>` (Q49) |
+
+- A positive source's sequence is empty (`k = 0`), so each claimed context is extra. A W performance with no contexts lacks every one of echo's.
+- R4 still judges a positive run whose performance prints only `tick` lines (contexts are check 6's now); R5 judges W's runs where every `layer` and `derive` line names `under` or `over`, with no budget and no `dark 2` claim.
+- **W beside a hole that adds**, with no certain paradox in the positive core (H1, C3; H3 v3.3), has no pinned forced contexts: echo prints **`unknown shadow under W`** (exit 2; Note §6.3), the tune's own line, unless an earlier stratum (R2's `hole`/`dark`, R3's `source`) already printed a dissonance (Q53). With a certain paradox the light is lit, and the W run over the eval program is judged (Taut's 95, 97).
+
+**What R5 can't print bytes for, and says so** (`unknown unreplayed verdict`, never accepted): a context index claimed twice, or an atom twice in one context (Q42); a W `derive` line that is no instance of its rule, whose Note has no `negs` (Q50); a performance whose `layer`/`derive` lines are in the other mode (Q51).
+
+**What the tests hold** (`echo/tests/r5.rs`, 10 tests; 193 in echo's binary, R2–R4's and the witness's tests moved to R5's answers):
+- **Taut's W certificates** 23, 30, 88, 94, 95 and 97: echo's true set (`NNc`), layers (`NNd`, under- then over-ticks), derivations (`NNe`) and contexts (`NNf`): **24 of 24 digests**;
+- **the Notes:** pos-v04's score lists vector 04's four W Notes (`r` under; `p`, `q`, `t` over), and echo's derivations give each field: head, rule, `negs`, premises;
+- **vector 28** (`mirror pact eval --explain` on corpus 04, split at byte 194, M1): `unknown unreplayed verdict`, its `heard` slots the vector's `record_b3` and `cert_b3`; pos-v03, pos-v04, taut-23 and typed-corpus-unheard agree too;
+- **ct-a1** line by line (below); check 6 at the sequence's edges (cut short, run past its end, claimed for a positive source); `unknown shadow under W` and its precedence; the budget's boundaries (n finishes, n − 1 runs out); what R5 can't print.
+
+**mirror's checker fixtures under R5** (the tune's `expect`, a lower bound):
+
+| fixture | the tune | echo R5 |
+|---|---|---|
+| `ct-a1-stable-model-witness` | dissonant context | `dissonant 10`: four `context` lines (indices 1–4: claimed `[q & r]` each time, echo's `[p & q & r & t]`, `[r]`, `[p & q & r & t]`, `[r]`), `stray q` at `under 1`, `unlayered p` at `over 1` and `t` at `over 2`, and the over-derivations of `p`, `q`, `t` `missing` (Q52) |
+| `pos-v03`, `pos-v04`, `taut-23`, `typed-corpus-unheard` | rings / unreadable | `unknown unreplayed verdict`: R5 agrees |
+| R2–R4's 14 refused | as before | unchanged |
+| the other 19 | rings, or R6–R9's kinds | `unknown unreplayed verdict` |
+
+**Counted:** **15 of the 38 fixtures** are refused for the tune's named reason; ct-a1 prints the tune's `context` and, beyond it, `stray`, `unlayered`, `missing` (Q52). No fixture the tune rings is dissonant in echo.
+
+**Adjusted inside the green:** the red asked check 6 to re-run γ on each claimed predecessor (ct-a1: one line). That runs γ on claims and charges the budget for them, so the green holds the claims against echo's own sequence instead (Q49), and the red's two expectations moved with it. The witness's PARITY digests were re-pinned from R5's binary: every `implements` line moved.
+
+**What R5 does not do, on purpose:** judge W's budgets (`under`/`over` Ticks, Rounds: R7, and Note §6.5 R5's `unknown budget <run> <unit>`); check 2's `dark-source` line (Q26, pinned since `1deb986d`; its own pair); the verdict, the record and the declarations under W (R6).
+
+### 10.11 Questions R5 adds for Mara
+
+- **Q48. The budget under W.** "Ground rule instances considered": echo charges every instance a γ run forms from its stage, including those the context blocks. Not charging blocked ones would make vector 04 cost 26, not 34. Which?
+- **Q49. Check 6, and the `context` beat.** §2.3: "verifies every transition from the start". echo holds the claimed sequence against its own recomputed one, index by index, so ct-a1 prints four lines (indices 1–4). The other reading re-runs γ on each **claimed** predecessor and names only the transitions that fail (ct-a1: one line, index 1), at the cost of running γ on claims. And the beat: Note §6.2 says "sequence index", while a beat is `(run, tick)` and `none` is listed for `source`, `verdict`, `address` and `dark` only. echo prints `at none <index>`; `under <k>` / `over <k>` is the other candidate. Which bytes?
+- **Q50. A W `derive` line that is no instance of its rule.** Its Note's `negs` comes from the binding, and there is none. Which bytes does `extra`'s left side take? echo: unreplayed. (For a rule with no `not`, `negs` is the empty set and the line is `extra`, as in R4.)
+- **Q51. A performance in the other mode.** §3.2: "a certificate in the other mode fails check 6". echo names the contexts (each missing or extra). What of its `layer` and `derive` lines in the wrong mode (`tick` lines for a W source, `under`/`over` for a positive one)? echo: unreplayed.
+- **Q52. One cause, many lines (ct-a1).** A stable model presented as the well-founded one prints four `context` lines and six structure lines. Does the tune name it once? (Q45's question, under W.)
+- **Q53. `unknown shadow under W` beside a dissonance.** Note §6.3 lists it as a verdict line. Where R2 or R3 already found a dissonance in the same input (a `hole` line, a `source` line), echo prints `dissonant`. Which comes first?
+- **Q54. Two numberings of check 9** (Mara named it; not settled here). Note §6.2's table puts `address` under "from check 9"; certificate §4.1's check 9 is Compile (N by strip/nf). echo cites the kind, never the number, for `address` (R8).
 
 ## 11. The witness (`prism echo --witness`)
 
