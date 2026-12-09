@@ -1,0 +1,15 @@
+cut         fd3782547f9df0f3f9a0708ab34834e7cfac79089b028fa2403dcbd1315f11f5
+question    f28db25ee0c7487a4c4583e7b6e80eb56ecf82446d7d0b4407654f843b53a4c3
+read        fd3782547f9df0f3f9a0708ab34834e7cfac79089b028fa2403dcbd1315f11f5 commit
+read        c0b0a7ff05f95b794e9c61aa64fb54468c6298cdddc0a26432b9cf1a06f044c3 tree
+read        5b25e2da555d01524d2c05eba9a73aed85c2cdd950cb11dbd8eb08356d2cb662 tree
+read        4f7cee0c2ec4b87414c709851dc94c8c67616f1eccab077ac58b315174042e31 tree
+read        6c86ff5274839b1f3b78a62328c6b34839856787a064244042917af98e35cbfa tree
+read        c488c7a439a92eb03e71ae9996497a4a039e8496aee6230e308bf87381c62a72 blob "d/e/c.pact-text"
+read        f31a111ad8aa8e8f3d3e85cab86fb4a9a067d0967bd551c0c954453334beacba blob "d/h.pact-text"
+read        fac004d89abb4f5303ac1e63413547fb2fe9e9b0ef63a46140204210f96fa807 blob "f/g.pact-text"
+selection   "d/e/c.pact-text"
+selection   "d/h.pact-text"
+selection   "f/g.pact-text"
+scope       3
+record      6ef565ca8169f9f524ae3f2ccd97aef1de6dc5a67962aa3f064f2763d12c2799

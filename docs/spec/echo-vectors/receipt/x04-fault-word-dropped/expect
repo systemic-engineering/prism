@@ -1,0 +1,6 @@
+case        fault-word
+verdict     True(Mismatch)
+where       line 3
+expected    "read        21f70f37df5489992d879261da4e6426640f025b47425265d1931f456e2866c9 commit unreadable: malformed"
+found       "read        21f70f37df5489992d879261da4e6426640f025b47425265d1931f456e2866c9 commit"
+note        the object at the cut re-hashes and is a tag: malformed is content, not store

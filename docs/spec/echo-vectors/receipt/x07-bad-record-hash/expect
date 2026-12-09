@@ -1,0 +1,5 @@
+case        record-hash
+verdict     True(Mismatch)
+where       line 8
+expected    "record      833ece6f3d6bafd0e375c42e8e4c2778d3407660fcc8155ee56241b871a0bf16"
+found       "record      833ece6f3d6bafd0e375c42e8e4c2778d3407660fcc8155ee56241b871a0bf10"

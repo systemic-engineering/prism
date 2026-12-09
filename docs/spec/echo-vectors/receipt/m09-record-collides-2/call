@@ -1,0 +1,4 @@
+repo        collide-2
+q           "rule hop hop(?x, ?y) requires ok(?x, ?y)"
+cut         3d152e68be58668d84586a73e9ed8457d10b8b28d8b242f0a9904142a495d172
+path        "a.pact-text"

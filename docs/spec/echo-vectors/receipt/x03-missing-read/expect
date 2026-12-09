@@ -1,0 +1,5 @@
+case        missing-read
+verdict     True(Mismatch)
+where       line 9
+expected    "read        c488c7a439a92eb03e71ae9996497a4a039e8496aee6230e308bf87381c62a72 blob \"d/e/c.pact-text\""
+found       "selection   \"a.pact-text\""

@@ -1,0 +1,4 @@
+cut         ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff
+maybe       cut unreadable: missing
+maybe       "a.pact-text" unreadable: missing
+maybe       q selection partly unread

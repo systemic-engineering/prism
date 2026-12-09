@@ -1,0 +1,4 @@
+repo        one
+q           "rule hop hop(?x) requires ok(?x)"
+cut         7d9fcbb8486560d1991e6b9d10cbb932ba49ee4e98a8d044d34bd1aebdb01ce0
+path        "a.pact-text"

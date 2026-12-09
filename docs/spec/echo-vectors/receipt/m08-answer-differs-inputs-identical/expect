@@ -1,0 +1,3 @@
+case        answer-level
+verdict     True(Match)
+note        inputs only: the same receipt stands beside a different answer; echo never reads the answer

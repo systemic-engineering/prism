@@ -1,0 +1,3 @@
+case        non-canonical
+verdict     False
+why         an address in uppercase hex

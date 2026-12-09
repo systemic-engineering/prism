@@ -1,0 +1,5 @@
+cut         4dc26bddccd1091018b9112b5d1b9a19abb444db804ca2df02a0d06ee22e8b1e
+maybe       "lnk" link
+maybe       "lnk/x.pact-text" link
+maybe       "sub/x.pact-text" elsewhere
+maybe       q selection partly unread

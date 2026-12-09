@@ -1,0 +1,6 @@
+repo        wide
+q           "rule hop hop(?x) requires ok(?x)"
+cut         fd3782547f9df0f3f9a0708ab34834e7cfac79089b028fa2403dcbd1315f11f5
+path        "d/e/c.pact-text"
+path        "d/h.pact-text"
+path        "f/g.pact-text"

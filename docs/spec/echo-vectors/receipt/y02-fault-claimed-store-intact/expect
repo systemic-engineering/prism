@@ -1,0 +1,4 @@
+case        store-local
+verdict     Maybe
+reason      store-local 8c2bb1aa67b6adc8103483e60f8f10f493089f9da0dcfb769bd999cdff36210c
+note        the receipt says re-hash; echo's object re-hashes: the wall's store can't be refuted

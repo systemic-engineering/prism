@@ -1,0 +1,3 @@
+case        non-canonical
+verdict     False
+why         CRLF line ends

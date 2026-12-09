@@ -1,0 +1,3 @@
+case        non-canonical
+verdict     False
+why         selection before the read lines

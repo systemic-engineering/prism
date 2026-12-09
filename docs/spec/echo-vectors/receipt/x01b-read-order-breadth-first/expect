@@ -1,0 +1,6 @@
+case        read-order
+verdict     True(Mismatch)
+where       line 6
+expected    "read        6c86ff5274839b1f3b78a62328c6b34839856787a064244042917af98e35cbfa tree"
+found       "read        4f7cee0c2ec4b87414c709851dc94c8c67616f1eccab077ac58b315174042e31 tree"
+note        trees level by level is not the get order (comma G)

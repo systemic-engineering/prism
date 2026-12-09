@@ -1,0 +1,15 @@
+cut         4dc26bddccd1091018b9112b5d1b9a19abb444db804ca2df02a0d06ee22e8b1e
+question    f28db25ee0c7487a4c4583e7b6e80eb56ecf82446d7d0b4407654f843b53a4c3
+read        4dc26bddccd1091018b9112b5d1b9a19abb444db804ca2df02a0d06ee22e8b1e commit
+read        449e49e177995d8523d9aded565a526f5f09bcf3220c2e79c4e1f43c18a94b81 tree
+read        4b36ea693cabeb64231c43b7c5b0b0355b6febdc5563471c01d5e04986b2c437 tree
+read        6c86ff5274839b1f3b78a62328c6b34839856787a064244042917af98e35cbfa tree
+read        1acea3410145d93a184bfc592f024c053a2e701772aa366d273a2049256d743b blob "a.pact-text"
+read        c1a001333de8d06c093076eb64f02f9bf30066f8067d5fa42e3a331220cfea5c blob "d/b.pact-text"
+read        c488c7a439a92eb03e71ae9996497a4a039e8496aee6230e308bf87381c62a72 blob "d/e/c.pact-text"
+selection   "a.pact-text"
+selection   "d/b.pact-text"
+selection   "d/e/c.pact-text"
+selection   "d/none.pact-text"
+scope       4
+record      bcbcd15503318202d3e3bb3f51c0839e01c4cde373ce0a8fa8705e09b70a2934

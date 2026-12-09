@@ -1,0 +1,6 @@
+case        read-order
+verdict     True(Mismatch)
+where       line 7
+expected    "read        4f7cee0c2ec4b87414c709851dc94c8c67616f1eccab077ac58b315174042e31 tree"
+found       "read        c488c7a439a92eb03e71ae9996497a4a039e8496aee6230e308bf87381c62a72 blob \"d/e/c.pact-text\""
+note        each path's blob before the next path's trees is not the get order (comma G)

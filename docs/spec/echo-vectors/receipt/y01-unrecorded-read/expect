@@ -1,0 +1,4 @@
+case        unrecorded-read
+verdict     Maybe
+reason      absent 8c2bb1aa67b6adc8103483e60f8f10f493089f9da0dcfb769bd999cdff36210c
+note        the receipt's blob is not in echo's store: absence is a gap, not a refutation

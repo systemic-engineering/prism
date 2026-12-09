@@ -1,0 +1,8 @@
+cut         7d9fcbb8486560d1991e6b9d10cbb932ba49ee4e98a8d044d34bd1aebdb01ce0
+question    f28db25ee0c7487a4c4583e7b6e80eb56ecf82446d7d0b4407654f843b53a4c3
+read        7d9fcbb8486560d1991e6b9d10cbb932ba49ee4e98a8d044d34bd1aebdb01ce0 commit
+read        614d697d78f05aa1a7b47b610279b122d3be44eb9a58e31a08e60f2a1d6e7083 tree
+read        8c2bb1aa67b6adc8103483e60f8f10f493089f9da0dcfb769bd999cdff36210c blob "a.pact-text"
+selection   "a.pact-text"
+scope       2
+record      833ece6f3d6bafd0e375c42e8e4c2778d3407660fcc8155ee56241b871a0bf16

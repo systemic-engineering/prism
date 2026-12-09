@@ -1,0 +1,5 @@
+case        extra-read
+verdict     True(Mismatch)
+where       line 10
+expected    "selection   \"a.pact-text\""
+found       "read        efd7a482e18f2f7ea47a34b35e42136fdcec897d8232c18f9da734dd207d2864 blob \"z.pact-text\""

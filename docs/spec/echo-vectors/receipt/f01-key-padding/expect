@@ -1,0 +1,3 @@
+case        non-canonical
+verdict     False
+why         a key not padded to 12 columns

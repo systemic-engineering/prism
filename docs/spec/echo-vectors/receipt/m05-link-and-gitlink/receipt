@@ -1,0 +1,9 @@
+cut         4dc26bddccd1091018b9112b5d1b9a19abb444db804ca2df02a0d06ee22e8b1e
+question    f28db25ee0c7487a4c4583e7b6e80eb56ecf82446d7d0b4407654f843b53a4c3
+read        4dc26bddccd1091018b9112b5d1b9a19abb444db804ca2df02a0d06ee22e8b1e commit
+read        449e49e177995d8523d9aded565a526f5f09bcf3220c2e79c4e1f43c18a94b81 tree
+selection   "lnk"
+selection   "lnk/x.pact-text"
+selection   "sub/x.pact-text"
+scope       3
+record      1edb91d4934b30ab6bc6a1895aa664ceea46ff2dfd1b683f5946db4ab2d7e23c

@@ -1,0 +1,3 @@
+case        answer-level
+verdict     True(Match)
+note        record collides with the other collide vector while the answers differ: pact's record text is not injective; the reads tell them apart

@@ -1,0 +1,6 @@
+case        fault-word
+verdict     True(Mismatch)
+where       line 5
+expected    "read        8c2bb1aa67b6adc8103483e60f8f10f493089f9da0dcfb769bd999cdff36210c blob \"a.pact-text\""
+found       "read        8c2bb1aa67b6adc8103483e60f8f10f493089f9da0dcfb769bd999cdff36210c blob \"a.pact-text\" unreadable: malformed"
+note        the blob re-hashes and is a blob: malformed is content, not store

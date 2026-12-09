@@ -1,0 +1,5 @@
+case        scope
+verdict     True(Mismatch)
+where       line 7
+expected    "scope       1"
+found       "scope       2"
