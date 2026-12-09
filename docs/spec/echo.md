@@ -22,7 +22,7 @@ Echo can only give back the last words she was given, and she never speaks first
 
 | **The witness** (prism-025 Addendum item 3) | `echo::witness` (`Response`, `Roll`, the record); `prism echo --witness` | Mara 052e5a13 §1.1, §1.2; Seam SF §5; mirror-029 §6 (§11 here) |
 
-| **R-receipt, replaying a `query` receipt** (prism-036) | `echo::receipt` (`Receipt::read`, `reads`, `composed`, `replay`, `Verdict`); `echo::sha256`, `echo::zlib` (echo's own store reader) | mirror `reed/ship`: the gate audit's S-f (l. 54), S-b, S-d; the attack audit's C2, C3, §21–§32; Mara's S-f addendum, R and G (identity `07572dac759`); data: `docs/spec/echo-vectors/receipt` (Seam, 53 vectors) (§12 here) |
+| **R-receipt, replaying a `query` receipt** (prism-036) | `echo::receipt` (`Receipt::read`, `reads`, `composed`, `replay`, `Verdict`); `echo::sha256`, `echo::zlib` (echo's own store reader) | mirror `reed/ship`: the gate audit's S-f (l. 54), S-b, S-d; the attack audit's C2, C3, §21–§32; Mara's S-f addendum, R and G (identity `07572dac759`); data: `docs/spec/echo-vectors/receipt` (Seam, 55 vectors) (§12 here) |
 
 Not yet: P5 (V2, the second reading), and certificate replay's R5–R10 (§10).
 
@@ -738,7 +738,7 @@ Every line ends in LF; the exit is the verdict's (§10.1), unchanged.
 ### 12.1 Scope and sources
 
 - **Read, never the engine** (§2): mirror's gate audit `docs/audits/2026-12-08-seam-vertical-read-gate.md` at `reed/ship`, S-f (the receipt, l. 54), S-b (the call), S-d (the wall); the attack audit `docs/audits/2026-12-08-seam-vertical-read-attack.md`, C2 and C3 (the fault words) and §21–§32 (W4, one printing; a `maybe` is sticky; `record` binds the evaluation); Mara's S-f addendum in identity `tasks/handoffs/mirror/mirror-050.md` (`07572dac759`), which states **G** (the read order) and **R** (what `record` hashes).
-- **Data:** `docs/spec/echo-vectors/receipt`, Seam's 53 vectors written from S-f by a second author (`eb6fae4`, 42; `3f21da7`, 11 for Mara's five chosen cases). Each is a `call`, a `receipt`, an `answer` echo never reads, and an `expect`, over a fixture store of sha256 loose objects. Their README is the contract.
+- **Data:** `docs/spec/echo-vectors/receipt`, Seam's 55 vectors written from S-f by a second author (`eb6fae4`, 42; `3f21da7`, 11 for Mara's five chosen cases; `3bf31f0`, g09 and g09-binary for the entry mode). Each is a `call`, a `receipt`, an `answer` echo never reads, and an `expect`, over a fixture store of sha256 loose objects. Their README is the contract.
 - **`True(Match)` is about the inputs, never the answer.** It says the `read` lines are exactly the reads a wall makes at this cut for this selection, and every object, `question` and `record` re-hashes. pact's record isn't injective on answers (m08, m09).
 
 ### 12.2 The answer, in terni 0.9's arms
@@ -750,7 +750,6 @@ Every line ends in LF; the exit is the verdict's (§10.1), unchanged.
 | `Maybe(absent <addr>)` | echo's store lacks an object the receipt read whole |
 | `Maybe(store-local <addr>)` | `missing` or `re-hash` on an object echo holds whole, or echo's object doesn't re-hash and the receipt says otherwise: a fact about one store |
 | `Maybe(unreplayed record)` | `record` (§12.5) |
-| `Maybe(mode)` | a selected path that meets a tree entry whose mode is none of S-d's five, at any segment (Mara's second S-f addendum (c), identity `e9b7b7e4f20`): given at that path's `selection` line |
 | `False(hole)` | the receipt doesn't read (W4), at a located hole |
 
 A refutation outranks a Maybe (Kleene: a refuted conjunct refutes). A Maybe is sticky: a receipt that agrees everywhere else stays Maybe. `Verdict::status` gives the wire string, `true`, `maybe` or `false`. Never "passed".
@@ -761,7 +760,7 @@ Canonical or `False`, in echo's style (§4): a frozen grammar, holes located at 
 
 ### 12.4 G, the read order (Mara's G0–G5)
 
-`receipt::reads` replays the wall over echo's store. A selection the wall refuses reads nothing. The commit comes first, and if it faults nothing more is read. Then come the trees, first-need: the paths are walked in selection order, each directory prefix down to the last segment's parent, and each tree address is read once, so one tree under two directories is one line. Resolution stops at an absent prefix, a blob, a link, a gitlink, or a faulted tree. The last segment is looked up and never fetched in phase 1. Finally one `blob` line is written per path whose last segment is a regular file (100644 or 100755), even when two paths name one address. A tree entry whose mode is none of S-d's five (`40000`, `100644`, `100755`, `120000`, `160000`), met at any segment of a selected path, ends that path `maybe` (mode): nothing is fetched for it and no read line is written, as for a link; the tree that holds it parsed, so it isn't `malformed` and its other entries resolve (Mara's (c); her rejected readings were `malformed` for the whole tree and `not-there`). The selection's strict increase is bytewise (Mara's (a)), and `scope` is the number of `selection` lines, paths ending `not-there` or `maybe` included (her (b); m03 1, m04 0, m05 3). It isn't a sort of the prefixes: `a-b/x`, `a/y` read root, `a-b`, `a` (g08). Every `get` inflates the loose object (`echo::zlib`, RFC 1950/1951), re-hashes it with SHA-256 (`echo::sha256`, FIPS 180-4), then reads it as the kind asked; anything else is `malformed`, a fact about content, so a receipt that claims otherwise is refuted (x04, x05, g05).
+`receipt::reads` replays the wall over echo's store. A selection the wall refuses reads nothing. The commit comes first, and if it faults nothing more is read. Then come the trees, first-need: the paths are walked in selection order, each directory prefix down to the last segment's parent, and each tree address is read once, so one tree under two directories is one line. Resolution stops at an absent prefix, a blob, a link, a gitlink, or a faulted tree. The last segment is looked up and never fetched in phase 1. Finally one `blob` line is written per path whose last segment is a regular file (100644 or 100755), even when two paths name one address. A tree entry whose mode is none of S-d's five (`40000`, `100644`, `100755`, `120000`, `160000`), met at any segment of a selected path, ends that path `maybe` (mode): nothing is fetched for it and no read line is written, as for a link; the tree that holds it parsed, so it isn't `malformed` and its other entries resolve (Mara's (c), identity `e9b7b7e4f20`; her rejected readings were `malformed` for the whole tree and `not-there`). That `maybe` is the path's answer, not the receipt's: a receipt that agrees is a Match by S-f (Seam's g09, `3bf31f0`), so it waits only on `record`, as a link's does; `receipt::reads` names the paths. The selection's strict increase is bytewise (Mara's (a)), and `scope` is the number of `selection` lines, paths ending `not-there` or `maybe` included (her (b); m03 1, m04 0, m05 3). It isn't a sort of the prefixes: `a-b/x`, `a/y` read root, `a-b`, `a` (g08). Every `get` inflates the loose object (`echo::zlib`, RFC 1950/1951), re-hashes it with SHA-256 (`echo::sha256`, FIPS 180-4), then reads it as the kind asked; anything else is `malformed`, a fact about content, so a receipt that claims otherwise is refuted (x04, x05, g05).
 
 ### 12.5 R, what `record` hashes: B is echo's, P is R6's
 
@@ -769,7 +768,7 @@ Mara's R: `record` = BLAKE3(P(B, `query`)). B is the bytes of every unfaulted bl
 
 ### 12.6 The vectors, MEASURED
 
-Of 53 vectors: **13 `True(Mismatch)`, 24 `Maybe`, 16 `False`**. 32 are compared with their `expect` and agree. The other 21 are listed in `echo/tests/receipt.rs` as pending, each with why, asserted to give exactly `Maybe(unreplayed record)`, and never counted as a pass: m01–m12, x07, g02–g08. Every line but `record` agrees in each of them.
+Of 55 vectors: **14 `True(Mismatch)`, 25 `Maybe`, 16 `False`**. 33 are compared with their `expect` and agree (g09-binary among them). The other 22 are listed in `echo/tests/receipt.rs` as pending, each with why, asserted to give exactly `Maybe(unreplayed record)`, and never counted as a pass: m01–m12, x07, g02–g09. Every line but `record` agrees in each of them.
 
 ### 12.7 Mutations
 
@@ -777,11 +776,10 @@ Each was killed and reverted:
 - `malformed` taken as store-local: 2 tests, among them x04 and x05 in the vector table;
 - trees not de-duplicated by address: 3 tests (g07, g07x, the synthetic shared tree);
 - blobs read in phase 1, giving per-path chains: 4 tests (x01c, m02, m07, g08, the synthetic order);
-- an odd entry mode read as a `malformed` tree (Mara's rejected reading (ii)): `receipt::the_five_choices_and_the_entry_mode`.
+- an odd entry mode read as a `malformed` tree (Mara's rejected reading (ii)): `receipt::the_five_choices_and_the_entry_mode`, and g09 in the vector table.
 
 ### 12.8 Open
 
-- **R6:** P, pact's record text. Until it lands, 21 vectors wait, and so does `record` on every receipt.
-- **Entry mode: decided, its vector pending.** Mara's second S-f addendum (identity `e9b7b7e4f20`, (c)) decides it: the path is `maybe` (mode), with no read line, and the tree isn't `malformed`. echo implements it (`Reason::Mode`; `receipt::the_five_choices_and_the_entry_mode`, on a synthetic store, at an inner and at the last segment). **Seam owes the vector**; the binary wasn't measured on it, so if it differs, the binary gets a red. Until the vector lands, echo's reading is tested against Mara's text only.
-- **One asymmetry, for Mara.** A link or gitlink also ends its path `maybe` (G3, G4), yet a receipt that agrees there isn't a Maybe in echo (it is `True(Match)` once `record` replays); an odd mode makes the whole receipt `Maybe(mode)`, as the brief stated her decision. Is the mode case a Maybe about the receipt, or only about the path's answer, like a link? (§12.1: `True(Match)` is about the inputs, never the answer.)
+- **R6:** P, pact's record text. Until it lands, 22 vectors wait, and so does `record` on every receipt.
+- **Entry mode: decided and measured.** Mara's (c) decides it, and Seam's g09 measures it (`3bf31f0`): echo agrees on every line but `record`, so g09 is pending on R6 with the rest. **g09-binary** is mirror's binary, which fetches the odd tree and blob: `True(Mismatch)` at line 5, decided now; the engine bug is Taut's to fix.
 - **Mara's sentence on doubled blobs:** her addendum says one blob under two paths changes the record. Seam's g06 MEASURED otherwise, since pact's record is a function of the fact set. Her rule stands as written, and echo implements the rule.
