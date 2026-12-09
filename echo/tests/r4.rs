@@ -115,7 +115,7 @@ fn lines(a: &Answer) -> Vec<String> {
     a.print().lines().map(str::to_string).collect()
 }
 
-const NEXT: &str = "unknown unreplayed contexts";
+const NEXT: &str = "unknown unreplayed verdict";
 
 /// echo's own run of a source's eval program, and what it charged.
 fn positive_run(src: &[u8]) -> (Positive, u64) {
@@ -596,7 +596,19 @@ fn the_fixture_table() {
         ("a1-record-dark-in-clear", "dissonant 1", &["hole"]),
         ("a1-record-dark-reader", NEXT, &[]),
         ("a8-budget-query-unknown", NEXT, &[]),
-        ("ct-a1-stable-model-witness", NEXT, &[]),
+        (
+            "ct-a1-stable-model-witness",
+            "dissonant 7",
+            &[
+                "context",
+                "missing",
+                "missing",
+                "missing",
+                "stray",
+                "unlayered",
+                "unlayered",
+            ],
+        ),
         (
             "ct-a10-truncated-claims-fixed",
             "dissonant 2",

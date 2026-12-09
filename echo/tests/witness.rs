@@ -259,11 +259,12 @@ const PARITY: [(&str, &str); 38] = [
     ),
 ];
 
-/// The 14 fixtures R2–R4 refuse (§10.4, §10.6, §10.8); the other 24 answer
-/// `unknown unreplayed contexts`.
-const REFUSED: [&str; 14] = [
+/// The 15 fixtures R2–R5 refuse (§10.4, §10.6, §10.8, §10.10); the other 23
+/// answer `unknown unreplayed verdict`.
+const REFUSED: [&str; 15] = [
     "a1-record-dark-disagrees",
     "a1-record-dark-in-clear",
+    "ct-a1-stable-model-witness",
     "ct-a10-truncated-claims-fixed",
     "ct-a12-budget-stop",
     "ct-a2-missing-derivation",
@@ -395,16 +396,22 @@ fn respond_maps_every_verdict() {
             "not now unreadable record:3:4",
         ),
         (
-            Verdict::Unreplayed("contexts"),
+            Verdict::Unreplayed("verdict"),
             true,
-            Response::NotNow(Reason::Unreplayed("contexts")),
-            "not now unreplayed contexts",
+            Response::NotNow(Reason::Unreplayed("verdict")),
+            "not now unreplayed verdict",
         ),
         (
-            Verdict::Unreplayed("contexts"),
+            Verdict::Unreplayed("verdict"),
             false,
-            Response::NotNow(Reason::Unreplayed("contexts")),
-            "not now unreplayed contexts",
+            Response::NotNow(Reason::Unreplayed("verdict")),
+            "not now unreplayed verdict",
+        ),
+        (
+            Verdict::Shadow,
+            true,
+            Response::NotNow(Reason::Shadow),
+            "not now shadow under W",
         ),
     ];
     for (verdict, covered, want, text) in cases {
@@ -414,8 +421,8 @@ fn respond_maps_every_verdict() {
     }
 }
 
-/// Per fixture: the 14 R2–R4 refuse are `refuse`, the 24 others `not now
-/// unreplayed contexts`; none is `accept` (the floor of echo).
+/// Per fixture: the 15 R2–R5 refuse are `refuse`, the 23 others `not now
+/// unreplayed verdict`; none is `accept` (the floor of echo).
 #[test]
 fn every_fixture_answers_by_the_mapping() {
     for (name, _) in PARITY {
@@ -428,8 +435,8 @@ fn every_fixture_answers_by_the_mapping() {
             assert!(verdict.starts_with("dissonant "), "{name}");
             assert_eq!(answer, "refuse", "{name}");
         } else {
-            assert_eq!(verdict, "unknown unreplayed contexts", "{name}");
-            assert_eq!(answer, "not now unreplayed contexts", "{name}");
+            assert_eq!(verdict, "unknown unreplayed verdict", "{name}");
+            assert_eq!(answer, "not now unreplayed verdict", "{name}");
         }
         assert_ne!(answer, "accept", "{name}");
     }
@@ -570,31 +577,36 @@ fn coverage_names_the_inputs_read_and_the_strata_replayed() {
     }
 }
 
-/// A fixture that needs R5 or later is `not now`, and its coverage leaves
-/// the contexts stratum out: pos-v01 (positive: R2–R4 agree) and pos-v04
-/// (W, with a score: R4 waits, and the score is heard, not read).
+/// A fixture that needs R6 or later is `not now`, and its coverage leaves
+/// the verdict stratum out: pos-v01 (positive: R2–R5 agree) and pos-v04
+/// (W, with a score: R5 judges its runs and its contexts, and the score is
+/// heard, not read).
 #[test]
-fn a_fixture_needing_r5_is_not_now_and_contexts_is_not_covered() {
+fn a_fixture_needing_r6_is_not_now_and_verdict_is_not_covered() {
     let r = record(&prism(true, &paths("pos-v01").list()));
-    assert_eq!(line(&r, "answer "), "not now unreplayed contexts");
+    assert_eq!(line(&r, "answer "), "not now unreplayed verdict");
     assert_eq!(
         starting(&r, "derived "),
-        vec!["source agreed", "program agreed", "model agreed"]
+        vec![
+            "source agreed",
+            "program agreed",
+            "model agreed",
+            "contexts agreed"
+        ]
     );
     assert_eq!(
         starting(&r, "covered stratum "),
-        vec!["source", "program", "model"]
+        vec!["source", "program", "model", "contexts"]
     );
-    assert!(r.contains(&"uncovered stratum contexts unreplayed".to_string()));
-    assert!(!r.iter().any(|l| l.starts_with("covered stratum contexts")));
+    assert!(r.contains(&"uncovered stratum verdict unreplayed".to_string()));
+    assert!(!r.iter().any(|l| l.starts_with("covered stratum verdict")));
 
     let p = paths("pos-v04");
     let r = record(&prism(true, &p.list()));
-    assert_eq!(line(&r, "answer "), "not now unreplayed contexts");
-    assert_eq!(starting(&r, "derived ")[2], "model waits");
-    assert!(!starting(&r, "covered stratum ").contains(&"model"));
-    assert!(r.contains(&"uncovered stratum model waits".to_string()));
-    assert!(r.contains(&"uncovered stratum contexts unreplayed".to_string()));
+    assert_eq!(line(&r, "answer "), "not now unreplayed verdict");
+    assert_eq!(starting(&r, "derived ")[2], "model agreed");
+    assert_eq!(starting(&r, "derived ")[3], "contexts agreed");
+    assert!(r.contains(&"uncovered stratum verdict unreplayed".to_string()));
     let score = p.score.as_ref().expect("pos-v04 has a score");
     assert!(r.contains(&format!("uncovered input score {} unread", b3(score))));
 }

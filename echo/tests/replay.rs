@@ -284,8 +284,8 @@ fn the_verdict_then_heard_then_implements() {
 #[test]
 fn what_echo_cannot_replay_is_unknown_never_rings() {
     let a = run(&fixture("pos-v01"), BUDGET);
-    assert_eq!(a.verdict, Verdict::Unreplayed("contexts"));
-    assert_eq!(lines(&a)[0], "unknown unreplayed contexts");
+    assert_eq!(a.verdict, Verdict::Unreplayed("verdict"));
+    assert_eq!(lines(&a)[0], "unknown unreplayed verdict");
     assert_eq!(a.exit(), 2);
 }
 
@@ -634,7 +634,7 @@ fn the_budget_is_pinned() {
 #[test]
 fn the_budget_counts_ground_rule_instances() {
     let f = fixture("pos-v01");
-    assert_eq!(lines(&run(&f, 38))[0], "unknown unreplayed contexts");
+    assert_eq!(lines(&run(&f, 38))[0], "unknown unreplayed verdict");
     for budget in [37, 9, 1, 0] {
         let a = run(&f, budget);
         assert_eq!(a.verdict, Verdict::Uncertain { budget });

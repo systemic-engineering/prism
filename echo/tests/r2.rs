@@ -9,7 +9,7 @@
 //! report (`hole … about performance`, `dark … about performance`). Where
 //! R2 can't tell, and where nothing differs, R3 judges P and F (check 1;
 //! `crate::r3`) and R4 the run (`crate::r4`), and then the answer is the
-//! next stratum's: `unknown unreplayed contexts`. Nothing rings.
+//! next stratum's: `unknown unreplayed verdict`. Nothing rings.
 //!
 //! The fixtures' `expect` (tune's `test_checker.py` docstring): `expect
 //! dissonant <kind>…`, each kind among the printed intervals.
@@ -115,7 +115,7 @@ fn hole_atom(words: &[&str]) -> String {
     })
 }
 
-const NEXT: &str = "unknown unreplayed contexts";
+const NEXT: &str = "unknown unreplayed verdict";
 
 /// R2's lines (stratum `verdict`) on all 38 fixtures. The interval lines
 /// are exact: the hole texts' digests are b3sum 1.8.7's, run by hand; the

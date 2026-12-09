@@ -16,6 +16,7 @@ mod integrity;
 mod r2;
 mod r3;
 mod r4;
+mod r5;
 mod readers;
 mod receipt;
 mod refusals;

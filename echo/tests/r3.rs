@@ -153,7 +153,7 @@ fn replace(bytes: &[u8], prefix: &str, with: &str) -> Vec<u8> {
 
 /// What R2, R3 and R4 agree with answers the next stratum (R4 retired
 /// `model`).
-const NEXT: &str = "unknown unreplayed contexts";
+const NEXT: &str = "unknown unreplayed verdict";
 
 fn source_line(left: &str, right: &str) -> String {
     format!("interval source source {left} {right} about none at none 0 by 1")

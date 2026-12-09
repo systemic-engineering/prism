@@ -1,0 +1,16 @@
+vector     28-stdout-w
+kind       stdout split (M1)
+note       W, uncertain, exit 1 (corpus 04; its certificate is 23h). Record v3.1 (H4): `true >= 1`, the undefined atoms are holes
+invocation mirror pact eval --explain tests/pact/04-negation-cycle.pact-text
+cwd        the repository root (the record's `file` is the path as given)
+stdout     28-stdout-w.stdout (exact bytes)
+split_at   194
+split_line 12
+record     bytes [0, 194), lines 1..11
+cert       bytes [194, 855), lines 12..32
+record_b3  75582c1823c84fc1a5e42a85d78ed7b0b15ebed63b6d0ee8305b243d9a17778c
+cert_b3    51b351a4ee56783f008ea95dc23cdb1caafc982a0586728515f728b402ff3d87
+address    ecd800d3f792231dcf4b93d734283e4cdae12c254165ed537d3c805fedf10959 (§3.1; derived, not printed)
+expect     equal
+length     855
+blake3     99873359f36de9e1e941f0a98c247a1c1ac39feb6a06fab52e8cf2a29f761094
