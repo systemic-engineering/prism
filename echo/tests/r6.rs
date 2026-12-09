@@ -276,8 +276,8 @@ fn findings_are_the_star() {
 /// Vector 54 (B7, H3): CT-A3 on 21's source, claimed `clear`, derived
 /// `paradox`; the verdict words print bare. ct-a3 prints it among the
 /// record's own lines (R2's canonical text, R3's keys), a `shadowed` for
-/// its exact `true 2` while the paradox is open, and the `dark 255` atom
-/// its performance lacks (check 7).
+/// its exact `true 2` while the paradox is open and its two group atoms
+/// (Q60), and the `dark 255` atom its performance lacks (check 7).
 #[test]
 fn ct_a3_and_vector_54() {
     let (t, _) = fixture("ct-a3-clear-hides-functional");
@@ -287,20 +287,20 @@ fn ct_a3_and_vector_54() {
     assert!(l.contains(&v54), "{l:?}");
     let kind = |k: &str| l.iter().filter(|x| x.split(' ').nth(2) == Some(k)).count();
     assert_eq!(kind("verdict"), 1);
-    assert_eq!(kind("record"), 9, "{l:?}");
-    assert_eq!(kind("shadowed"), 1, "{l:?}");
+    assert_eq!(kind("record"), 7, "{l:?}");
+    assert_eq!(kind("shadowed"), 3, "{l:?}");
     assert_eq!(kind("dark"), 1, "{l:?}");
-    let shadowed = format!(
-        "interval verdict shadowed {} none about record at none 0 by 1",
-        line_hash("true 2")
-    );
-    assert!(l.contains(&shadowed), "{l:?}");
-    for claimed in [
-        "shaped_by none",
-        "findings 0",
-        "true owner(doc, alex)",
-        "true owner(doc, reed)",
-    ] {
+    // Q60 (mirror 2650790f, H7): the shadow is R+, R- or a predicate a
+    // paradox declares, so the group atoms `owner(doc, _)`, not light, are
+    // `shadowed`, no longer plain `record` lines.
+    for shaded in ["true 2", "true owner(doc, alex)", "true owner(doc, reed)"] {
+        let shadowed = format!(
+            "interval verdict shadowed {} none about record at none 0 by 1",
+            line_hash(shaded)
+        );
+        assert!(l.contains(&shadowed), "{shaded}: {l:?}");
+    }
+    for claimed in ["shaped_by none", "findings 0"] {
         let want = format!(
             "interval verdict record {} none about none at none 0 by 1",
             line_hash(claimed)
