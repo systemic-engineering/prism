@@ -1,0 +1,3 @@
+case        entry-mode
+verdict     True(Match)
+note        modes 40755 (on the way) and 100664 (last): each path maybe (mode), nothing fetched, no read line; the root tree isn't malformed

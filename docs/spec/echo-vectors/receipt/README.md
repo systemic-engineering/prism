@@ -144,4 +144,17 @@ Mara's chosen, not measured (`07572dac759`). The binary was measured against S-f
 | 5. the tree-fault format | g03, g04, g05 | `True(Match)` |
 | the order isn't a prefix sort (G2) | g08, g08x | `True(Match)`, `True(Mismatch)` |
 
-**Total: 53** (42 + 11).
+**Mara's (c)** (mirror-050 second addendum, identity `e9b7b7e4f20`): a tree entry whose mode is none of S-d's five makes its path `maybe (mode)`. Nothing is fetched and no read line is written, and the tree isn't `malformed`.
+
+| case | vectors | verdict |
+|---|---|---|
+| an unknown entry mode: `40755 d` on the way, `100664 odd.pact-text` last | g09: S-f's receipt is commit, root and `a.pact-text` only | `True(Match)` |
+| the binary, which differs (DIFFS: `g09`) | g09-binary | `True(Mismatch)` at line 5 |
+
+**Finding (MEASURED, dc2a2828): the wall reads through modes S-d doesn't admit.**
+- It takes `40755` as a tree and fetches `d`.
+- It takes `100664` as a blob and fetches it.
+- Its answer prints `true hop(x)` from `d/x.pact-text`, where S-f gives that path `maybe (mode)`.
+- The law: S-d's mode set is closed, and the wall has to check the mode against it, not just its high bits. That's a red against mirror's wall.
+
+**Total: 55** (42 + 11 + 2).
