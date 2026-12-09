@@ -10,11 +10,9 @@
 //! README measured are spec now: Mara's S-f addendum (identity
 //! `07572dac759`, mirror-050's Response) states G (the read order) and R
 //! (`record` = BLAKE3 of pact's record P of B, label `query`). echo derives
-//! G, and R's B. P is pact's record text, which echo prints only once it
-//! replays the record (certificate replay R6, not built), so `record` is
-//! `Maybe(unreplayed record)`. Every vector whose `expect` echo can't reach
-//! is listed below with why, asserted to give exactly that Maybe, and never
-//! counted as a pass of its `expect`.
+//! G, and R's B; P is pact's record text, which certificate replay R6
+//! prints (`echo::verdict::record_text`). Every vector is compared with its
+//! `expect`.
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -25,6 +23,7 @@ use echo::receipt::{
     Store, Unfit, Verdict,
 };
 use echo::sha256::sha256;
+use echo::verdict::record_text;
 use echo::zlib::inflate;
 use echo::Position;
 
@@ -116,69 +115,6 @@ fn name(p: &Path) -> &str {
     p.file_name().and_then(|n| n.to_str()).expect("name")
 }
 
-/// The vectors whose `expect` echo can't reach yet, each with why: all on
-/// `Maybe(unreplayed record)`. R is spec, but its P (pact's record text) is
-/// certificate replay R6's. Every other line of each agrees. When R6 lands,
-/// these rows go and their `expect` is compared like the rest.
-const PENDING: [(&str, &str); 22] = [
-    ("m01-one-file", "every line but `record` agrees"),
-    ("m02-nested-each-tree-once", "G agrees on every read"),
-    ("m03-not-there", "no blob read, B = q"),
-    ("m04-empty-selection", "commit only, B = q"),
-    (
-        "m05-link-and-gitlink",
-        "a link and a gitlink, inner and last, not fetched (G3, G4)",
-    ),
-    (
-        "m06-tree-as-last-segment",
-        "a tree at the last segment isn't fetched (G4)",
-    ),
-    ("m07-trees-first-need-then-blobs", "G agrees on every read"),
-    ("m08-answer-differs-inputs-identical", "m01's receipt"),
-    ("m09-record-collides-1", "every line but `record` agrees"),
-    ("m09-record-collides-2", "every line but `record` agrees"),
-    (
-        "m10-fault-re-hash",
-        "the blob's re-hash agrees with echo's store, B = q",
-    ),
-    (
-        "m11-fault-malformed-tag-cut",
-        "malformed agrees (a tag at the cut)",
-    ),
-    ("m12-fault-missing-cut", "missing agrees"),
-    (
-        "x07-bad-record-hash",
-        "a wrong `record` is refuted only through P",
-    ),
-    (
-        "g02-intermediate-not-a-tree",
-        "a blob, a link, a gitlink on the way: root tree only (G3)",
-    ),
-    (
-        "g03-tree-fault-re-hash",
-        "the tree's re-hash agrees, nothing under it read",
-    ),
-    ("g04-tree-fault-missing", "missing agrees on a tree"),
-    (
-        "g05-tree-fault-malformed",
-        "an entry that says tree over a blob: malformed",
-    ),
-    ("g06-two-paths-one-blob", "one blob line per path (G5)"),
-    ("g07-one-tree-two-dirs", "one tree line per address (G2)"),
-    ("g08-order-not-a-sort", "root, a-b, a (G2)"),
-    (
-        "g09-unknown-entry-mode",
-        "two odd modes, inner and last, not fetched (Mara's (c))",
-    ),
-];
-
-fn pending(name: &str) -> Option<Reason> {
-    PENDING
-        .iter()
-        .any(|(n, _)| *n == name)
-        .then_some(Reason::Unreplayed)
-}
-
 /// What `expect` says, in echo's terms.
 fn expected(v: &Path) -> Verdict {
     let text = fs::read_to_string(v.join("expect")).expect("expect");
@@ -227,10 +163,11 @@ fn answer(v: &Path) -> Verdict {
 }
 
 /// Every vector: echo's verdict is its `expect` (a `False`'s hole is pinned
-/// in `every_non_canonical_receipt_is_false_at_its_hole`), or, for a pending
-/// one, exactly its Maybe. MEASURED counts per verdict.
+/// in `every_non_canonical_receipt_is_false_at_its_hole`). Since R6 prints
+/// P, none is pending: the 22 that waited on `record` (m01–m12, x07,
+/// g02–g09) are compared like the rest. MEASURED counts per verdict.
 #[test]
-fn every_vector_answers_its_expect_or_its_pending_maybe() {
+fn every_vector_answers_its_expect() {
     let all = vectors();
     assert_eq!(all.len(), 55);
     let index = fs::read_to_string(dir().join("INDEX")).expect("INDEX");
@@ -242,43 +179,40 @@ fn every_vector_answers_its_expect_or_its_pending_maybe() {
     assert_eq!(names, sorted, "INDEX lists every vector directory");
 
     let mut counts: BTreeMap<&str, usize> = BTreeMap::new();
-    let (mut compared, mut held) = (0, 0);
     for v in &all {
         let n = name(v);
         let got = answer(v);
         *counts.entry(arm(&got)).or_default() += 1;
-        if let Some(reason) = pending(n) {
-            assert_eq!(got, Verdict::Maybe(reason), "{n}: pending");
-            assert_ne!(
-                arm(&expected(v)),
-                "Maybe",
-                "{n}: pending only where Seam's expect isn't a Maybe"
-            );
-            held += 1;
-            continue;
-        }
         let want = expected(v);
         match (&got, &want) {
             (Verdict::False(_), Verdict::False(_)) => {}
             _ => assert_eq!(got, want, "{n}"),
         }
-        compared += 1;
     }
-    eprintln!("R-receipt, MEASURED: {counts:?}; {compared} against expect, {held} pending");
-    assert_eq!((compared, held), (33, 22));
+    eprintln!("R-receipt, MEASURED: {counts:?}; 55 against expect");
     assert_eq!(
         counts.into_iter().collect::<Vec<_>>(),
-        vec![("False", 16), ("Maybe", 25), ("True(Mismatch)", 14)]
+        vec![
+            ("False", 16),
+            ("Maybe", 3),
+            ("True(Match)", 21),
+            ("True(Mismatch)", 15)
+        ]
     );
-    for (n, why) in PENDING {
-        assert!(all.iter().any(|p| name(p) == n), "{n} is a vector");
-        assert!(!why.is_empty());
-    }
+    // g09-binary is mirror's binary, which fetches the odd tree and blob:
+    // refuted at line 5 (the engine bug is Taut's), whatever P says.
+    let Verdict::True(Finding::Mismatch { at, .. }) =
+        answer(&dir().join("g09-unknown-entry-mode-binary"))
+    else {
+        panic!("g09-binary is a mismatch")
+    };
+    assert_eq!(at, 5);
 }
 
 /// G decides the read order (Mara's addendum G1–G5), so the order vectors
-/// are refutations; R's `record` waits on P, a Maybe that is sticky
-/// (an honest receipt reads Maybe, never Match); a refutation outranks it.
+/// are refutations; R's `record` is BLAKE3 of P, which R6 prints, so an
+/// honest receipt is a Match. `Maybe(unreplayed record)` stays for a
+/// source R6 has no method for yet (`receipt::record`).
 #[test]
 fn g_decides_the_order_and_r_waits_on_p() {
     let v = dir();
@@ -293,7 +227,7 @@ fn g_decides_the_order_and_r_waits_on_p() {
     }
     assert_eq!(
         answer(&v.join("m01-one-file")),
-        Verdict::Maybe(Reason::Unreplayed)
+        Verdict::True(Finding::Match)
     );
     assert_eq!(format!("{}", Reason::Unreplayed), "unreplayed record");
 }
@@ -353,8 +287,8 @@ fn g_is_first_need_in_selection_order_not_a_prefix_sort() {
     ]
     .into();
     assert_eq!(
-        replay(&receipt(&call, &lines), &call, &m),
-        Verdict::Maybe(Reason::Unreplayed)
+        replay(&receipt(&m, &call, &lines), &call, &m),
+        Verdict::True(Finding::Match)
     );
     // the prefixes sorted: `a` before `a-b` is refuted at line 5
     let sorted: Vec<String> = [
@@ -367,7 +301,7 @@ fn g_is_first_need_in_selection_order_not_a_prefix_sort() {
     ]
     .into();
     assert_eq!(
-        replay(&receipt(&call, &sorted), &call, &m),
+        replay(&receipt(&m, &call, &sorted), &call, &m),
         line(
             5,
             format!("read        {}", r(ab, "tree")),
@@ -407,7 +341,7 @@ fn the_five_choices_and_the_entry_mode() {
     let t = m.tree(&[("100644", "x", x)]);
     let root = m.tree(&[("100644", "f", x), ("40000", "s", t), ("40000", "u", t)]);
     let c = m.commit(root);
-    let unreplayed = Verdict::Maybe(Reason::Unreplayed);
+    let matched = Verdict::True(Finding::Match);
     // G0: refused, nothing read; any receipt's first read is one too many
     for paths in [
         &["f", "f"][..],
@@ -424,7 +358,7 @@ fn the_five_choices_and_the_entry_mode() {
     let call = call_of(c, &["s/x", "u/x"]);
     let refused = call_of(c, &["u/x", "s/x"]);
     assert_eq!(
-        replay(&receipt(&call, &[r(c, "commit")]), &refused, &m),
+        replay(&receipt(&m, &call, &[r(c, "commit")]), &refused, &m),
         line(
             3,
             "selection   \"u/x\"".into(),
@@ -436,11 +370,11 @@ fn the_five_choices_and_the_entry_mode() {
     assert!(reads(&call, &m).1.is_empty());
     assert_eq!(
         replay(
-            &receipt(&call, &[r(c, "commit"), r(root, "tree")]),
+            &receipt(&m, &call, &[r(c, "commit"), r(root, "tree")]),
             &call,
             &m
         ),
-        unreplayed
+        matched
     );
     // G5: two paths, one blob address, two lines
     let call = call_of(c, &["f", "s/x"]);
@@ -451,7 +385,7 @@ fn the_five_choices_and_the_entry_mode() {
         r(x, "blob \"f\""),
         r(x, "blob \"s/x\""),
     ];
-    assert_eq!(replay(&receipt(&call, &lines), &call, &m), unreplayed);
+    assert_eq!(replay(&receipt(&m, &call, &lines), &call, &m), matched);
     // G2: one tree under two directories, one line
     let call = call_of(c, &["s/x", "u/x"]);
     let (got, maybe) = reads(&call, &m);
@@ -466,7 +400,7 @@ fn the_five_choices_and_the_entry_mode() {
         r(x, "blob \"s/x\""),
         r(x, "blob \"u/x\""),
     ];
-    assert_eq!(replay(&receipt(&call, &lines), &call, &m), unreplayed);
+    assert_eq!(replay(&receipt(&m, &call, &lines), &call, &m), matched);
     // a mode outside S-d's (Mara (c)): the path is maybe (mode), no read
     // line for it, the tree not malformed, its other entries resolved; at
     // the last segment (`o/x`) and at an inner one (`p/x`)
@@ -493,7 +427,7 @@ fn the_five_choices_and_the_entry_mode() {
             .map(|l| format!("read        {l}"))
             .collect::<Vec<_>>()
     );
-    assert_eq!(replay(&receipt(&call, &honest), &call, &m), unreplayed);
+    assert_eq!(replay(&receipt(&m, &call, &honest), &call, &m), matched);
     // the odd tree's line dropped: refuted, never a Maybe
     let wrong = [
         r(c2, "commit"),
@@ -502,7 +436,7 @@ fn the_five_choices_and_the_entry_mode() {
         r(y, "blob \"o/y\""),
     ];
     assert_eq!(
-        replay(&receipt(&call, &wrong), &call, &m),
+        replay(&receipt(&m, &call, &wrong), &call, &m),
         line(
             5,
             format!("read        {}", r(odd, "tree")),
@@ -518,7 +452,7 @@ fn the_five_choices_and_the_entry_mode() {
         r(y, "blob \"o/y\""),
     ];
     assert_eq!(
-        replay(&receipt(&call, &claimed), &call, &m),
+        replay(&receipt(&m, &call, &claimed), &call, &m),
         line(
             5,
             format!("read        {}", r(odd, "tree")),
@@ -535,10 +469,10 @@ fn the_five_choices_and_the_entry_mode() {
         r(y, "blob \"o/y\""),
     ];
     assert_eq!(
-        arm(&replay(&receipt(&call, &fetched), &call, &m)),
+        arm(&replay(&receipt(&m, &call, &fetched), &call, &m)),
         "True(Mismatch)"
     );
-    let mut bytes = receipt(&call, &honest);
+    let mut bytes = receipt(&m, &call, &honest);
     let at = bytes
         .windows(9)
         .position(|w| w == b"scope    ")
@@ -951,9 +885,28 @@ impl Mem {
     }
 }
 
-/// A receipt over `call`: cut, question, the given read lines, then the
-/// selection and scope of the call, and a record.
-fn receipt(call: &Call, reads: &[String]) -> Vec<u8> {
+/// A receipt over `call`, as a wall writes it: cut, question, the given
+/// read lines, then the selection and scope of the call, and the `record`
+/// R gives for the blobs those lines read whole (Mara's R: BLAKE3 of pact's
+/// record P of B under the label `query`; P is R6's,
+/// `echo::verdict::record_text`).
+fn receipt(m: &Mem, call: &Call, reads: &[String]) -> Vec<u8> {
+    let blobs: Vec<Vec<u8>> = reads
+        .iter()
+        .filter(|r| r.split(' ').nth(1) == Some("blob") && !r.contains(" unreadable: "))
+        .filter_map(|r| m.loose(&oid(r.split(' ').next().expect("oid"))))
+        .map(|z| {
+            let raw = inflate(&z).expect("inflates");
+            let at = raw.iter().position(|&b| b == 0).expect("header");
+            raw[at + 1..].to_vec()
+        })
+        .collect();
+    let b = composed(
+        &blobs.iter().map(Vec::as_slice).collect::<Vec<_>>(),
+        &call.q,
+    );
+    let p = record_text(&b, "query").expect("R6 prints P");
+    let record = hex(echo::address::hash(p.as_bytes()).as_slice());
     let mut s = format!(
         "cut         {}\nquestion    {}\n",
         hex(&call.cut),
@@ -965,7 +918,7 @@ fn receipt(call: &Call, reads: &[String]) -> Vec<u8> {
     for p in &call.paths {
         s += &format!("selection   \"{p}\"\n");
     }
-    s += &format!("scope       {}\nrecord      {RECORD}\n", call.paths.len());
+    s += &format!("scope       {}\nrecord      {record}\n", call.paths.len());
     s.into_bytes()
 }
 
@@ -1006,13 +959,13 @@ fn single_path_refutations_are_located() {
     let call = call_of(c, &["a"]);
     let honest = [r(c, "commit"), r(root, "tree"), r(blob, "blob \"a\"")];
     assert_eq!(
-        replay(&receipt(&call, &honest), &call, &m),
-        Verdict::Maybe(Reason::Unreplayed)
+        replay(&receipt(&m, &call, &honest), &call, &m),
+        Verdict::True(Finding::Match)
     );
     // the cut line isn't the call's
     let other = call_of(root, &["a"]);
     assert_eq!(
-        replay(&receipt(&other, &honest), &call, &m),
+        replay(&receipt(&m, &other, &honest), &call, &m),
         line(
             1,
             format!("cut         {}", hex(&c)),
@@ -1022,7 +975,7 @@ fn single_path_refutations_are_located() {
     // the blob before its tree
     let swapped = [r(c, "commit"), r(blob, "blob \"a\""), r(root, "tree")];
     assert_eq!(
-        replay(&receipt(&call, &swapped), &call, &m),
+        replay(&receipt(&m, &call, &swapped), &call, &m),
         line(
             4,
             format!("read        {}", r(root, "tree")),
@@ -1033,7 +986,7 @@ fn single_path_refutations_are_located() {
     let none = call_of(c, &[]);
     assert_eq!(
         replay(
-            &receipt(&none, &[r(c, "commit"), r(root, "tree")]),
+            &receipt(&m, &none, &[r(c, "commit"), r(root, "tree")]),
             &none,
             &m
         ),
@@ -1045,7 +998,7 @@ fn single_path_refutations_are_located() {
     );
     // no reads at all: the commit is missing
     assert_eq!(
-        replay(&receipt(&none, &[]), &none, &m),
+        replay(&receipt(&m, &none, &[]), &none, &m),
         line(
             3,
             format!("read        {}", r(c, "commit")),
@@ -1056,8 +1009,12 @@ fn single_path_refutations_are_located() {
     let gap = call_of(c, &["q/a"]);
     assert!(reads(&gap, &m).1.is_empty());
     assert_eq!(
-        replay(&receipt(&gap, &[r(c, "commit"), r(root, "tree")]), &gap, &m),
-        Verdict::Maybe(Reason::Unreplayed)
+        replay(
+            &receipt(&m, &gap, &[r(c, "commit"), r(root, "tree")]),
+            &gap,
+            &m
+        ),
+        Verdict::True(Finding::Match)
     );
 }
 
@@ -1081,10 +1038,7 @@ fn faults_on_a_tree_and_a_commit() {
         }
     );
     for (claim, want) in [
-        (
-            "tree unreadable: missing",
-            Verdict::Maybe(Reason::Unreplayed),
-        ),
+        ("tree unreadable: missing", Verdict::True(Finding::Match)),
         ("tree", Verdict::Maybe(Reason::Absent(gone))),
         (
             "tree unreadable: re-hash",
@@ -1093,7 +1047,7 @@ fn faults_on_a_tree_and_a_commit() {
     ] {
         assert_eq!(
             replay(
-                &receipt(&call, &[r(c, "commit"), r(gone, claim)]),
+                &receipt(&m, &call, &[r(c, "commit"), r(gone, claim)]),
                 &call,
                 &m
             ),
@@ -1110,6 +1064,7 @@ fn faults_on_a_tree_and_a_commit() {
     assert_eq!(
         replay(
             &receipt(
+                &m,
                 &call2,
                 &[r(c2, "commit"), r(mistaken, "tree"), r(bad, "tree")]
             ),
@@ -1126,11 +1081,11 @@ fn faults_on_a_tree_and_a_commit() {
     let call3 = call_of(headless, &["a"]);
     assert_eq!(
         replay(
-            &receipt(&call3, &[r(headless, "commit unreadable: malformed")]),
+            &receipt(&m, &call3, &[r(headless, "commit unreadable: malformed")]),
             &call3,
             &m
         ),
-        Verdict::Maybe(Reason::Unreplayed)
+        Verdict::True(Finding::Match)
     );
     let raw = b"commit 9\0x";
     let liar = sha256(raw);
@@ -1138,11 +1093,11 @@ fn faults_on_a_tree_and_a_commit() {
     let call4 = call_of(liar, &[]);
     assert_eq!(
         replay(
-            &receipt(&call4, &[r(liar, "commit unreadable: malformed")]),
+            &receipt(&m, &call4, &[r(liar, "commit unreadable: malformed")]),
             &call4,
             &m
         ),
-        Verdict::Maybe(Reason::Unreplayed)
+        Verdict::True(Finding::Match)
     );
 }
 
