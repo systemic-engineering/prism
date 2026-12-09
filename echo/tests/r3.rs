@@ -656,13 +656,25 @@ fn check_1_waits_for_the_light_it_needs() {
     assert_eq!(intervals(&a), want);
 }
 
-/// A Dark source printed with a model: check 1 judges its header; check
-/// 2's own interval is still open (Q26), so where check 1 agrees the
-/// answer is `unknown unreplayed source`, never `rings`.
+/// A Dark source printed with a model: check 1 judges its header, and
+/// check 2 prints `dark-source` (Note §6.2, "Check 2, `dark-source`",
+/// mirror `1deb986d`; Q26): `interval source dark-source none <addr> about
+/// none at none 0 by 1`, right the address of the performance `dark` atom
+/// the Dark-2 report's head calls for, at `@mirror/certificate`, printed
+/// beside the `dark` lines. The trigger is a `layer`, `derive` or `context`
+/// line; a `result` alone is the `address` interval only (R8's), never
+/// check 2's.
 #[test]
 fn a_dark_source_with_a_model() {
     let (v01, _) = fixture("pos-v01");
     let source = b"fact Edge(a\t".to_vec();
+    let head = dark2::report(&source::read(&source))
+        .head()
+        .expect("a Dark source has a head");
+    let head = hex(&address::atom(&Tau::mirror_certificate(), &head));
+    let dark_source =
+        format!("interval source dark-source none {head} about none at none 0 by 1");
+    let dark = format!("interval verdict dark none {head} about performance at none 0 by 1");
     let t = Triple {
         source: source.clone(),
         certificate: v01.certificate.clone(),
@@ -675,16 +687,49 @@ fn a_dark_source_with_a_model() {
         source_line(&hex(&header.facts.expect("F")), "none"),
     ];
     want.sort();
-    assert_eq!(lines(&a)[0], "dissonant 2");
-    assert_eq!(intervals(&a), want);
-    let cleared = replace(&v01.certificate, "program ", "program      none");
-    let cleared = replace(&cleared, "facts ", "facts        none");
-    let t = Triple {
-        source,
-        certificate: cleared,
-        record: v01.record.clone(),
+    want.insert(0, dark_source.clone());
+    let l = intervals(&a);
+    assert_eq!(lines(&a)[0], "dissonant 5", "{l:?}");
+    assert_eq!(&l[..3], &want[..]);
+    assert_eq!(l[3], dark);
+    assert!(l[4].starts_with("interval verdict hole none "), "{l:?}");
+    assert!(l[4].ends_with(" about record at none 0 by 1"), "{l:?}");
+
+    // The header right for a reader Dark (all `none`), the record right,
+    // and each of the three model keys alone: check 2's line, beside the
+    // `dark` line.
+    let bare = "certificate  1\nresult       none\nprogram      none\nfacts        none\nengine       none\ndark-order   none\n\n";
+    let record =
+        b"verdict     unknown\nfile        \"s\"\nshaped_by   none\n\nhole        # 1:6 #\n".to_vec();
+    let with = |body: &str| Triple {
+        source: source.clone(),
+        certificate: format!("{bare}{body}").into_bytes(),
+        record: record.clone(),
     };
-    assert_eq!(lines(&run(&t))[0], "unknown unreplayed source");
+    for body in [
+        "layer        0 edge(a, b)\n",
+        "derive       p by r\n",
+        "context      under 0 = []\n",
+    ] {
+        let a = run(&with(body));
+        assert_eq!(intervals(&a), [dark_source.clone(), dark.clone()], "{body}");
+    }
+    // The head claimed too: check 2 alone.
+    let a = run(&with("layer        0 edge(a, b)\ndark         2 at 1:6\n"));
+    assert_eq!(lines(&a)[0], "dissonant 1");
+    assert_eq!(intervals(&a), [dark_source.clone()]);
+    // A `result` alone is not check 2's: it is the `address` interval (R8).
+    let resulted = format!(
+        "{}dark         2 at 1:6\n",
+        bare.replace("result       none", &format!("result       {}", "ab".repeat(32)))
+    );
+    let a = run(&Triple {
+        source,
+        certificate: resulted.into_bytes(),
+        record,
+    });
+    assert!(intervals(&a).is_empty(), "{:?}", intervals(&a));
+    assert_eq!(lines(&a)[0], NEXT);
 }
 
 // ------------------------------------------------- the fixtures, under R3
