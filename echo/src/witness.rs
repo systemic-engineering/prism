@@ -69,6 +69,8 @@ pub enum Reason {
     Unreplayed(&'static str),
     /// `rings` with a stratum left uncovered: the floor of echo.
     Uncovered,
+    /// `unknown shadow under W`.
+    Shadow,
 }
 
 /// The witness's answer: {accept, refuse, not now}.
@@ -101,6 +103,7 @@ impl Response {
                     }
                     Reason::Unreplayed(stratum) => format!("unreplayed {stratum}"),
                     Reason::Uncovered => String::from("uncovered"),
+                    Reason::Shadow => String::from("shadow under W"),
                 };
                 format!("not now {why}")
             }
@@ -122,6 +125,7 @@ pub fn respond(verdict: &Verdict, covered: bool) -> Response {
             at: *at,
         }),
         Verdict::Unreplayed(stratum) => Response::NotNow(Reason::Unreplayed(stratum)),
+        Verdict::Shadow => Response::NotNow(Reason::Shadow),
     }
 }
 
@@ -138,7 +142,7 @@ pub struct Witness {
 pub fn witness(inputs: &Inputs<'_>, budget: u64) -> (Answer, Witness) {
     let (answer, trace) = replay::traced(inputs, budget);
     let covered = REPLAYED == STRATA.len()
-        // coverage: skip-start(unreachable: REPLAYED is 3 of STRATA's 8 today, so the && stops here; the strata are read once the replay covers every one)
+        // coverage: skip-start(unreachable: REPLAYED is 4 of STRATA's 8 today, so the && stops here; the strata are read once the replay covers every one)
         && trace
             .strata
             .iter()

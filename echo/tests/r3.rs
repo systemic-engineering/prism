@@ -826,6 +826,9 @@ fn the_kinds_agree_with_the_tune() {
     assert_eq!(
         beyond,
         [
+            "ct-a1-stable-model-witness missing",
+            "ct-a1-stable-model-witness stray",
+            "ct-a1-stable-model-witness unlayered",
             "ct-a10-truncated-claims-fixed missing",
             "ct-a12-budget-stop source",
             "ct-a4-spurious-fact stray",

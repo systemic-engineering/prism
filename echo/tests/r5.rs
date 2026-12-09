@@ -339,10 +339,11 @@ fn note(head: &str, line: &str, negs: &[&str], premises: &[&str]) -> String {
 }
 
 /// CT-A1 (Seam's checker audit case 1): a stable model `{q, r}` with a
-/// period-2 witness. Check 6 judges every transition from the start, so
-/// `over₀` (claimed `[q & r]`, γ(`under₀`) = `[p & q & r & t]`) is the
-/// `context` line at sequence index 1; the later transitions hold from the
-/// claimed contexts. The runs are judged against echo's own: `q` is no
+/// period-2 witness. Check 6 holds the claimed sequence against echo's
+/// own, recomputed from the start, index by index (Q49): `over₀`, `under₁`,
+/// `over₁` and `under₂` (each claimed `[q & r]`) differ from `[p & q & r &
+/// t]`, `[r]`, `[p & q & r & t]`, `[r]`, at sequence indices 1 to 4. The
+/// runs are judged against echo's own: `q` is no
 /// true atom (`stray` at under 1); the over-run's `p` and `t` are
 /// unlayered; the undefined atoms' over-derivations are missing.
 #[test]
@@ -350,6 +351,9 @@ fn ct_a1_is_refused_for_its_context() {
     let a = run(&fixture("ct-a1-stable-model-witness"));
     let mut want = vec![
         context(&set(&["q", "r"]), &set(&["p", "q", "r", "t"]), 1),
+        context(&set(&["q", "r"]), &set(&["r"]), 2),
+        context(&set(&["q", "r"]), &set(&["p", "q", "r", "t"]), 3),
+        context(&set(&["q", "r"]), &set(&["r"]), 4),
         structure("stray", &fact_addr("q"), "none", "under", 1),
         structure("unlayered", "none", &fact_addr("p"), "over", 1),
         structure("unlayered", "none", &fact_addr("t"), "over", 2),
@@ -376,7 +380,7 @@ fn ct_a1_is_refused_for_its_context() {
         ),
     ];
     want.sort();
-    assert_eq!(lines(&a)[0], "dissonant 7");
+    assert_eq!(lines(&a)[0], "dissonant 10");
     assert_eq!(lines(&a)[3..], want);
     assert_eq!(a.exit(), 1);
 }
@@ -422,7 +426,7 @@ fn edited(name: &str, drop: &[&str], add: &[&str]) -> Triple {
     }
 }
 
-/// Check 6 at the sequence's edges: a sequence cut short names the first
+/// Check 6 at the sequence's edges: a sequence cut short names each
 /// context it lacks (`none` / recomputed); one that runs past its end
 /// names each extra context (claimed / `none`); a positive source's
 /// performance has no context sequence (`k = 0`), so each claimed one is
@@ -434,10 +438,17 @@ fn check_6_at_the_sequence_s_edges() {
         assert_eq!(lines(&a)[0], "dissonant 1");
         lines(&a)[3].clone()
     };
-    assert_eq!(
-        one(&edited("pos-v04", &["context"], &[])),
-        context("none", &set(&[]), 0)
-    );
+    let a = run(&edited("pos-v04", &["context"], &[]));
+    let all = [
+        set(&[]),
+        set(&["p", "q", "r", "t"]),
+        set(&["r"]),
+        set(&["p", "q", "r", "t"]),
+        set(&["r"]),
+    ];
+    let mut want: Vec<String> = (0..5).map(|i| context("none", &all[i], i as u64)).collect();
+    want.sort();
+    assert_eq!(lines(&a)[3..], want);
     assert_eq!(
         one(&edited("pos-v04", &["context      under 2"], &[])),
         context("none", &set(&["r"]), 4)
@@ -507,7 +518,7 @@ fn the_budget_under_w() {
 #[test]
 fn the_fixture_table() {
     let changed: BTreeMap<&str, &str> =
-        BTreeMap::from([("ct-a1-stable-model-witness", "dissonant 7")]);
+        BTreeMap::from([("ct-a1-stable-model-witness", "dissonant 10")]);
     let names: Vec<String> = {
         let mut n: Vec<String> = fs::read_dir(data("fixtures"))
             .expect("fixtures")
@@ -532,4 +543,26 @@ fn the_fixture_table() {
         assert_ne!(a.verdict, Verdict::Rings, "{name}");
     }
     assert_eq!(next, 23);
+}
+
+/// What R5 can't print bytes for, and says so (`unknown unreplayed
+/// verdict`, never accepted): a context index claimed twice, or an atom
+/// twice in one context (a repeat in a set, §3.2; Q42); a W `derive` line
+/// that is no instance of its rule, whose Note has no `negs` (Q50); a
+/// positive-mode `layer` line in a W performance (Q51).
+#[test]
+fn what_r5_cannot_print_stays_unreplayed() {
+    for (drop, add) in [
+        (&[][..], &["context      under 0 = []"][..]),
+        (
+            &["context      under 2"],
+            &["context      under 2 = [r & r]"],
+        ),
+        (&[], &["derive       over p by q"]),
+        (&[], &["derive       over p by p from q"]),
+        (&[], &["layer        1 r"]),
+    ] {
+        let a = run(&edited("pos-v04", drop, add));
+        assert_eq!(lines(&a)[0], NEXT, "{add:?}");
+    }
 }

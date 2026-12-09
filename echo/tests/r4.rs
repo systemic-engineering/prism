@@ -598,8 +598,11 @@ fn the_fixture_table() {
         ("a8-budget-query-unknown", NEXT, &[]),
         (
             "ct-a1-stable-model-witness",
-            "dissonant 7",
+            "dissonant 10",
             &[
+                "context",
+                "context",
+                "context",
                 "context",
                 "missing",
                 "missing",

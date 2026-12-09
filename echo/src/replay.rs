@@ -35,16 +35,15 @@ use crate::program;
 use crate::record;
 use crate::source;
 
-/// The prism commit whose `docs/spec/echo.md` echo implements: `fa96f40`,
-/// version 5, §10 with R3 as built. Full and lowercase (Note §4.2, Q2:
+/// The prism commit whose `docs/spec/echo.md` echo implements: `00a02b3`,
+/// §10 with R4 as built, §11 and §12. Full and lowercase (Note §4.2, Q2:
 /// prism's repository is SHA-1). Always an earlier commit than the one
 /// that sets it (the self-reference rule).
-pub const SPEC: &str = "fa96f40b3436a71490173fb99a513c03cb7199a7";
+pub const SPEC: &str = "00a02b34bf2b90b6a7d9422b80f386e377187473";
 
 /// The git tree of `docs/spec/echo-vectors` echo was verified against: the
-/// tree at `575d55b`, the R4 red commit that added Taut's Notes (38, 41,
-/// 44a).
-pub const VECTORS: &str = "49698ad6c68df77eefedd4e19336e2675c0e9ae0";
+/// tree at `a313af9`, the R5 red commit that added vector 28.
+pub const VECTORS: &str = "edb828781df6618c07d5bea4d706a878771a0378";
 
 /// The work budget, in ground rule instances considered (certificate §3.2
 /// UNKNOWN: "a work count … fixed as a constant in the checker's own
@@ -59,8 +58,9 @@ pub const STRATA: [&str; 8] = [
 ];
 
 /// How many of [`STRATA`] echo replays so far: R2 retired `source`, R3
-/// `program`, R4 `model`. Each slice removes its word from the front.
-pub const REPLAYED: usize = 3;
+/// `program`, R4 `model`, R5 `contexts`. Each slice removes its word from
+/// the front.
+pub const REPLAYED: usize = 4;
 
 /// `source`'s place in [`STRATA`]: check 2, whose interval bytes are open
 /// (docs/spec/echo.md Q26), is still the source stratum's.
@@ -116,6 +116,10 @@ pub enum Verdict {
     /// `unknown unreplayed <stratum>`: the first stratum echo has no method
     /// for yet.
     Unreplayed(&'static str),
+    /// `unknown shadow under W`: W beside a hole that adds, with no certain
+    /// paradox; the forced contexts have no pinned form (Note §6.3, §6.7
+    /// H1, C3), so no checker has a step to take.
+    Shadow,
 }
 
 /// echo's answer: the verdict and what it heard.
@@ -139,7 +143,10 @@ impl Answer {
         match self.verdict {
             Verdict::Rings => 0,
             Verdict::Dissonant(_) | Verdict::Uncertain { .. } => 1,
-            Verdict::Io(_) | Verdict::Unreadable { .. } | Verdict::Unreplayed(_) => 2,
+            Verdict::Io(_)
+            | Verdict::Unreadable { .. }
+            | Verdict::Unreplayed(_)
+            | Verdict::Shadow => 2,
         }
     }
 
@@ -163,6 +170,7 @@ impl Answer {
                 format!("unknown unreadable {}:{at}", input.name())
             }
             Verdict::Unreplayed(stratum) => format!("unknown unreplayed {stratum}"),
+            Verdict::Shadow => String::from("unknown shadow under W"),
         };
         out.push_str("\nheard");
         let inputs = [
@@ -381,31 +389,81 @@ fn judge(inputs: &Inputs<'_>, budget: u64, trace: &mut Trace) -> Verdict {
             outcome(0, Some(Undecided::Waits))
         }
     };
-    // R4: checks 3, 4, 5 and 8 over a positive run the performance should
+    // R4 and R5: checks 3, 4, 5 and 8 over the run the performance should
     // print: not `unknown` (a Dark source prints no model; an open light
-    // could still be `unknown`, unless a paradox is certain), with no W
-    // line, no budget and no `dark 2` claim (R5's, R7's, check 10's).
-    trace.strata[2] = match &r4.run {
-        Some(run) if r4.positive && r4.lit && model::judgeable(&performance) => {
+    // could still be `unknown`, unless a paradox is certain), with no budget
+    // and no `dark 2` claim (R7's, check 10's). A positive source's run is
+    // R4's; W's under- and over-runs are R5's. A performance in the other
+    // mode's lines has no pinned interval for its layers (check 6 names the
+    // mode by its contexts).
+    let w = r4.w.as_ref();
+    trace.strata[2] = match (&r4.run, w) {
+        (Some(run), _) if r4.positive && r4.lit && model::judgeable(&performance) => {
             let judged = model::judge(&source, &r4.rules, run, &performance);
-            let n = judged.intervals.len();
-            intervals.extend(judged.intervals);
-            if judged.undecided {
-                wait(REPLAYED);
-                outcome(n, Some(Undecided::Open))
-            } else {
-                outcome(n, None)
-            }
+            judged_outcome(judged, &mut intervals, &mut wait)
+        }
+        (_, Some(wf)) if model::judgeable_w(&performance) => {
+            let judged = model::judge_w(&source, &r4.w_rules, wf, &performance);
+            judged_outcome(judged, &mut intervals, &mut wait)
+        }
+        (_, Some(_)) => {
+            wait(REPLAYED);
+            outcome(0, Some(Undecided::Open))
         }
         _ => {
             wait(REPLAYED);
             outcome(0, Some(Undecided::Waits))
         }
     };
+    // R5: check 6, the context sequence. A positive source's is empty
+    // (`k = 0`); W's is echo's own, from the start. A Dark source's model is
+    // check 2's, and W beside a hole that adds has no pinned contexts.
+    trace.strata[3] = if r4.positive && report.light != dark2::Light::Dark {
+        judged_outcome(
+            model::judge_contexts(None, &performance),
+            &mut intervals,
+            &mut wait,
+        )
+    } else if let Some(wf) = w {
+        judged_outcome(
+            model::judge_contexts(Some(wf), &performance),
+            &mut intervals,
+            &mut wait,
+        )
+    } else {
+        wait(REPLAYED);
+        outcome(0, Some(Undecided::Waits))
+    };
     if !intervals.is_empty() {
         // One list across strata: by stratum, then by bytes (Note §6.2).
         interval::sort(&mut intervals);
         return Verdict::Dissonant(intervals);
     }
+    if r4.shadow {
+        return Verdict::Shadow;
+    }
     conclude(&STRATA[waiting.unwrap_or(REPLAYED)..])
+}
+
+/// A judged stratum's intervals join the list; an undecided claim leaves
+/// the next stratum unreplayed.
+fn judged_outcome(
+    judged: model::Judged,
+    intervals: &mut Vec<Interval>,
+    wait: &mut impl FnMut(usize),
+) -> Option<Outcome> {
+    let n = judged.intervals.len();
+    intervals.extend(judged.intervals);
+    if judged.undecided {
+        wait(REPLAYED);
+        Some(Outcome {
+            intervals: n,
+            undecided: Some(Undecided::Open),
+        })
+    } else {
+        Some(Outcome {
+            intervals: n,
+            undecided: None,
+        })
+    }
 }

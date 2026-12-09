@@ -32,7 +32,7 @@ use alloc::string::String;
 use alloc::vec::Vec;
 
 use crate::address::{self, Address, Tau};
-use crate::certificate::{Dark, Performance, Run as Beat};
+use crate::certificate::{Dark, Derive, Layer, Performance, Run as Beat};
 use crate::dark2::{Hole, Light, Report};
 use crate::interval::{Interval, Side};
 use crate::program::{self, Expected};
@@ -82,12 +82,14 @@ pub struct Rule<'a> {
 }
 
 /// A ground rule instance: the head, the rule (an index into the rules the
-/// run was given) and the positive premises in body order.
+/// run was given), the positive premises in body order, and its ground
+/// negated atoms as a set (Note §2.1's `negs`; empty for a positive rule).
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Instance {
     pub head: Atom,
     pub rule: usize,
     pub premises: Vec<Atom>,
+    pub negs: Vec<Atom>,
 }
 
 /// The positive run: the least model with each atom's depth, and the
@@ -195,13 +197,24 @@ fn ground(pattern: &Pattern, binding: &Binding) -> Option<Atom> {
     })
 }
 
+/// The ground negated atoms of `rule` under `binding`, as a sorted set;
+/// `None` if one has an unbound variable.
+fn negs(rule: &Rule<'_>, binding: &Binding) -> Option<Vec<Atom>> {
+    let set: BTreeSet<Atom> = rule
+        .body
+        .iter()
+        .filter(|l| l.negative)
+        .map(|l| ground(&l.atom, binding))
+        .collect::<Option<_>>()?;
+    Some(set.into_iter().collect())
+}
+
+/// A formed instance: the head, the positive premises, the ground negs.
+type Formed = (Atom, Vec<Atom>, Vec<Atom>);
+
 /// Every ground instance of `rule` whose positive premises are all in the
 /// stage, in a fixed order (body order, then the stage's atom order).
-fn instances(
-    rule: &Rule<'_>,
-    index: &BTreeMap<&str, Vec<&Atom>>,
-    out: &mut Vec<(Atom, Vec<Atom>)>,
-) {
+fn instances(rule: &Rule<'_>, index: &BTreeMap<&str, Vec<&Atom>>, out: &mut Vec<Formed>) {
     let positive: Vec<&Pattern> = rule
         .body
         .iter()
@@ -224,8 +237,8 @@ fn instances(
         partial = next;
     }
     for (binding, premises) in partial {
-        if let Some(head) = ground(rule.head, &binding) {
-            out.push((head, premises));
+        if let (Some(head), Some(negs)) = (ground(rule.head, &binding), negs(rule, &binding)) {
+            out.push((head, premises, negs));
         }
     }
 }
@@ -236,6 +249,20 @@ fn instances(
 pub fn evaluate(
     facts: &[Atom],
     rules: &[Rule<'_>],
+    meter: &mut Meter,
+) -> Result<Positive, Exhausted> {
+    gamma(facts, rules, &BTreeSet::new(), meter)
+}
+
+/// γ(`context`) (certificate §2.3): the least model, by naive evaluation,
+/// of `facts` and the instances of `rules` none of whose ground negated
+/// atoms is in `context` (§1: "negative premises … judged against that
+/// run's fixed context"). Every instance formed from the stage is charged,
+/// whether the context blocks it or not: it was considered.
+pub fn gamma(
+    facts: &[Atom],
+    rules: &[Rule<'_>],
+    context: &BTreeSet<Atom>,
     meter: &mut Meter,
 ) -> Result<Positive, Exhausted> {
     let mut run = Positive::default();
@@ -254,14 +281,18 @@ pub fn evaluate(
         for (r, rule) in rules.iter().enumerate() {
             let mut formed = Vec::new();
             instances(rule, &index, &mut formed);
-            for (head, premises) in formed {
+            for (head, premises, negs) in formed {
                 meter.spend()?;
+                if negs.iter().any(|n| context.contains(n)) {
+                    continue;
+                }
                 if !run.depth.contains_key(&head) {
                     added.insert(head.clone());
                     found.push(Instance {
                         head,
                         rule: r,
                         premises,
+                        negs,
                     });
                 }
             }
@@ -274,6 +305,55 @@ pub fn evaluate(
         }
         run.derivations.extend(found);
     }
+}
+
+/// W's run (certificate §2.3, §3.1.1 H): the whole context sequence
+/// `under₀ = F, over₀, under₁, …, over_K, under_{K+1}`, ending at the first
+/// `under` equal to the one before; the final under-run `γ(over_K)` (the
+/// true atoms, their layers and derivations) and the final over-run
+/// `γ(under_K)` (the whole run: true and undefined atoms).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct WellFounded {
+    pub contexts: Vec<BTreeSet<Atom>>,
+    pub under: Positive,
+    pub over: Positive,
+}
+
+/// The alternating fixpoint, from the start: every transition is a γ run
+/// echo makes itself, charged to `meter`.
+pub fn alternate(
+    facts: &[Atom],
+    rules: &[Rule<'_>],
+    meter: &mut Meter,
+) -> Result<WellFounded, Exhausted> {
+    let first: BTreeSet<Atom> = facts.iter().cloned().collect();
+    let mut contexts = Vec::from([first.clone()]);
+    let mut under_k = first;
+    loop {
+        let over = gamma(facts, rules, &under_k, meter)?;
+        let over_k: BTreeSet<Atom> = over.depth.keys().cloned().collect();
+        let under = gamma(facts, rules, &over_k, meter)?;
+        let next: BTreeSet<Atom> = under.depth.keys().cloned().collect();
+        contexts.push(over_k);
+        contexts.push(next.clone());
+        if next == under_k {
+            return Ok(WellFounded {
+                contexts,
+                under,
+                over,
+            });
+        }
+        under_k = next;
+    }
+}
+
+/// A context's address: `M`'s formula, `fragment(@pact/fact root, "model",
+/// sorted)` (certificate §3.1 contexts).
+pub fn context(set: &BTreeSet<Atom>) -> Address {
+    let tau = Tau::pact_fact();
+    let members: BTreeSet<Address> = set.iter().map(|a| address::atom(&tau, a)).collect();
+    let sorted: Vec<Address> = members.into_iter().collect();
+    address::fragment(&tau, "model", &sorted)
 }
 
 /// Whether a declaration of the eval program is violated in `stable`: some
@@ -307,16 +387,20 @@ pub fn certain_paradox(source: &Source, report: &Report, stable: &BTreeMap<Atom,
     })
 }
 
-/// `negs` for a positive rule: the empty set (Note §2.1; Taut's 41).
-fn empty_negs() -> Address {
-    address::fragment(&Tau::pact_fact(), "negs", &[])
+/// A Note's address for a positive rule: `negs` the empty set (Note §2.1;
+/// Taut's 41).
+pub fn note(head: &Atom, rule_line: &str, premises: &[Atom]) -> Address {
+    note_with(head, rule_line, &[], premises)
 }
 
 /// A Note's address (Note §2.1, §2.2): `note(addr head, addr rule, addr
 /// negs, addr p₁, …)` at `@song/note` root, the rule its record atom's
-/// address at `@pact/program` (§3.1.1 B), `negs` the empty set's.
-pub fn note(head: &Atom, rule_line: &str, premises: &[Atom]) -> Address {
+/// address at `@pact/program` (§3.1.1 B), `negs` the set of the instance's
+/// ground negated atoms (`M`'s formula, `ℓ = "negs"`, sorted).
+pub fn note_with(head: &Atom, rule_line: &str, negs: &[Atom], premises: &[Atom]) -> Address {
     let fact = Tau::pact_fact();
+    let members: BTreeSet<Address> = negs.iter().map(|a| address::atom(&fact, a)).collect();
+    let negs = address::fragment(&fact, "negs", &members.into_iter().collect::<Vec<_>>());
     let keyword = rule_line.split(' ').next().unwrap_or_default();
     let rule = address::atom(
         &Tau::pact_program(),
@@ -328,7 +412,7 @@ pub fn note(head: &Atom, rule_line: &str, premises: &[Atom]) -> Address {
     let mut args = Vec::from([
         Value::Addr(address::atom(&fact, head)),
         Value::Addr(rule),
-        Value::Addr(empty_negs()),
+        Value::Addr(negs),
     ]);
     args.extend(
         premises
@@ -362,24 +446,98 @@ pub fn judge(
     run: &Positive,
     performance: &Performance,
 ) -> Judged {
+    let layers: Vec<&Layer> = performance.layers.iter().collect();
+    let derives: Vec<&Derive> = performance.derives.iter().collect();
+    judge_run(source, rules, run, &|_| true, &layers, &derives, "tick")
+}
+
+/// Checks 3, 4, 5 and 8 under W (certificate §1's conventions, §3.1): the
+/// `under` lines against the final under-run (the true atoms), the `over`
+/// lines against the whole final over-run, whose derivations are carried
+/// for the undefined heads only. Each interval's beat names its run.
+pub fn judge_w(
+    source: &Source,
+    rules: &[Rule<'_>],
+    wf: &WellFounded,
+    performance: &Performance,
+) -> Judged {
+    let of = |run: Beat| -> (Vec<&Layer>, Vec<&Derive>) {
+        (
+            performance.layers.iter().filter(|l| l.run == run).collect(),
+            performance
+                .derives
+                .iter()
+                .filter(|d| d.run == run)
+                .collect(),
+        )
+    };
+    let (ul, ud) = of(Beat::Under);
+    let mut out = judge_run(source, rules, &wf.under, &|_| true, &ul, &ud, "under");
+    let (ol, od) = of(Beat::Over);
+    let undefined = |i: &Instance| !wf.under.depth.contains_key(&i.head);
+    let over = judge_run(source, rules, &wf.over, &undefined, &ol, &od, "over");
+    out.intervals.extend(over.intervals);
+    out.undecided |= over.undecided;
+    out
+}
+
+/// A claimed derivation's ground negated atoms: its rule's `not` literals
+/// under the binding its head and premises give. A rule with none has the
+/// empty set; `None` when the line is no instance of a rule that has some,
+/// so its Note has no `negs` to name (docs/spec/echo.md Q50).
+fn claimed_negs(head: &Pattern, body: &[Literal], d: &Derive) -> Option<Vec<Atom>> {
+    if !body.iter().any(|l| l.negative) {
+        return Some(Vec::new());
+    }
+    let positive: Vec<&Pattern> = body
+        .iter()
+        .filter(|l| !l.negative)
+        .map(|l| &l.atom)
+        .collect();
+    if positive.len() != d.premises.len() {
+        return None;
+    }
+    let mut b = unify(head, &d.head, &Binding::new())?;
+    for (p, a) in positive.iter().zip(&d.premises) {
+        b = unify(p, a, &b)?;
+    }
+    let set: BTreeSet<Atom> = body
+        .iter()
+        .filter(|l| l.negative)
+        .map(|l| ground(&l.atom, &b))
+        .collect::<Option<_>>()?;
+    Some(set.into_iter().collect())
+}
+
+/// One run's checks: its layer lines against the run's atoms and depths,
+/// its derive lines against the run's first-tick derivations that `keep`
+/// keeps, as Notes; the intervals at beat `label`.
+fn judge_run(
+    source: &Source,
+    rules: &[Rule<'_>],
+    run: &Positive,
+    keep: &dyn Fn(&Instance) -> bool,
+    layers: &[&Layer],
+    derives: &[&Derive],
+    label: &'static str,
+) -> Judged {
     let tau = Tau::pact_fact();
     let addr = |a: &Atom| Side::Addr(address::atom(&tau, a));
     let mut out = Judged::default();
+    let line = |kind, left, right, tick, distance| {
+        Interval::structure_in(label, kind, left, right, tick, distance)
+    };
 
     // Checks 3 and 4: every layer line against the model.
     let mut agreed: BTreeSet<&Atom> = BTreeSet::new();
     let mut layered: BTreeSet<&Atom> = BTreeSet::new();
-    for l in &performance.layers {
+    for l in layers {
         layered.insert(&l.atom);
         match run.depth.get(&l.atom) {
-            None => out.intervals.push(Interval::structure(
-                "stray",
-                addr(&l.atom),
-                Side::None,
-                l.tick,
-                1,
-            )),
-            Some(&d) if d != l.tick => out.intervals.push(Interval::structure(
+            None => out
+                .intervals
+                .push(line("stray", addr(&l.atom), Side::None, l.tick, 1)),
+            Some(&d) if d != l.tick => out.intervals.push(line(
                 "depth",
                 addr(&l.atom),
                 Side::None,
@@ -399,7 +557,7 @@ pub fn judge(
     for (a, &d) in &run.depth {
         if !layered.contains(a) {
             out.intervals
-                .push(Interval::structure("unlayered", Side::None, addr(a), d, 1));
+                .push(line("unlayered", Side::None, addr(a), d, 1));
         }
     }
 
@@ -407,10 +565,16 @@ pub fn judge(
     let derived: BTreeMap<Address, &Atom> = run
         .derivations
         .iter()
-        .map(|i| (note(&i.head, &rules[i.rule].line, &i.premises), &i.head))
+        .filter(|i| keep(i))
+        .map(|i| {
+            (
+                note_with(&i.head, &rules[i.rule].line, &i.negs, &i.premises),
+                &i.head,
+            )
+        })
         .collect();
     let mut matched: BTreeSet<Address> = BTreeSet::new();
-    for d in &performance.derives {
+    for d in derives {
         let Some(&depth) = run.depth.get(&d.head) else {
             // Not in the model: `stray` names it by its layer. A head that
             // isn't layered either has no pinned interval (Q40).
@@ -420,35 +584,70 @@ pub fn judge(
             continue;
         };
         let mut named = source.lines.iter().filter_map(|l| match &l.record {
-            Record::Rule { id, .. } if id == &d.rule => program::canonical(&l.record),
+            Record::Rule { id, head, body } if id == &d.rule => {
+                program::canonical(&l.record).map(|c| (c, head, body))
+            }
             _ => None,
         });
-        let (Some(line), None) = (named.next(), named.next()) else {
+        let (Some((canonical, head, body)), None) = (named.next(), named.next()) else {
             // No rule, or two, with that id: the Note has no rule address
             // (Q41).
             out.undecided = true;
             continue;
         };
-        let n = note(&d.head, &line, &d.premises);
+        let Some(negs) = claimed_negs(head, body, d) else {
+            out.undecided = true;
+            continue;
+        };
+        let n = note_with(&d.head, &canonical, &negs, &d.premises);
         if derived.contains_key(&n) && matched.insert(n) {
             continue;
         }
-        out.intervals.push(Interval::structure(
-            "extra",
-            Side::Addr(n),
-            Side::None,
-            depth,
-            1,
-        ));
+        out.intervals
+            .push(line("extra", Side::Addr(n), Side::None, depth, 1));
     }
     for (n, head) in &derived {
         if !matched.contains(n) {
             let depth = run.depth.get(*head).copied().unwrap_or_default();
-            out.intervals.push(Interval::structure(
-                "missing",
-                Side::None,
-                Side::Addr(*n),
-                depth,
+            out.intervals
+                .push(line("missing", Side::None, Side::Addr(*n), depth, 1));
+        }
+    }
+    out
+}
+
+/// Check 6 (certificate §4.1, §2.3; Note §6.2's `context` row): the claimed
+/// context sequence against echo's own, index by index (`under k` at `2k`,
+/// `over k` at `2k + 1`): a claimed context that differs, one echo has and
+/// the performance lacks, and one the performance claims past the
+/// sequence's end (every one, for a positive source: `k = 0`). Beat `none`
+/// and the sequence index (Q49). A repeated index, or an atom twice in one
+/// context, has no pinned interval (Q42).
+pub fn judge_contexts(wf: Option<&WellFounded>, performance: &Performance) -> Judged {
+    let mut out = Judged::default();
+    let mut claimed: BTreeMap<u64, Address> = BTreeMap::new();
+    let mut repeated: BTreeSet<u64> = BTreeSet::new();
+    for c in &performance.contexts {
+        let i = 2 * c.index + u64::from(c.run == Beat::Over);
+        let set: BTreeSet<Atom> = c.atoms.iter().cloned().collect();
+        if set.len() != c.atoms.len() || claimed.insert(i, context(&set)).is_some() {
+            repeated.insert(i);
+            out.undecided = true;
+        }
+    }
+    let ours: Vec<Address> = wf.map_or(Vec::new(), |w| w.contexts.iter().map(context).collect());
+    let end = (ours.len() as u64).max(claimed.keys().next_back().map_or(0, |k| k + 1));
+    for i in 0..end {
+        let mine = ours.get(i as usize).copied();
+        let theirs = claimed.get(&i).copied();
+        if mine != theirs && !repeated.contains(&i) {
+            let side = |a: Option<Address>| a.map_or(Side::None, Side::Addr);
+            out.intervals.push(Interval::structure_in(
+                "none",
+                "context",
+                side(theirs),
+                side(mine),
+                i,
                 1,
             ));
         }
@@ -457,14 +656,25 @@ pub fn judge(
 }
 
 /// Whether the performance is one R4 judges as a positive run: no W line
-/// (`under`, `over`, `context`: check 6 is R5's), no budget `erasure`
-/// (R7's), and no `dark 2` claim, which certificate §3.2 judges by checks
-/// 10 and 1 (R2, R3; Q43).
+/// (`under`, `over`), no budget `erasure` (R7's), and no `dark 2` claim,
+/// which certificate §3.2 judges by checks 10 and 1 (R2, R3; Q43). Its
+/// `context` lines are check 6's (R5).
 pub fn judgeable(performance: &Performance) -> bool {
     performance.layers.iter().all(|l| l.run == Beat::Tick)
         && performance.derives.iter().all(|d| d.run == Beat::Tick)
-        && performance.contexts.is_empty()
-        && performance.erasures.is_empty()
+        && plain(performance)
+}
+
+/// Whether the performance is one R5 judges as W's runs: every `layer` and
+/// `derive` line names `under` or `over`, no budget, no `dark 2` claim.
+pub fn judgeable_w(performance: &Performance) -> bool {
+    performance.layers.iter().all(|l| l.run != Beat::Tick)
+        && performance.derives.iter().all(|d| d.run != Beat::Tick)
+        && plain(performance)
+}
+
+fn plain(performance: &Performance) -> bool {
+    performance.erasures.is_empty()
         && !performance
             .dark
             .iter()
@@ -489,6 +699,14 @@ pub struct Replay<'a> {
     /// Whether the performance should print this run: the light is not
     /// `unknown` (no hole; lit; or open with a certain paradox).
     pub lit: bool,
+    /// W's run over the eval program (R5), where the performance should
+    /// print it, and the rules it ran.
+    pub w: Option<WellFounded>,
+    pub w_rules: Vec<Rule<'a>>,
+    /// W beside a hole that adds, with no certain paradox: the forced
+    /// contexts have no pinned form (Note §6.7 H1, C3), `unknown shadow
+    /// under W`.
+    pub shadow: bool,
 }
 
 /// R4 before the performance: run what the source calls for, within the
@@ -503,7 +721,7 @@ pub fn replay<'a>(
 ) -> Result<Replay<'a>, Exhausted> {
     let positive = positive(source);
     let header = program::expected(source, report);
-    let core = !positive && header.is_none() && report.holes.iter().any(Hole::adds);
+    let core = !positive && report.light == Light::Open && report.holes.iter().any(Hole::adds);
     let (facts, rules) = program(source, report, core);
     let run = if positive || core {
         Some(evaluate(&facts, &rules, meter)?)
@@ -529,6 +747,14 @@ pub fn replay<'a>(
         Light::Open => paradox,
         Light::Dark => false,
     };
+    // R5: W's alternating fixpoint over the eval program, where the
+    // performance should print it.
+    let (w, w_rules) = if !positive && lit {
+        let (facts, rules) = program(source, report, false);
+        (Some(alternate(&facts, &rules, meter)?), rules)
+    } else {
+        (None, Vec::new())
+    };
     Ok(Replay {
         positive,
         rules,
@@ -536,5 +762,8 @@ pub fn replay<'a>(
         paradox,
         header,
         lit,
+        w,
+        w_rules,
+        shadow: core && !paradox,
     })
 }

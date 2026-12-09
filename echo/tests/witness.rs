@@ -6,14 +6,17 @@
 //! Without `--witness` the parity surface is byte for byte what it was
 //! before §11 (prism-022 S2): [`PARITY`] pins every fixture's stdout and
 //! exit, as BLAKE3 of the stdout followed by `exit <code>\n`, taken from
-//! the binary at `982d945` (the §11 spec commit, R4's code).
+//! the binary at `982d945` (the §11 spec commit, R4's code), and re-pinned
+//! from R5's binary at R5's green (every fixture's `implements` pins moved,
+//! and the next stratum is `verdict`; docs/spec/echo.md §10.10). A
+//! regression guard from here on, never evidence: echo's own output.
 
 use std::ffi::{OsStr, OsString};
 use std::path::PathBuf;
 use std::process::{Command, Output};
 
 use echo::address::{self, Address};
-use echo::replay::{self, Input, Inputs, Verdict, BUDGET, STRATA};
+use echo::replay::{self, Input, Inputs, Verdict, BUDGET, REPLAYED, STRATA};
 use echo::witness::{self, Reason, Response};
 use echo::Position;
 
@@ -103,159 +106,159 @@ fn b3(p: &PathBuf) -> String {
     hex(&address::hash(&std::fs::read(p).expect("fixture")))
 }
 
-/// Every fixture's parity output before §11: BLAKE3 of stdout ‖ `exit N\n`.
+/// Every fixture's parity output, as R5 prints it: BLAKE3 of stdout ‖ `exit N\n`.
 const PARITY: [(&str, &str); 38] = [
     (
         "a1-record-dark-disagrees",
-        "bebcf4aa3cd6031de76e53158c0829fae9d58eec5f7a35928005cd218e6ce2f8",
+        "ca1ed8f02c893f5cd86a5a7373a8f280b377dc64b3cc4a534f3df0ad725cdde6",
     ),
     (
         "a1-record-dark-engine",
-        "aa9486b2e93228aa29eb2c775d5abe04b6bfcd422d96f1368a15f435d3902c20",
+        "697f3e8ed5710f3d237bb222312b34ab16ad3f01b03de6ca4da09612d8df6d66",
     ),
     (
         "a1-record-dark-in-clear",
-        "34f9a90597ba4666742916e04613571a6eb69284d19d8ce4a76e5fafbf5907de",
+        "dc82b31c2f9b9681bd0fe5d5c744127895956c1307d4df1381ac623e9945751f",
     ),
     (
         "a1-record-dark-reader",
-        "ebe96bbd0d6cca95275495863e781ec5d52c16ccbec100c964ab92f5b7cbd798",
+        "f59050fe6b408cf692a72004c4bedd50cbd6c8cb3c4c10716f45fa24c0137f21",
     ),
     (
         "a8-budget-query-unknown",
-        "6e88b1e7a372d3ab5b960f06d78c4f01e1e0663c128048a7ffe651704750a682",
+        "d7e4e7420e6567bb0ed6ce9316c605ada3fb7c1682264ffd46cfc068d4de52d3",
     ),
     (
         "ct-a1-stable-model-witness",
-        "f1e4d489e66a75f0892fc874590c102a366eb92c68537b0a98f6c2460c19e477",
+        "71f5aa10afc32cbd09f44114c178cf17d60953e119d0b9225b61db9415f8e748",
     ),
     (
         "ct-a10-truncated-claims-fixed",
-        "0577663d93edddac337a40aacc5cd02f4a9c96d6cb452ef1974652b18aa8000f",
+        "c7335227ae83b0c3b1a99918d6f6a32fb0c093dc46a52063a58eb848b0e2ccb8",
     ),
     (
         "ct-a11-model-text-sorted",
-        "93bc683a11e6d270313e0859d7af9747203b6a19ad044f687e6dc1e694fd8b24",
+        "1fd1e525b96b7038891e43d1619a5e3aaebe5219033636724fc4f33acf17f287",
     ),
     (
         "ct-a12-budget-stop",
-        "535e75547bd5fc5049652f63374493f7ad9e0b90f0c7a7f326e8d8df8a36411d",
+        "5092428bcbc333c7b125c04f5229b598b01ff433b5e39b112941766b205389fb",
     ),
     (
         "ct-a2-missing-derivation",
-        "bd3586ef5ecdc2a89c15c15912c902bdac41bffc8ae7ae9b7d8c050c3a651344",
+        "7332358bde26d95e5933b238ee186d578965db68388e2f90d56da21460501629",
     ),
     (
         "ct-a3-clear-hides-functional",
-        "3aaff1e3fabae7800a6dd978a5339eb84c5ba572dccbe85caf6b3891aeed88ec",
+        "f590c377cef49e6be8840cfd77e8084fb6dd11b5c1b031ce54d8fbb950f4b1e3",
     ),
     (
         "ct-a4-spurious-fact",
-        "77c20e08c01ce01194c5aaec61b7bbd8ea88fbe36d5f4806f4a7f829be39dc0b",
+        "65c88b577f4a8f7e305aeaaeefd3887addb9bf80868b30439e503294037c0691",
     ),
     (
         "ct-a5-readable-dark",
-        "1336954f046b3864deea54b7b328246643ab7b3c08da05ddaabb97a5c7ffabeb",
+        "f646f22adf7a33c97fecc4cfdcb5ae6a641d8ed14c1b1e3394fce7109b90ecbe",
     ),
     (
         "ct-a6-unsafe-with-model",
-        "fa8a738260e7e6b4821297f910eefd70b911c8f6f5fee7e55459250a12c9229b",
+        "78dd78f670f1dd46bd8edec7dbe14479a21aa396d72c200654f167b8e486573b",
     ),
     (
         "ct-a8-layer-off-by-one",
-        "0b5d933b07521d9b39cee470189faa258625165c9f185998649edc8a8f5ffc69",
+        "8b1a0a0c9defd67e5d57ecb107a864fddb07542a77876d84b58725147c7e6470",
     ),
     (
         "ct-a9-circular-pair",
-        "cda383e505aa54f6651ddc5c4103ff16cfd0194de0124db03a37adaa0327e236",
+        "c2cd4affe0ace3bd122b6c6ff924fc21e810b328f64f36c633082765a166b5b8",
     ),
     (
         "dark2-not-canonical",
-        "6bb7c4dba500e2b566c0833e9660ce0ad40430d7df4bdf2f89bb1a8019c0b01f",
+        "26c9304dda5489be419d9fc75afaef6f42a5a1d6965a69242bc28800293779f5",
     ),
     (
         "e1-false-budget-clear",
-        "f8acaed9d4c26f05691abe957ffeeca7e13fc4aaffdf783085c58f59c94c94ab",
+        "62b74c818d6700d479a45bf3cff95be57e681c9137188b7a6b4454bee9c91593",
     ),
     (
         "e1-false-budget-opaque",
-        "4a780d7a24565c4e29948e039ba1f6556fc5c3f01bfeea9fc319f84eae9fa409",
+        "9a7ead4d748ff4e5ec3f66d3d808b7578537c647896679526dea4a21c52defc1",
     ),
     (
         "e4-dark-order",
-        "b23bfb0b29e42cb4ce1e173271549f3de3753a922d553e3b26cf8580cc4e9989",
+        "e1f126394ea867c712a8541ab2113e6563b1afe51694b30f313ae27b333895cc",
     ),
     (
         "p8-one-line",
-        "19ae80a68c16491f5b37baee5cc4e22f271589394c5f12886fab6b8bf237f133",
+        "997665584b35203cd2eb43e7abf0985b8226de7b7994b4004ae7b0608fe12b5d",
     ),
     (
         "p8-swapped",
-        "59ee18ee71bacfdb89bf131d7832a838529a230668d4a0debc3aad0083177fa2",
+        "7bc8c63eae3710012b4b94ee2e001a1a0e52da129df73d17c9f04ff89c68db45",
     ),
     (
         "pos-dark2-engine",
-        "3fb4cbfa9ddd4267ecdc512f17445677c1f3917ee24ededeea13bfdccfbbbd73",
+        "c1ca4a4c79ee8b74e918679732975b420f9ea4d52679eda782adb4ad17b1ac1e",
     ),
     (
         "pos-dark2-reader",
-        "37311ff70398a94e91e96b52e76203ed81d73d8f349d52ac948cc41c53d053c9",
+        "82fb3329f71a943c805dae48a0fa39cbdc8efd896d63cc9500dece6f60c0be23",
     ),
     (
         "pos-diamond",
-        "c63bc20d1b859b9467edfea987acd4db42b28b1672af1ae79f16e95709a639ef",
+        "45e4266f2a34c435033e4b352066d61556c60e6549b22ad8e2ce602eafce93c3",
     ),
     (
         "pos-v01",
-        "075207c28d373de99c0fc14108ddd1e9f68d2c07c0663ee4d1cf1414c10f5415",
+        "ee9c2e5cea3e2cbb6bc1003e1ae11d3fd5727fb6cfc0ba0b22caec8c5e02d638",
     ),
     (
         "pos-v03",
-        "6d154cbecbc255259b569c6bfc8337c011e4690c7faa06b6fad1ba1fefa81243",
+        "fc9426cd6b4e8e97daf6022c6b5b751be186cb0dd513101eec16dd28f1cce009",
     ),
     (
         "pos-v04",
-        "980b856482e850f3fd134b7513df1a3093a6dad17c1c73da16e57ecd42e0acd2",
+        "e57523c0b95a4e7572f2dcca28c57371a932fac4ca8a48b9eea09a43521889fe",
     ),
     (
         "pos-v05",
-        "560420861132e2bd36ac8f0ce33f9dbdb5eef10f24e38bc518c2a420ed65ced7",
+        "3f4ec0eeb2ad60a86c1e99228c5012ea5f3bca6e6029ff17086637241f0fe6ac",
     ),
     (
         "pos-v05-control",
-        "778ee4a289db531fa62515bebcc59cdbcb286b5af1a240d1fcba797452b1776c",
+        "4b319227df5f9fe1f5023f1c26ada413ac20df1b5c457ec8ce979e670c1dee26",
     ),
     (
         "score-missing-note",
-        "1b7130a4561c3fcb70851defb5676cc7d86903969c4db7edc72ee8b15b88851d",
+        "8ebc9351aa60f4678ffbad906f64a479fd4aea77580dc8ec277869dac6f87686",
     ),
     (
         "taut-20",
-        "632daf9584cb2b4d90e2c3474dad2bda91413703af377b454931a1ec3674734f",
+        "a189260b294b3bb5d06f119cf90405a27ab8391faad1f42298bb8886ff45dffc",
     ),
     (
         "taut-21",
-        "9413304b0200843c780225b206b6140af1ddee1d0b0421bb0c475c9f1479a10f",
+        "afa49b18794dc1f8c4b31368f172f8afd3ee7773162f55b95621c1734ad0bf18",
     ),
     (
         "taut-22",
-        "18ba1e9e4b21e5fbc84e5b751a65399c06884525bc13c6e517cbf570843b499c",
+        "0b21a37c9eb2fd50560a06e503555f0ce5b2d2009ac8b3c99c9d0a8faf90ca7e",
     ),
     (
         "taut-23",
-        "994b4d8f748aaf51fbc16c872c00a0fb99220588eb9c1b14167b74ee1df465d9",
+        "97a43057bd3d1c67e4278be5fa31f213c8dceedbaa1e4068d7cee3b51161889c",
     ),
     (
         "taut-24",
-        "c89a3c2b5b7fb582a93eb50c19f90cf61649fd2b81becfdacdd40a8da903954c",
+        "8ace68610228924101821a67368762b28e6d8c1f4d85cc21f2b6eb6fc40e420b",
     ),
     (
         "taut-48",
-        "9907981459b11ad410e57a72436b5e3e102535444e5302b07b5c28405ec0788b",
+        "d7abfe04848f8474e32cfbb496ae3cb22892a4ec9bbf8e25d77b699f814d82b0",
     ),
     (
         "typed-corpus-unheard",
-        "bf1e391e13e0f6e4ec60d359a9efe4c571ecbcda79fbf1be651a2a54406a454f",
+        "6f03ad20c2c8e452e7ac9b3558481d868414d586b2c521d39db190c5297af436",
     ),
 ];
 
@@ -357,7 +360,7 @@ fn the_witness_never_enters_the_certificate_address() {
 #[test]
 fn respond_maps_every_verdict() {
     let at = Position { line: 3, column: 4 };
-    let cases: [(Verdict, bool, Response, &str); 8] = [
+    let cases: [(Verdict, bool, Response, &str); 9] = [
         (Verdict::Rings, true, Response::Accept, "accept"),
         (
             Verdict::Rings,
@@ -474,11 +477,11 @@ fn the_record_is_in_order() {
         })
         .collect();
     let mut want = vec!["witness", "answer", "address", "key", "pin"];
-    want.extend(["derived"; 3]);
+    want.extend(["derived"; 4]);
     want.extend(["ci"; 3]);
     want.push("ui");
-    want.extend(["cs"; 3]);
-    want.extend(["us"; 5]);
+    want.extend(["cs"; 4]);
+    want.extend(["us"; 4]);
     want.push("uncovered");
     assert_eq!(keys, want, "{r:#?}");
     let implements = stdout(&o).lines().nth(2).expect("implements").to_string();
@@ -540,11 +543,11 @@ fn coverage_names_the_inputs_read_and_the_strata_replayed() {
         };
         assert_eq!(starting(&r, "uncovered input "), vec![score], "{name}");
         let derived = starting(&r, "derived ");
-        assert_eq!(derived.len(), 3, "{name}");
+        assert_eq!(derived.len(), REPLAYED, "{name}");
         let mut covered = Vec::new();
         let mut uncovered = Vec::new();
         let mut lines = 0;
-        for (d, stratum) in derived.iter().zip(&STRATA[..3]) {
+        for (d, stratum) in derived.iter().zip(&STRATA[..REPLAYED]) {
             let outcome = d.strip_prefix(&format!("{stratum} ")).expect("in order");
             if outcome == "agreed" {
                 covered.push(stratum.to_string());
@@ -564,7 +567,7 @@ fn coverage_names_the_inputs_read_and_the_strata_replayed() {
                 uncovered.push(format!("{stratum} {outcome}"));
             }
         }
-        for s in &STRATA[3..] {
+        for s in &STRATA[REPLAYED..] {
             uncovered.push(format!("{s} unreplayed"));
         }
         assert_eq!(starting(&r, "covered stratum "), covered, "{name}");
@@ -638,8 +641,11 @@ fn an_input_not_read_is_not_covered() {
             "score none absent".to_string(),
         ]
     );
-    let mut stopped: Vec<String> = STRATA[..3].iter().map(|s| format!("{s} stopped")).collect();
-    stopped.extend(STRATA[3..].iter().map(|s| format!("{s} unreplayed")));
+    let mut stopped: Vec<String> = STRATA[..REPLAYED]
+        .iter()
+        .map(|s| format!("{s} stopped"))
+        .collect();
+    stopped.extend(STRATA[REPLAYED..].iter().map(|s| format!("{s} unreplayed")));
     assert_eq!(starting(&r, "uncovered stratum "), stopped);
 
     let bad = b"certificate 2\n".to_vec();

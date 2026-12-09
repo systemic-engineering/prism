@@ -676,10 +676,11 @@ fn a_budget_of_one_runs_out_on_real_inputs() {
         }
     }
     // The 22 positive sources whose run forms two or more instances
-    // (`r4::the_budget_on_every_fixture`); W sources, Dark ones, ct-a6
-    // (its rule unsafe, left out) and ct-a9 (no premise ever holds) form
-    // fewer.
-    assert_eq!(ran_out, 22);
+    // (`r4::the_budget_on_every_fixture`), and the 4 W sources whose
+    // alternation does (ct-a1, pos-v04, taut-23, typed-corpus-unheard;
+    // `r5::the_budget_under_w`); pos-v03 (no premise ever holds), the Dark
+    // ones, ct-a6 (its rule unsafe, left out) and ct-a9 form fewer.
+    assert_eq!(ran_out, 26);
 }
 
 // ---------------------------------------------------------- addresses

@@ -105,10 +105,13 @@ impl Interval {
         }
     }
 
-    /// A `structure`-stratum interval of the positive run (Note §6.2:
-    /// `stray`, `unlayered`, `depth`, `missing`, `extra`): about `none`, at
-    /// `tick <tick>`.
-    pub fn structure(
+    /// A `structure`-stratum interval (Note §6.2: `stray`, `unlayered`,
+    /// `depth`, `missing`, `extra`, `context`), about `none`, at beat
+    /// `<run> <tick>`: `tick` (the positive run), W's
+    /// `under` or `over` (Note §6.2, Seam N1), or `none` with the sequence
+    /// index for `context` (Q49).
+    pub fn structure_in(
+        run: &'static str,
         kind: &'static str,
         left: Side,
         right: Side,
@@ -121,7 +124,7 @@ impl Interval {
             left,
             right,
             about: "none",
-            run: "tick",
+            run,
             tick,
             distance,
         }
