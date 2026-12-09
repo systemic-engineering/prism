@@ -40,3 +40,14 @@ f12-scope-leading-zero                  non-canonical   False
 f13-unknown-fault-word                  non-canonical   False
 f14-raw-control-in-path                 non-canonical   False
 f15-not-utf8                            non-canonical   False
+g01-repeated-path                       repeated-path   False
+g02-intermediate-not-a-tree             intermediate    True(Match)
+g03-tree-fault-re-hash                  tree-fault      True(Match)
+g04-tree-fault-missing                  tree-fault      True(Match)
+g05-tree-fault-malformed                tree-fault      True(Match)
+g06-two-paths-one-blob                  same-blob       True(Match)
+g06x-one-line-per-address               same-blob       True(Mismatch)
+g07-one-tree-two-dirs                   same-tree       True(Match)
+g07x-tree-per-directory                 same-tree       True(Mismatch)
+g08-order-not-a-sort                    read-order      True(Match)
+g08x-prefixes-sorted                    read-order      True(Mismatch)

@@ -1,0 +1,11 @@
+cut         4dc26bddccd1091018b9112b5d1b9a19abb444db804ca2df02a0d06ee22e8b1e
+question    f28db25ee0c7487a4c4583e7b6e80eb56ecf82446d7d0b4407654f843b53a4c3
+read        4dc26bddccd1091018b9112b5d1b9a19abb444db804ca2df02a0d06ee22e8b1e commit
+read        449e49e177995d8523d9aded565a526f5f09bcf3220c2e79c4e1f43c18a94b81 tree
+read        4b36ea693cabeb64231c43b7c5b0b0355b6febdc5563471c01d5e04986b2c437 tree unreadable: re-hash
+read        1acea3410145d93a184bfc592f024c053a2e701772aa366d273a2049256d743b blob "a.pact-text"
+selection   "a.pact-text"
+selection   "d/b.pact-text"
+selection   "d/e/c.pact-text"
+scope       3
+record      b9f9775027cfbe5857d5f0e43f33cf9c6329ee85d842f30cd61855260490070a

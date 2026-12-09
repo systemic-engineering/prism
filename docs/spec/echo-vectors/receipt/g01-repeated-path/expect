@@ -1,0 +1,4 @@
+case        repeated-path
+verdict     False
+why         selection not strictly increasing (G0)
+note        the call is refused, nothing is read; the binary refuses it (MEASURED)

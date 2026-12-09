@@ -1,0 +1,10 @@
+cut         daa6acd989727d644c4fdda94e6be38a20a47dbef1892d1a809299fbf9331224
+question    f28db25ee0c7487a4c4583e7b6e80eb56ecf82446d7d0b4407654f843b53a4c3
+read        daa6acd989727d644c4fdda94e6be38a20a47dbef1892d1a809299fbf9331224 commit
+read        61942eb762a1dbed302d2444119723285ef54229e60486907d375abc4b1fcf48 tree
+read        1acea3410145d93a184bfc592f024c053a2e701772aa366d273a2049256d743b tree unreadable: malformed
+read        1acea3410145d93a184bfc592f024c053a2e701772aa366d273a2049256d743b blob "a.pact-text"
+selection   "a.pact-text"
+selection   "dir/x.pact-text"
+scope       2
+record      b9f9775027cfbe5857d5f0e43f33cf9c6329ee85d842f30cd61855260490070a

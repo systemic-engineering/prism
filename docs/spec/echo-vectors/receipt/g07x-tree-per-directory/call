@@ -1,0 +1,5 @@
+repo        shapes
+q           "rule hop hop(?x) requires ok(?x)"
+cut         ccca061e803ad107d3414ac8611938744af7f08215baad86bd9a30307ad055f4
+path        "d1/x.pact-text"
+path        "d2/x.pact-text"

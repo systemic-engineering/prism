@@ -22,9 +22,11 @@ All three are `True(Match)`, with the scope named in their `note`.
   - mirror `docs/audits/2026-12-08-seam-vertical-read-gate.md`, row S-f (l. 54) and S-d (l. 52);
   - `docs/audits/2026-12-08-seam-vertical-read-attack.md`: C2, C3 (V4) and §21–§32;
   - Mara's S-f in identity `tasks/handoffs/mirror/mirror-050.md` (Response, "Mara, 2026-12-08 (second)").
+- **S-f's R and G** are Mara's addendum to mirror-050 (identity `07572dac759`).
 - **Second route, MEASURED.**
-  - Before `generate.py` keeps an honest receipt, it rebuilds every line except `record` from my reading. The `read` lines come from `git ls-tree` (comma G), and `question` is b3sum 1.8.7 of `q`. Every kept honest receipt agreed (m01–m09).
-  - The `record` rule (comma R) is MEASURED black-box with `mirror pact eval`. It reproduces m01, m02, m04 and m09.
+  - `generate.py`'s `spec_receipt` replays S-f over each fixture's loose objects with its own reader (zlib, sha256, the tree format), not git and not mirror. `question` is b3sum 1.8.7 of `q`.
+  - `record` is R: b3sum of P(B, `query`). P is the one borrowed piece, pact's record as `mirror pact eval` prints it, which R defines it to be.
+  - Every binary receipt behind m01–m12 equals S-f's byte for byte, `record` included. On the g cases, S-f decides and the binary is measured against it.
   - Two runs gave byte-identical trees (`diff -r`).
 - **Run:** `nix shell nixpkgs#b3sum -c python3 -I generate.py <mirror-bin> <this-dir> <work-dir>`.
 
@@ -43,6 +45,7 @@ All three are `True(Match)`, with the scope named in their `note`.
   - `one-absent` is `one` with that object removed.
   - `tag` is `one` plus an annotated tag `t`.
 - `INDEX`: id, case, verdict.
+- `DIFFS`: the g cases where the binary's receipt differs from S-f's. It reads `none` at dc2a2828. A difference would add `<id>-binary`, whose expected verdict is the Mismatch against S-f's receipt.
 
 ## How echo is to decide (my reading; Mara grades)
 
@@ -58,6 +61,8 @@ All three are `True(Match)`, with the scope named in their `note`.
    - Addresses are 64 lowercase hex.
    - A `read` line is `<addr> commit|tree|blob "<path>"`, optionally followed by ` unreadable: missing|re-hash|malformed`.
    - A count is decimal, with no leading zero.
+   - The `selection` paths are bytewise strictly increasing (G0).
+   - A `blob` line repeats an address only under another path (G5). A `tree` line never repeats an address (G2).
    - Paths are quoted with `\"` and `\\`, and they carry no raw control character.
    - The text is UTF-8, every line ends in LF, there's no CR and no trailing space.
 2. **Replay.** echo builds the receipt a wall makes from the `call` over the store, and compares the two line by line. The first line that differs decides:
@@ -67,35 +72,26 @@ All three are `True(Match)`, with the scope named in their `note`.
 
 ## The commas
 
-**G. What "get order" is.**
-- comma: S-f says "`read` lines in `get` order", and S-d says "commit → tree → entry per segment → blob". Neither text fixes the order across paths.
-- readings:
-  - (a) per path, its trees and then its blob;
-  - (b) trees level by level, then the blobs;
-  - (c) the trees each path needs, walking the paths in selection order with each tree once, then the blobs in selection order.
-- evidence: the binary does (c), MEASURED on `nested` and `wide`. The root tree is fetched only when a path is selected (m04). A tree, link or gitlink as the last segment is never fetched (m05, m06).
-- taken: (c), pinned by m07, with x01b (reading b) and x01c (reading a) as mismatches.
-- dropped: (a) and (b), because echo needs one order to call a mismatch, and the receipt records what the wall did.
-- open: **yes, for Mara.** The rule should be written into S-f. Until then echo learns it from vectors, which is the weaker route.
+**G. What "get order" is.** Decided: Mara's G0–G5 (`07572dac759`), reading (c).
+- **S-f's rule:** the commit first. Then the trees, first-need, walking the paths in strictly increasing selection order and de-duplicating by address. Then one blob line per blob path.
+- **Pinned by these vectors:** m07 (the rule), x01b (breadth-first, a mismatch), x01c (per-path chains, a mismatch), g08 and g08x (`a-b/x`, `a/y`: root, `a-b`, `a`; a prefix sort is a mismatch).
+- **The expects stand as written.** S-f now decides them, where before only the vectors did.
 
-**R. What `record` hashes.**
-- comma: S-f says `record <H(record)>`, and S-c says "pact's full record goes to the receipt by address". Neither says which bytes pact reads.
-- readings: none can be taken from the text.
-- evidence: MEASURED black-box. `record` is BLAKE3 of what `mirror pact eval` prints for a file named `query`. The file holds the bytes of each blob read whole (no fault word), in read order, then `q`, joined by one LF each. A blob's own final LF stays, so a blank line follows it, and `q` has no LF after it. With no blob read whole, it's `q` alone (`1edb91d4…`: m04, m05, m10, m12 share it).
-- taken: that rule, as data.
-- dropped: nothing.
-- open: **yes, for Mara.** echo can re-hash `record` from the spec only once S-f states this composition and the `query` label. echo already derives pact's record (certificate replay R6). Until then x07 is decidable only by vectors.
+**R. What `record` hashes.** Decided: Mara's R (`07572dac759`).
+- **S-f's rule:** record = BLAKE3(P(B, `query`)). B holds the whole unfaulted blobs in read order, then `q`, LF-joined, all verbatim. With no such blob, B is `q` alone (`1edb91d4…`: m04, m05, m10, m12).
+- **x07** can now be decided from S-f.
+- **Finding (MEASURED, g06): her consequence "the record does [change]" doesn't hold.**
+  - With one blob address under two paths, B holds the blob twice.
+  - P(B twice) has the same `record` as P(B once): `b9f97750…`, the same as g01's single path.
+  - The law: pact's record is a function of the fact set, so B's multiplicity is quotiented out again. The `read` lines carry the second path; `record` doesn't.
+  - g06x (one line per address) is still a mismatch, at the missing line.
+  - The rule stands as written; only that sentence needs striking.
+
+**F. The fault words.** Decided: closed at `missing`, `re-hash` and `malformed`, the same words for a tree (Mara's fifth choice).
+- **Pinned by:** g03 (re-hash), g04 (missing) and g05 (an entry that says tree over a blob object: malformed).
+- **Nothing under a faulted tree is read.**
 
 **M. Match's scope.** Taken from prism-Reed's condition, with the reason from Mara's grade-slice-a §3: the receipt binds the cause, and the evaluation is deterministic. No reading was dropped. Answer-level differences are `True(Match)`, and the `note` names the scope.
-
-**F. The fault words.**
-- comma: C3 says "its fault word", and C2 lists missing, re-hash, malformed and not a commit.
-- readings: a closed set, or an open one.
-- evidence:
-  - the binary prints `missing` (m12), `re-hash` (m10) and `malformed` (m11; a tag cut is "not a commit");
-  - the audit §22 table shows the words are code constants.
-- taken: closed at those three. f13's `gone` is `False`.
-- open: whether a fault on a tree is printed the same way, since there's no vector for it.
 
 **U. "An unrecorded read" (prism-036's `Maybe`).**
 - readings:
@@ -137,4 +133,15 @@ A2 (mirror gate §9, in flight) has pact hand mirror typed atoms. That changes h
 | store-local fault | 2 (y02, y03) | `Maybe(store-local …)` |
 | non-canonical line (W4) | 15 (f01–f15) | `False` |
 
-**Total: 42.**
+Mara's chosen, not measured (`07572dac759`). The binary was measured against S-f, and its receipt equals S-f's in every case (DIFFS `none`):
+
+| choice | vectors | verdict |
+|---|---|---|
+| 1. a repeated path (G0) | g01. The receipt is hand-built: a wall refuses the call and writes none, and the binary's refusal is MEASURED. | `False` |
+| 2. an intermediate blob, link, gitlink; a faulted tree (G3) | g02; g03 | `True(Match)` |
+| 3. two paths, one blob address (G5, R) | g06, g06x | `True(Match)`, `True(Mismatch)` |
+| 4. one tree under two directories (G2) | g07, g07x | `True(Match)`, `True(Mismatch)` |
+| 5. the tree-fault format | g03, g04, g05 | `True(Match)` |
+| the order isn't a prefix sort (G2) | g08, g08x | `True(Match)`, `True(Mismatch)` |
+
+**Total: 53** (42 + 11).

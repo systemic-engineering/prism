@@ -1,0 +1,3 @@
+case        intermediate
+verdict     True(Match)
+note        a blob, a link and a gitlink on the way end the walk: root tree only

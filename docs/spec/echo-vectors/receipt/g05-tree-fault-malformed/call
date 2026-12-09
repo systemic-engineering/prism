@@ -1,0 +1,5 @@
+repo        tree-malformed
+q           "rule hop hop(?x) requires ok(?x)"
+cut         daa6acd989727d644c4fdda94e6be38a20a47dbef1892d1a809299fbf9331224
+path        "a.pact-text"
+path        "dir/x.pact-text"

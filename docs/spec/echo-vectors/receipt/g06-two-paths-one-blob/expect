@@ -1,0 +1,3 @@
+case        same-blob
+verdict     True(Match)
+note        one line per path; B holds the blob twice
