@@ -852,9 +852,10 @@ fn depth_by_distance_and_an_unlayered_fact() {
 }
 
 /// What R4 can't print bytes for stays unreplayed, never accepted: a
-/// layer line repeated (Q42), a derivation of an atom neither in the model
-/// nor layered (Q40). A rule id the source doesn't have (Q41) is printable
-/// since Q50: its `derive` atom is `extra`.
+/// layer line repeated (Q42). A rule id the source doesn't have (Q41) is
+/// printable since Q50: its `derive` atom is `extra`. A derivation of an
+/// atom neither in the model nor layered is `stray` at `tick 0` since Q69
+/// (Note §6.2's `stray` row at mirror 2650790f, either mode).
 #[test]
 fn what_r4_cannot_print_stays_unreplayed() {
     let f = fixture("pos-v01");
@@ -875,10 +876,33 @@ fn what_r4_cannot_print_stays_unreplayed() {
             1
         )]
     );
-    for line in [
-        "layer        0 edge(a, b)",
-        "derive       path(d, a) by path-base from edge(d, a)",
-    ] {
+    let mut c = f.certificate.clone();
+    c.extend_from_slice(b"derive       path(d, a) by path-base from edge(d, a)\n");
+    let a = run(&Triple {
+        source: f.source.clone(),
+        certificate: c,
+        record: f.record.clone(),
+    });
+    assert_eq!(lines(&a)[0], "dissonant 1");
+    assert_eq!(
+        lines(&a)[3..],
+        [structure("stray", &fact_addr("path(d, a)"), "none", 0, 1)]
+    );
+    // Named once: a head that is stray by its layer isn't named again.
+    let mut c = f.certificate.clone();
+    c.extend_from_slice(
+        b"layer        2 path(d, a)\nderive       path(d, a) by path-base from edge(d, a)\n",
+    );
+    let a = run(&Triple {
+        source: f.source.clone(),
+        certificate: c,
+        record: f.record.clone(),
+    });
+    assert_eq!(
+        lines(&a)[3..],
+        [structure("stray", &fact_addr("path(d, a)"), "none", 2, 1)]
+    );
+    for line in ["layer        0 edge(a, b)"] {
         let mut c = f.certificate.clone();
         c.extend_from_slice(line.as_bytes());
         c.push(b'\n');

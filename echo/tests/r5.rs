@@ -759,3 +759,38 @@ fn the_other_mode_is_judged_run_by_run() {
         .filter(|l| l.contains(" stray "))
         .all(|l| l.contains(" at under ")));
 }
+
+/// Q69 (Note §6.2's `stray` row at mirror 2650790f, prism-022 Q40): in the
+/// source's own mode too, a `derive` line whose head is neither in its
+/// run's recomputed model nor layered in that run is `stray` at `<run> 0`;
+/// a head stray by its layer isn't named again.
+#[test]
+fn an_unlayered_derive_head_is_stray_in_its_own_mode() {
+    let structure_of = |a: &Answer| -> Vec<String> {
+        lines(a)
+            .into_iter()
+            .filter(|l| l.starts_with("interval structure "))
+            .collect()
+    };
+    // Vector 04: q is undefined (not in the under-run), s in neither run.
+    let a = run(&edited(
+        "pos-v04",
+        &[],
+        &["derive       under q by q", "derive       over s by s"],
+    ));
+    let mut want = vec![
+        structure("stray", &fact_addr("q"), "none", "under", 0),
+        structure("stray", &fact_addr("s"), "none", "over", 0),
+    ];
+    want.sort();
+    assert_eq!(structure_of(&a), want);
+    let a = run(&edited(
+        "pos-v04",
+        &[],
+        &["layer        under 1 q", "derive       under q by q"],
+    ));
+    assert_eq!(
+        structure_of(&a),
+        [structure("stray", &fact_addr("q"), "none", "under", 1)]
+    );
+}
