@@ -748,11 +748,22 @@ fn every_fixture_object_inflates_and_all_but_the_forged_one_rehash() {
             }
         }
     }
-    assert_eq!(whole, 34);
-    assert_eq!(forged.len(), 1);
-    assert!(forged[0]
-        .ends_with("objects/8c/2bb1aa67b6adc8103483e60f8f10f493089f9da0dcfb769bd999cdff36210c"));
-    assert!(forged[0].to_string_lossy().contains("one-forged.git"));
+    assert_eq!(whole, 66);
+    let mut forged: Vec<String> = forged
+        .iter()
+        .map(|p| {
+            let s = p.to_string_lossy();
+            s[s.find("fixtures/").expect("fixtures") + 9..].to_string()
+        })
+        .collect();
+    forged.sort();
+    assert_eq!(
+        forged,
+        [
+            "nested-tree-forged.git/objects/4b/36ea693cabeb64231c43b7c5b0b0355b6febdc5563471c01d5e04986b2c437",
+            "one-forged.git/objects/8c/2bb1aa67b6adc8103483e60f8f10f493089f9da0dcfb769bd999cdff36210c",
+        ]
+    );
 }
 
 fn unhex(s: &str) -> Vec<u8> {

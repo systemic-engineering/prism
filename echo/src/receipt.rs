@@ -194,6 +194,10 @@ pub enum Unfit {
     Count,
     /// A `\` not followed by `"` or `\`.
     Escape,
+    /// A `selection` path that S-b refuses (empty, a leading `/`, an empty,
+    /// `.` or `..` segment), or one not strictly after the one before it
+    /// (G0): the wall refuses such a call and writes no receipt.
+    Selection,
     /// Something else stood where this was expected.
     Expected(&'static str),
 }
@@ -227,6 +231,16 @@ fn decimal(s: &str) -> Option<u64> {
     (digits && (s == "0" || !s.starts_with('0')))
         .then(|| s.parse().ok())
         .flatten()
+}
+
+/// S-b: a root-relative path with no empty, `.` or `..` segment.
+fn path(p: &str) -> bool {
+    p.split('/').all(|s| !s.is_empty() && s != "." && s != "..")
+}
+
+/// G0 and S-b: the selection a wall accepts.
+fn accepted(paths: &[String]) -> bool {
+    paths.iter().all(|p| path(p)) && paths.windows(2).all(|w| w[0] < w[1])
 }
 
 /// A cursor over one line.
@@ -413,6 +427,21 @@ impl Receipt {
                     what: Unfit::Order,
                 });
             }
+            if let Line::Selection(p) = &l {
+                let after = match lines.last() {
+                    Some(Line::Selection(q)) => q < p,
+                    _ => true,
+                };
+                if !(path(p) && after) {
+                    return Err(Hole {
+                        at: Position {
+                            line: i + 1,
+                            column: PAD + 1,
+                        },
+                        what: Unfit::Selection,
+                    });
+                }
+            }
             last = Some(rank);
             lines.push(l);
         }
@@ -449,32 +478,18 @@ pub trait Store {
     fn loose(&self, oid: &Oid) -> Option<Vec<u8>>;
 }
 
-/// Mara's choices no vector measured yet (her addendum's "chosen, not
-/// measured"). Where the read lines turn on one, echo says so.
+/// A case no spec text names. Mara's five chosen cases are measured
+/// (Seam's g01–g08x); this one is left.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Choice {
-    /// G0: a selection that isn't strictly increasing (a repeated path).
-    Repeated,
-    /// G3: a directory prefix that is a blob, a link, a gitlink or a
-    /// faulted tree.
-    Intermediate,
-    /// G5: two paths, one blob address.
-    SharedBlob,
-    /// G2: one tree address under two directories.
-    SharedTree,
-    /// A fault on a tree, printed `tree unreadable: <word>`.
-    TreeFault,
+    /// A tree entry whose mode is none of S-d's five (`40000`, `100644`,
+    /// `100755`, `120000`, `160000`).
+    Mode,
 }
 
 impl fmt::Display for Choice {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(match self {
-            Choice::Repeated => "repeated path",
-            Choice::Intermediate => "intermediate stop",
-            Choice::SharedBlob => "shared blob",
-            Choice::SharedTree => "shared tree",
-            Choice::TreeFault => "tree fault",
-        })
+        f.write_str("entry mode")
     }
 }
 
@@ -488,7 +503,7 @@ pub enum Reason {
     /// echo's store holds the object whole, or echo's object doesn't re-hash
     /// and the receipt says otherwise: another store can't refute it.
     StoreLocal(Oid),
-    /// One of Mara's unmeasured choices.
+    /// A case no spec text names.
     SpecSilent(Choice),
     /// `record`: R is BLAKE3 of pact's record P(B, `query`), and echo prints
     /// P only from certificate replay R6, not yet built.
@@ -562,6 +577,8 @@ enum Got {
     Absent,
     Forged,
     Malformed,
+    /// A tree with an entry mode outside S-d's five.
+    Odd,
     Commit(Oid),
     Tree(Vec<Entry>),
     Blob(Vec<u8>),
@@ -571,7 +588,7 @@ fn fault(got: &Got) -> Option<Fault> {
     match got {
         Got::Absent => Some(Fault::Missing),
         Got::Forged => Some(Fault::ReHash),
-        Got::Malformed => Some(Fault::Malformed),
+        Got::Malformed | Got::Odd => Some(Fault::Malformed),
         _ => None,
     }
 }
@@ -596,7 +613,7 @@ fn object(raw: &[u8], kind: Kind) -> Option<Got> {
     (w == word(&KINDS, kind) && decimal(size)? == body.len() as u64).then_some(())?;
     Some(match kind {
         Kind::Commit => Got::Commit(tree_line(body)?),
-        Kind::Tree => Got::Tree(entries(body)?),
+        Kind::Tree => entries(body).map_or_else(|odd| odd, Got::Tree),
         Kind::Blob => Got::Blob(body.to_vec()),
     })
 }
@@ -615,45 +632,44 @@ fn tree_line(body: &[u8]) -> Option<Oid> {
     Some(out)
 }
 
-/// A tree's entries, `<mode> <name>\0<32 bytes>`; a mode outside S-d's
-/// (tree, regular file, link, gitlink) is malformed.
-fn entries(mut body: &[u8]) -> Option<Vec<Entry>> {
+/// A tree's entries, `<mode> <name>\0<32 bytes>`; one that doesn't read is
+/// malformed, and a mode outside S-d's five is `Odd`.
+fn entries(mut body: &[u8]) -> Result<Vec<Entry>, Got> {
     let mut out = Vec::new();
     while !body.is_empty() {
-        let sp = body.iter().position(|b| *b == b' ')?;
+        let sp = body.iter().position(|b| *b == b' ').ok_or(Got::Malformed)?;
         let mode = match &body[..sp] {
             b"40000" => Mode::Tree,
             b"100644" | b"100755" => Mode::File,
             b"120000" => Mode::Link,
             b"160000" => Mode::Gitlink,
-            _ => return None,
+            _ => return Err(Got::Odd),
         };
-        let nul = sp + 1 + body[sp + 1..].iter().position(|b| *b == 0)?;
-        let oid = body.get(nul + 1..nul + 33)?.try_into().ok()?;
+        let name = body[sp + 1..]
+            .iter()
+            .position(|b| *b == 0)
+            .ok_or(Got::Malformed)?;
+        let nul = sp + 1 + name;
+        let oid = body.get(nul + 1..nul + 33).and_then(|o| o.try_into().ok());
         out.push(Entry {
             mode,
             name: body[sp + 1..nul].to_vec(),
-            oid,
+            oid: oid.ok_or(Got::Malformed)?,
         });
         body = &body[nul + 33..];
     }
-    Some(out)
+    Ok(out)
 }
 
 /// The reads a wall makes at the cut for the selection, over echo's store
-/// (Mara's G0–G5), with the first unmeasured choice they turn on.
+/// (Mara's G0–G5), with the first unnamed case they turn on.
 struct Wall<'a> {
     store: &'a dyn Store,
     lines: Vec<(Read, Got)>,
-    trees: Vec<(Oid, String)>,
     choice: Option<Choice>,
 }
 
 impl Wall<'_> {
-    fn note(&mut self, c: Choice) {
-        self.choice.get_or_insert(c);
-    }
-
     fn get(&mut self, oid: Oid, kind: Kind, path: Option<String>) -> &Got {
         let got = fetch(self.store, &oid, kind);
         let fault = fault(&got);
@@ -669,46 +685,25 @@ impl Wall<'_> {
         &self.lines[self.lines.len() - 1].1
     }
 
-    /// G2: the tree at `dir`, read once per address; its entries, or `None`
-    /// if its `get` faulted.
-    fn tree(&mut self, oid: Oid, dir: &str) -> Option<Vec<Entry>> {
+    /// G2: a tree, read once per address (one tree under two directories is
+    /// one object, one line); its entries, or `None` if its `get` faulted.
+    fn tree(&mut self, oid: Oid) -> Option<Vec<Entry>> {
         let seen = self
-            .trees
+            .lines
             .iter()
-            .find(|(o, _)| *o == oid)
-            .map(|(_, d)| d.as_str() != dir);
+            .find(|(r, _)| r.kind == Kind::Tree && r.oid == oid);
         let got = match seen {
-            Some(other) => {
-                if other {
-                    self.note(Choice::SharedTree);
-                }
-                let line = self
-                    .lines
-                    .iter()
-                    .find(|(r, _)| r.kind == Kind::Tree && r.oid == oid);
-                line.map(|(_, g)| g.clone())?
-            }
-            None => {
-                self.trees.push((oid, dir.into()));
-                self.get(oid, Kind::Tree, None).clone()
-            }
+            Some((_, g)) => g.clone(),
+            None => self.get(oid, Kind::Tree, None).clone(),
         };
         match got {
             Got::Tree(e) => Some(e),
-            _ => {
-                self.note(Choice::TreeFault);
+            Got::Odd => {
+                self.choice.get_or_insert(Choice::Mode);
                 None
             }
+            _ => None,
         }
-    }
-
-    /// G3: one entry of a directory prefix's tree; a faulted tree stops.
-    fn entry(&mut self, entries: &Option<Vec<Entry>>, seg: &str) -> Option<Entry> {
-        let Some(es) = entries else {
-            self.note(Choice::Intermediate);
-            return None;
-        };
-        es.iter().find(|e| e.name == seg.as_bytes()).cloned()
     }
 
     /// G2–G4: walk one path's directory prefixes; the blob its last segment
@@ -716,19 +711,16 @@ impl Wall<'_> {
     fn resolve(&mut self, root: Oid, path: &str) -> Option<Oid> {
         let segs: Vec<&str> = path.split('/').collect();
         let (last, inner) = segs.split_last()?;
-        let mut dir = String::new();
-        let mut entries = self.tree(root, &dir);
+        let mut entries = self.tree(root)?;
         for seg in inner {
-            let e = self.entry(&entries, seg)?;
-            if e.mode != Mode::Tree {
-                self.note(Choice::Intermediate);
-                return None;
-            }
-            dir += if dir.is_empty() { "" } else { "/" };
-            dir += seg;
-            entries = self.tree(e.oid, &dir);
+            // G3: an absent prefix is `not-there`; a blob, link or gitlink,
+            // or a tree whose `get` faults, is `maybe`: no further line.
+            let e = entries.iter().find(|e| e.name == seg.as_bytes())?;
+            (e.mode == Mode::Tree).then_some(())?;
+            entries = self.tree(e.oid)?;
         }
-        let e = self.entry(&entries, last)?;
+        // G4: the last segment is looked up, never fetched in phase 1.
+        let e = entries.iter().find(|e| e.name == last.as_bytes())?;
         (e.mode == Mode::File).then_some(e.oid)
     }
 }
@@ -737,12 +729,10 @@ fn wall<'a>(call: &Call, store: &'a dyn Store) -> Wall<'a> {
     let mut w = Wall {
         store,
         lines: Vec::new(),
-        trees: Vec::new(),
         choice: None,
     };
-    // G0: strictly increasing, or refused and nothing read.
-    if !call.paths.windows(2).all(|p| p[0] < p[1]) {
-        w.note(Choice::Repeated);
+    // G0, S-b: a selection the wall refuses reads nothing.
+    if !accepted(&call.paths) {
         return w;
     }
     // G1: the commit first, always.
@@ -757,17 +747,16 @@ fn wall<'a>(call: &Call, store: &'a dyn Store) -> Wall<'a> {
         }
     }
     // G5: phase 2, one blob line per path, in selection order.
-    for (i, (path, oid)) in blobs.iter().enumerate() {
-        if blobs[..i].iter().any(|(_, o)| o == oid) {
-            w.note(Choice::SharedBlob);
-        }
-        w.get(*oid, Kind::Blob, Some(path.clone()));
+    // (two paths with one address are two lines; the second may be served
+    // from the first fetch, after the re-hash)
+    for (path, oid) in blobs {
+        w.get(oid, Kind::Blob, Some(path));
     }
     w
 }
 
 /// The `read` lines a wall writes at the call's cut over `store` (Mara's
-/// G), and the first unmeasured choice they turn on.
+/// G), and the first case no spec text names that they turn on.
 pub fn reads(call: &Call, store: &dyn Store) -> (Vec<Read>, Option<Choice>) {
     let w = wall(call, store);
     (w.lines.into_iter().map(|(r, _)| r).collect(), w.choice)
@@ -878,7 +867,7 @@ fn judge(r: &Receipt, call: &Call, store: &dyn Store) -> Result<Option<Reason>, 
     if let Some(c) = choice {
         j.see(3, &lines[2], Check::Gap(c))?;
     }
-    // Under an unmeasured choice, a read that differs is a Maybe too.
+    // Under an unnamed case, a read that differs is a Maybe too.
     let differ = |e: String| choice.map_or(Check::Differ(e), Check::Gap);
     let mut open = true;
     for (i, read) in found.iter().enumerate() {
