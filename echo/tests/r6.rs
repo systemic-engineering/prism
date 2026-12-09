@@ -476,3 +476,97 @@ fn the_fixture_table() {
         }
     }
 }
+
+/// The reach's edges (H1, H2, the general rule; the gate's coverage found
+/// them unexercised): a repeated rule id adds its heads, an arity conflict
+/// its predicate, both closed forward through the rules; a trivial
+/// declaration governs nothing; a run of unread lines prints `a-b` and
+/// reads back; and where R6 has no method (W with nothing lit, W beside a
+/// removable atom reached through `not`, a typed value in a clash, R5's
+/// shadow) P is `None`.
+#[test]
+fn the_reach_and_its_edges() {
+    let p = |src: &str| verdict::record_text(src.as_bytes(), "s");
+    // repeat 2:1: A = the heads of both `r` rules (p, q), closed to t.
+    let r = p("rule r p(?x) requires e(?x)\nrule r q(?x) requires e(?x)\nrule u t(?x) requires q(?x)\nfact e(a)\n")
+        .expect("derives");
+    assert!(r.starts_with("verdict     uncertain\n"), "{r}");
+    assert!(
+        r.ends_with("hole        repeat 2:1 #\nshadow      p\nshadow      q\nshadow      t\n"),
+        "{r}"
+    );
+    // arity e: A = e and the heads of rules on e (g), closed to h; f(c)
+    // stays light.
+    let r = p("fact e(a)\nfact e(a, b)\nfact f(c)\nrule g g(?x) requires f(?x), e(?x)\nrule h h(?x) requires g(?x)\nrule k k(?x) requires f(?x)\n")
+        .expect("derives");
+    assert!(r.contains("true        k(c)\n"), "{r}");
+    assert!(
+        r.ends_with("shadow      e\nshadow      g\nshadow      h\n"),
+        "{r}"
+    );
+    // a trivial declaration (its value among its keys) is no paradox.
+    let r = p("fact q(k, one)\nfact q(k, two)\nfunctional q(1) -> 1\n").expect("derives");
+    assert!(r.starts_with("verdict     clear\n"), "{r}");
+    // two unread lines in a row: `basis unread 1-2`, which echo reads back.
+    let src = "fact X\nfact Y\nfact e(a)\nrule r f(?x) requires e(?x)\n";
+    let r = p(src).expect("derives");
+    assert!(r.ends_with("basis       unread 1-2\n"), "{r}");
+    let (v01, _) = fixture("pos-v01");
+    let a = run(&Triple {
+        source: src.as_bytes().to_vec(),
+        certificate: v01.certificate,
+        record: r.into_bytes(),
+    });
+    // R6 agrees (v01's performance lacks the holes: R2's `hole` lines only).
+    assert!(
+        verdict_lines(&a)
+            .iter()
+            .all(|l| l.starts_with("interval verdict hole ")),
+        "{:?}",
+        verdict_lines(&a)
+    );
+    // where R6 waits
+    for src in [
+        // W, a declaration hole, every fact removable: nothing lit
+        "fact p(a, b)\nrule r q(?x) requires p(?x, ?y), not s(?x)\nfunctional p(1) -> 2\nfunctional p(5) -> 1\n",
+        // W: a paradox on p reaches the declared q through `not` (the
+        // third term), so q's atoms are removable: W's forced run (Q66)
+        "fact p(k, one)\nfact p(k, two)\nfact c(k, a)\nrule s q(?k, ?v) requires c(?k, ?v), not p(?k, three)\nfunctional p(1) -> 2\nfunctional q(1) -> 2\n",
+        // a `nat` value in a clash group (Q61)
+        "fact p(k, nat 1)\nfact p(k, nat 2)\nfunctional p(1) -> 2\n",
+        // R5's shadow: W beside a hole that adds
+        "rule p p requires not q\nfact a\nfact B\n",
+    ] {
+        assert_eq!(p(src), None, "{src}");
+    }
+}
+
+/// Vector 54's atom, from echo's interval: the verdict words are `sym`s.
+#[test]
+fn vector_54_atom() {
+    let i = echo::interval::Interval::verdict(
+        "verdict",
+        echo::interval::Side::Word("clear"),
+        echo::interval::Side::Word("paradox"),
+        "none",
+    );
+    assert_eq!(i.text(), field("54-interval-verdict-words.vector", "text"));
+    assert_eq!(
+        hex(&address::atom(&Tau::song_interval(), &i.atom())),
+        field("54-interval-verdict-words.vector", "blake3")
+    );
+}
+
+/// A W performance with a `dark 2` claim for a lit source: R5 leaves its
+/// runs to check 10 (R2's `dark` line prints).
+#[test]
+fn a_dark_claim_on_a_lit_w_source() {
+    let (t, _) = fixture("pos-v04");
+    let mut certificate = t.certificate.clone();
+    certificate.extend_from_slice(b"dark         2 at 1:1\n");
+    let a = run(&Triple { certificate, ..t });
+    assert!(lines(&a)[0].starts_with("dissonant "));
+    assert!(intervals(&a)
+        .iter()
+        .any(|l| l.starts_with("interval verdict dark ")));
+}

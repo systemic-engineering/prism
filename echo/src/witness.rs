@@ -149,7 +149,7 @@ pub struct Witness {
 pub fn witness(inputs: &Inputs<'_>, budget: u64) -> (Answer, Witness) {
     let (answer, trace) = replay::traced(inputs, budget);
     let covered = REPLAYED == STRATA.len()
-        // coverage: skip-start(unreachable: REPLAYED is 4 of STRATA's 8 today, so the && stops here; the strata are read once the replay covers every one)
+        // coverage: skip-start(unreachable: REPLAYED is 5 of STRATA's 8 today, so the && stops here; the strata are read once the replay covers every one)
         && trace
             .strata
             .iter()

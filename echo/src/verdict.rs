@@ -635,6 +635,7 @@ fn atom(text: &str) -> Option<Atom> {
     match (src.lines.as_slice(), src.unread.is_empty()) {
         ([l], true) => match &l.record {
             Record::Fact(a) => Some(a.clone()),
+            // coverage: skip(unreachable: one line that reads and begins `fact ` is a fact)
             _ => None,
         },
         _ => None,
