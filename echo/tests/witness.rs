@@ -284,9 +284,9 @@ const REFUSED: [&str; 16] = [
     "p8-one-line",
 ];
 
-/// Where R6 waits: a8's budget claim (R7's), typed-corpus-unheard's typed
-/// constants (Q61).
-const WAITING: [&str; 2] = ["a8-budget-query-unknown", "typed-corpus-unheard"];
+/// Where R6 waits: a8's budget claim (R7's). typed-corpus-unheard's typed
+/// constants print in pact's spelling since Q61 (Note §6.5 R2).
+const WAITING: [&str; 1] = ["a8-budget-query-unknown"];
 
 fn parity_digest(o: &Output) -> String {
     let mut bytes = o.stdout.clone();

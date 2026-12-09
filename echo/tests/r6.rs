@@ -482,8 +482,7 @@ fn the_fixture_table() {
 /// its predicate, both closed forward through the rules; a trivial
 /// declaration governs nothing; a run of unread lines prints `a-b` and
 /// reads back; and where R6 has no method (W with nothing lit, W beside a
-/// removable atom reached through `not`, a typed value in a clash, R5's
-/// shadow) P is `None`.
+/// removable atom reached through `not`, R5's shadow) P is `None`.
 #[test]
 fn the_reach_and_its_edges() {
     let p = |src: &str| verdict::record_text(src.as_bytes(), "s");
@@ -532,8 +531,6 @@ fn the_reach_and_its_edges() {
         // W: a paradox on p reaches the declared q through `not` (the
         // third term), so q's atoms are removable: W's forced run (Q66)
         "fact p(k, one)\nfact p(k, two)\nfact c(k, a)\nrule s q(?k, ?v) requires c(?k, ?v), not p(?k, three)\nfunctional p(1) -> 2\nfunctional q(1) -> 2\n",
-        // a `nat` value in a clash group (Q61)
-        "fact p(k, nat 1)\nfact p(k, nat 2)\nfunctional p(1) -> 2\n",
         // R5's shadow: W beside a hole that adds
         "rule p p requires not q\nfact a\nfact B\n",
     ] {
@@ -569,4 +566,65 @@ fn a_dark_claim_on_a_lit_w_source() {
     assert!(intervals(&a)
         .iter()
         .any(|l| l.starts_with("interval verdict dark ")));
+}
+
+// ------------------------------------------------------------ Q61, W4
+
+/// Note §6.5 R2 at mirror 7f720973 (Q61; fixpoint §5.0.1 item 6, narrowed):
+/// every argument prints in the spelling pact reads back. A `sym` that
+/// reads as a bare pact name (lowercase first, name characters, not `not`
+/// or `requires`) stays bare; any other `sym` prints `sym "…"` (`\"`, `\\`
+/// the only escapes); `nat N`, `addr <hex>`, `bytes "<hex>"` always print
+/// typed. So the record is injective (W4): `f(sym "a, b")` is one line, never
+/// `f(a, b)`.
+#[test]
+fn the_record_spells_every_argument() {
+    let addr = format!("{}01", "0".repeat(62));
+    let src = format!(
+        "fact e(a)\nfact e(a_1)\nfact e(sym \"a, b\")\nfact e(sym \"Ab\")\nfact e(sym \"not\")\nfact e(sym \"requires\")\nfact e(sym \"q\\\"\\\\\")\nfact e(nat 7)\nfact e(addr {addr})\nfact e(bytes \"beef\")\nrule r f(?x) requires e(?x)\n"
+    );
+    let p = verdict::record_text(src.as_bytes(), "s").expect("derives");
+    let mut want: Vec<String> = [
+        "f(a)".to_string(),
+        "f(a_1)".into(),
+        "f(sym \"a, b\")".into(),
+        "f(sym \"Ab\")".into(),
+        "f(sym \"not\")".into(),
+        "f(sym \"requires\")".into(),
+        "f(sym \"q\\\"\\\\\")".into(),
+        "f(nat 7)".into(),
+        format!("f(addr {addr})"),
+        "f(bytes \"beef\")".into(),
+    ]
+    .into_iter()
+    .collect();
+    want.sort();
+    let mut text = String::from(
+        "verdict     clear\nfile        \"s\"\nshaped_by   none\ntrue        10\nundefined   0\nfindings    0\n\n",
+    );
+    for t in &want {
+        text.push_str(&format!("true        {t}\n"));
+    }
+    assert_eq!(p, text);
+    // Injective (W4): the bare spelling of `sym "a, b"` would read back as
+    // another atom, two arguments; typed-corpus-unheard's `bytes` record
+    // agrees in a whole replay (r4's and r5's fixture tables).
+    assert!(!p.contains("f(a, b)"), "{p}");
+    assert_ne!(line_hash("true f(a, b)"), line_hash("true f(sym \"a, b\")"));
+}
+
+/// A finding's key and values print in the same spelling (Note §6.5 R2):
+/// a `nat` value and a non-name `sym` key, the hub the least value by its
+/// spelled text.
+#[test]
+fn findings_are_spelled_too() {
+    let p = verdict::record_text(
+        b"fact p(sym \"K\", nat 2)\nfact p(sym \"K\", nat 10)\nfunctional p(1) -> 2\n",
+        "s",
+    )
+    .expect("derives");
+    assert_eq!(
+        p,
+        "verdict     paradox\nfile        \"s\"\nshaped_by   functional p(1) -> 2\ntrue        >= 0\nundefined   0\nfindings    1\n\nfinding     functional p key(sym \"K\") nat 10 nat 2\nshadow      p\n"
+    );
 }

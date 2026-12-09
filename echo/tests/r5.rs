@@ -401,11 +401,9 @@ fn the_correct_w_performances_agree() {
     for name in ["pos-v03", "pos-v04", "taut-23"] {
         assert_eq!(lines(&run(&fixture(name)))[0], NEXT, "{name}");
     }
-    // R6 waits on typed-corpus-unheard's typed constants (Q61).
-    assert_eq!(
-        lines(&run(&fixture("typed-corpus-unheard")))[0],
-        "unknown unreplayed verdict"
-    );
+    // R6 prints typed-corpus-unheard's `bytes` arguments in pact's
+    // spelling (Q61, Note §6.5 R2 at mirror 7f720973), and agrees.
+    assert_eq!(lines(&run(&fixture("typed-corpus-unheard")))[0], NEXT);
     let all = read("28-stdout-w.stdout");
     let at: usize = field("28-stdout-w.split", "split_at").parse().expect("at");
     let t = Triple {
@@ -604,9 +602,8 @@ fn the_budget_under_w() {
 fn the_fixture_table() {
     let changed: BTreeMap<&str, &str> = BTreeMap::from([
         ("ct-a1-stable-model-witness", "dissonant 19"),
-        // R6 waits: a budget claim (R7's), typed constants (Q61).
+        // R6 waits: a budget claim (R7's).
         ("a8-budget-query-unknown", "unknown unreplayed verdict"),
-        ("typed-corpus-unheard", "unknown unreplayed verdict"),
     ]);
     let names: Vec<String> = {
         let mut n: Vec<String> = fs::read_dir(data("fixtures"))
@@ -631,7 +628,7 @@ fn the_fixture_table() {
         }
         assert_ne!(a.verdict, Verdict::Rings, "{name}");
     }
-    assert_eq!(next, 20);
+    assert_eq!(next, 21);
 }
 
 /// What R5 can't print bytes for, and says so (`unknown unreplayed

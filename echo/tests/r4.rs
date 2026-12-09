@@ -126,8 +126,8 @@ fn lines(a: &Answer) -> Vec<String> {
 
 const NEXT: &str = "unknown unreplayed budget";
 
-/// Where R6 waits: a budget claim (R7's), a typed constant in a record atom
-/// (Q61).
+/// Where R6 waits: a budget claim (R7's). A typed constant in a record
+/// atom prints in pact's spelling since Q61 (Note §6.5 R2, mirror 7f720973).
 const WAITS: &str = "unknown unreplayed verdict";
 
 /// echo's own run of a source's eval program, and what it charged.
@@ -721,7 +721,7 @@ fn the_fixture_table() {
         ("taut-23", NEXT, &[]),
         ("taut-24", NEXT, &[]),
         ("taut-48", NEXT, &[]),
-        ("typed-corpus-unheard", WAITS, &[]),
+        ("typed-corpus-unheard", NEXT, &[]),
     ];
     assert_eq!(
         table
