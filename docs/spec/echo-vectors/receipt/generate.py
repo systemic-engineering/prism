@@ -142,7 +142,7 @@ def pact_record(composed):
     ).stdout
 
 
-def spec_receipt(gitdir, q, cut, paths):
+def spec_receipt(gitdir, q, cut, paths, respell=()):
     """The receipt S-f says a wall writes (Mara's G0-G5 and R, mirror-050
     addendum 07572dac759), replayed over a store of loose objects by
     Seam's own reader: no git, no mirror code. `pact_record` is P."""
@@ -185,7 +185,15 @@ def spec_receipt(gitdir, q, cut, paths):
     out += [line("selection", quote(p)) for p in paths]
     out.append(line("scope", str(len(paths))))
     composed = b"\n".join(blobs_read + [q.encode()])  # R
-    out.append(line("record", b3(pact_record(composed))))
+    rec = pact_record(composed)
+    # §6.5 R2 (mirror reed/ship 7f720973): an argument prints in the spelling pact reads
+    # back. The binary at dc2a2828 prints every sym bare (render_const drift), so where a
+    # fixture's derived atoms hold a non-name sym, `respell` gives R2's line for the
+    # binary's, written by hand from the fixture's typed facts.
+    for bare, r2 in respell:
+        assert rec.count(bare) == 1, (bare, rec)
+        rec = rec.replace(bare, r2)
+    out.append(line("record", b3(rec)))
     return unlines(out)
 
 
@@ -373,16 +381,31 @@ def main():
     other = unlines(lines(a1) + [line("true", "hop(zz)")])
     vector("m08-answer-differs-inputs-identical", "answer-level", "one", Q1, cut1, A,
            r1, other, MATCH, scope_note)
-    ac1, rc1 = honest(c1, Q2, cutc1, A)
-    ac2, rc2 = honest(c2, Q2, cutc2, A)
-    assert lines(rc1)[-1] == lines(rc2)[-1], "the record lines were to collide"
+    # m09: the binary's receipts, recorded and never regenerated in place. Under §6.5 R2
+    # (mirror 7f720973) their bare `hop(a, b, c)` record is refuted, so each is the broken
+    # variant beside its m09-spec, as g09-binary is beside g09.
+    ac1, rc1 = serve(c1, Q2, cutc1, A)
+    ac2, rc2 = serve(c2, Q2, cutc2, A)
+    assert lines(rc1)[-1] == lines(rc2)[-1], "the binary's record lines collide"
     assert ac1 != ac2
-    coll = ("record collides with the other collide vector while the answers differ: "
-            "pact's record text is not injective; the reads tell them apart")
+    bare = b"true        hop(a, b, c)\n"
+    sc1 = spec_receipt(os.path.join(c1, ".git"), Q2, cutc1, A,
+                       [(bare, b'true        hop(sym "a, b", c)\n')])
+    sc2 = spec_receipt(os.path.join(c2, ".git"), Q2, cutc2, A,
+                       [(bare, b'true        hop(a, sym "b, c")\n')])
+    assert lines(sc1)[:-1] == lines(rc1)[:-1] and lines(sc2)[:-1] == lines(rc2)[:-1]
+    assert lines(sc1)[-1] != lines(sc2)[-1], "under R2 the records differ (W4)"
+    broken = ("the binary at dc2a2828 prints the sym bare, so two different facts give one "
+              "record (not injective); superseded by §6.5 R2, mirror 7f720973. Recorded, "
+              "never regenerated in place")
     vector("m09-record-collides-1", "answer-level", "collide-1", Q2, cutc1, A, rc1, ac1,
-           MATCH, coll)
+           mismatch(sc1, rc1), broken)
     vector("m09-record-collides-2", "answer-level", "collide-2", Q2, cutc2, A, rc2, ac2,
-           MATCH, coll)
+           mismatch(sc2, rc2), broken)
+    spelled = ("§6.5 R2's record: each argument in the spelling pact reads back, so the two "
+               "collide fixtures' records differ (W4)")
+    vector("m09-spec-1", "answer-level", "collide-1", Q2, cutc1, A, sc1, ac1, MATCH, spelled)
+    vector("m09-spec-2", "answer-level", "collide-2", Q2, cutc2, A, sc2, ac2, MATCH, spelled)
 
     af, rf = honest(forged, Q1, cut1, A)
     assert lines(rf)[4].endswith("unreadable: re-hash"), rf
