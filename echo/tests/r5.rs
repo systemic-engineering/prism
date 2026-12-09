@@ -636,8 +636,8 @@ fn the_fixture_table() {
 
 /// What R5 can't print bytes for, and says so (`unknown unreplayed
 /// verdict`, never accepted): a context index claimed twice, or an atom
-/// twice in one context (a repeat in a set, §3.2; Q42); a positive-mode
-/// `layer` line in a W performance (Q51).
+/// twice in one context (a repeat in a set, §3.2; Q42). The other mode's
+/// lines are `the_other_mode_is_judged_run_by_run`'s (Q51).
 #[test]
 fn what_r5_cannot_print_stays_unreplayed() {
     for (drop, add) in [
@@ -646,7 +646,6 @@ fn what_r5_cannot_print_stays_unreplayed() {
             &["context      under 2"],
             &["context      under 2 = [r & r]"],
         ),
-        (&[], &["layer        1 r"]),
     ] {
         let a = run(&edited("pos-v04", drop, add));
         assert_eq!(lines(&a)[0], NEXT, "{add:?}");
@@ -670,4 +669,96 @@ fn what_r5_cannot_print_stays_unreplayed() {
             "{add}"
         );
     }
+}
+
+/// A performance in the other mode (certificate §3.2 at mirror `reed/ship`
+/// `928de53c`; Q51): its `layer` and `derive` lines name runs the source
+/// doesn't have, and each is judged in its named run, whose recomputed
+/// model is empty: a layer line is `stray` at its claimed tick, a
+/// derivation whose head no layer line of that run names is `stray` at
+/// tick 0 (prism-022 Q40), and one whose head is already `stray` by its
+/// layer isn't named again (Q45). The source's own runs are judged as
+/// unclaimed (`unlayered`, `missing`).
+#[test]
+fn the_other_mode_is_judged_run_by_run() {
+    let structure_of = |a: &Answer| -> Vec<String> {
+        lines(a)
+            .into_iter()
+            .filter(|l| l.starts_with("interval structure "))
+            .collect()
+    };
+    // A W source (vector 04) with positive-mode lines beside its own.
+    let a = run(&edited(
+        "pos-v04",
+        &[],
+        &[
+            "layer        1 r",
+            "derive       r by r",
+            "derive       q by q",
+        ],
+    ));
+    let mut want = vec![
+        structure("stray", &fact_addr("r"), "none", "tick", 1),
+        structure("stray", &fact_addr("q"), "none", "tick", 0),
+    ];
+    want.sort();
+    assert_eq!(structure_of(&a), want);
+    // A positive source (vector 01) with W lines beside its own.
+    let a = run(&edited(
+        "pos-v01",
+        &[],
+        &[
+            "layer        under 0 edge(a, b)",
+            "derive       over path(a, b) by path-base from edge(a, b)",
+        ],
+    ));
+    let mut want = vec![
+        structure("stray", &fact_addr("edge(a, b)"), "none", "under", 0),
+        structure("stray", &fact_addr("path(a, b)"), "none", "over", 0),
+    ];
+    want.sort();
+    assert_eq!(structure_of(&a), want);
+    // Vector 01's whole performance printed as `under`: 13 strays, its
+    // positive run unclaimed (13 unlayered, 9 missing), no derivation named
+    // again (each head is layered in `under`).
+    let f = fixture("pos-v01");
+    let moved: String = String::from_utf8(f.certificate)
+        .expect("utf-8")
+        .lines()
+        .map(|l| {
+            let l = match (
+                l.strip_prefix("layer        "),
+                l.strip_prefix("derive       "),
+            ) {
+                (Some(rest), _) => format!("layer        under {rest}"),
+                (_, Some(rest)) => format!("derive       under {rest}"),
+                _ => l.to_string(),
+            };
+            format!("{l}\n")
+        })
+        .collect();
+    let a = run(&Triple {
+        source: f.source,
+        certificate: moved.into_bytes(),
+        record: f.record,
+    });
+    let count = |kind: &str| {
+        structure_of(&a)
+            .iter()
+            .filter(|l| l.split(' ').nth(2) == Some(kind))
+            .count()
+    };
+    assert_eq!(
+        (
+            count("stray"),
+            count("unlayered"),
+            count("missing"),
+            count("extra")
+        ),
+        (13, 13, 9, 0)
+    );
+    assert!(structure_of(&a)
+        .iter()
+        .filter(|l| l.contains(" stray "))
+        .all(|l| l.contains(" at under ")));
 }
