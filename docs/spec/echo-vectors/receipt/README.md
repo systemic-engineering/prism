@@ -9,7 +9,7 @@ These are a second route. I attacked the receipt (mirror attack audit, C3 and §
 **`True(Match)` is about the inputs, never the answer.** It says the `read` lines are exactly the reads a wall makes at this cut for this selection, and that every object, `question` and `record` re-hashes. It doesn't say the answer is right. `record` hashes pact's record text, which isn't injective on answers. Two vectors show this:
 
 - `m08` keeps the receipt and pairs it with a different answer;
-- `m09-1` and `m09-2` have one `record` line and two answers.
+- `m09-1` and `m09-2` have one `record` line and two answers. *[2026-12-09: under §6.5 R2 (mirror 7f720973) that collision is the binary's drift, not the spec. m09 now reads `True(Mismatch)` at the `record` line, recorded and never regenerated in place. `m09-spec-1` and `m09-spec-2` carry R2's records, which differ, and read `True(Match)`.]*
 
 All three are `True(Match)`, with the scope named in their `note`.
 
@@ -121,7 +121,7 @@ A2 (mirror gate §9, in flight) has pact hand mirror typed atoms. That changes h
 | case | vectors | verdict |
 |---|---|---|
 | match (honest replay) | 7 (m01–m07) | `True(Match)` |
-| answer-level difference, identical inputs | 3 (m08, m09-1, m09-2) | `True(Match)`, scope named |
+| answer-level difference, identical inputs | 3 (m08, m09-1, m09-2) | `True(Match)`, scope named. *[2026-12-09: m09-1 and m09-2 now read `True(Mismatch)` under §6.5 R2, see below; m08 stays `True(Match)`]* |
 | fault word (C3) | 5: m10, m11, m12 match; x04 dropped, x05 added | 3 `True(Match)`, 2 `True(Mismatch)` |
 | read order | 3 (x01, x01b, x01c) | `True(Mismatch)` |
 | extra read | 1 (x02) | `True(Mismatch)` |
@@ -157,4 +157,15 @@ Mara's chosen, not measured (`07572dac759`). The binary was measured against S-f
 - Its answer prints `true hop(x)` from `d/x.pact-text`, where S-f gives that path `maybe (mode)`.
 - The law: S-d's mode set is closed, and the wall has to check the mode against it, not just its high bits. That's a red against mirror's wall.
 
-**Total: 55** (42 + 11 + 2).
+**§6.5 R2 (mirror `reed/ship` 7f720973): arguments in the spelling pact reads back.**
+
+| case | vectors | verdict |
+|---|---|---|
+| the binary's bare sym, two facts, one record | m09-record-collides-1, -2: the receipts from dc2a2828, unchanged | `True(Mismatch)` at the `record` line |
+| R2's record | m09-spec-1, -2 | `True(Match)` |
+
+- **The law:** a recorded receipt is never regenerated in place. A refuted one stays as the broken variant.
+- **Where R2's record comes from.** `generate.py` respells the binary's one atom line by hand, from the fixture's typed facts (`respell`), and hashes pact's record with that line.
+- **When the `render_const` red lands,** the fixed binary's receipt is added beside these.
+
+**Total: 57** (42 + 11 + 2 + 2).

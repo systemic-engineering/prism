@@ -1,3 +1,6 @@
 case        answer-level
-verdict     True(Match)
-note        record collides with the other collide vector while the answers differ: pact's record text is not injective; the reads tell them apart
+verdict     True(Mismatch)
+where       line 8
+expected    "record      40b04c023ad7645010d19772b32274518c0bddc4740805b10bcbb49a2e9e80f9"
+found       "record      69e7a60ccf1f046a4208d8c2d17471b08f71da7ccd16d5f7cf6bb95808366e7f"
+note        the binary at dc2a2828 prints the sym bare, so two different facts give one record (not injective); superseded by §6.5 R2, mirror 7f720973. Recorded, never regenerated in place
