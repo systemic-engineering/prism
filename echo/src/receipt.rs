@@ -472,6 +472,13 @@ pub struct Call {
     pub paths: Vec<String>,
 }
 
+impl Call {
+    /// Read a call's text: canonical, or a located hole.
+    pub fn read(bytes: &[u8]) -> Result<Call, Hole> {
+        Err(at(bytes, 0, Unfit::Empty))
+    }
+}
+
 /// echo's store: the loose object file `objects/<2>/<62>` as stored (zlib),
 /// or `None` when the store doesn't hold it.
 pub trait Store {

@@ -1196,3 +1196,106 @@ const DYNAMIC: &str = "\
     85d7fb326156179d1092e9dd03d2b27e9fa684dd4f98c146c39abed261141e3f7b434d7adff07f9f4e00e2840ff07deb\
     eeb793bde527c9facb74baabd0ef2afcdb5518e2df978914d309a1f8b0df1f0bbf3f167e7f2cfc1f7e2cfc010f4bf10b\
 ";
+
+// ---------------------------------------------------------------- the call
+
+/// A vector's `call` without its `repo` line: the call's own text, which
+/// `Call::read` reads (docs/spec/nif.md §3: the NIF's `check_receipt` takes
+/// the call as bytes).
+fn call_text(v: &Path) -> String {
+    let text = fs::read_to_string(v.join("call")).expect("call");
+    text.lines()
+        .filter(|l| !l.starts_with("repo "))
+        .map(|l| format!("{l}\n"))
+        .collect()
+}
+
+/// Every vector's call reads, through `Call::read`, to the call the harness
+/// reads from its fields (g01's repeated path too: the wall refuses that
+/// selection, the reader doesn't).
+#[test]
+fn every_vectors_call_reads() {
+    let all = vectors();
+    assert_eq!(all.len(), 58);
+    for v in &all {
+        assert_eq!(
+            Call::read(call_text(v).as_bytes()),
+            Ok(call(v).0),
+            "{}",
+            name(v)
+        );
+    }
+}
+
+/// A call that doesn't read is a located hole, as a receipt's is: the
+/// grammar is S-f's (keys padded to 12 columns, quoted and escaped paths,
+/// lowercase hex, every line ended by LF), with `q`, `cut`, then `path`s.
+#[test]
+fn a_call_that_doesnt_read_is_located() {
+    let q = "q           \"rule hop hop(?x) requires ok(?x)\"\n";
+    let cut = format!("cut         {CUT}\n");
+    let read = |s: &str| Call::read(s.as_bytes());
+    assert_eq!(
+        read(&format!("{q}{cut}")),
+        Ok(Call {
+            q: "rule hop hop(?x) requires ok(?x)".into(),
+            cut: oid(CUT),
+            paths: Vec::new(),
+        })
+    );
+    assert_eq!(
+        read(&format!(
+            "{q}{cut}path        \"a\\\"b\"\npath        \"c\"\n"
+        ))
+        .map(|c| c.paths),
+        Ok(vec!["a\"b".into(), "c".into()])
+    );
+    for (text, h) in [
+        (String::new(), hole(1, 1, Unfit::Empty)),
+        (q.into(), hole(2, 1, Unfit::Short)),
+        (format!("{cut}{q}"), hole(1, 1, Unfit::Order)),
+        (format!("{q}{q}{cut}"), hole(2, 1, Unfit::Order)),
+        (format!("{q}{cut}{cut}"), hole(3, 1, Unfit::Order)),
+        (
+            format!("{q}{cut}path        \"a\"\n{q}"),
+            hole(4, 1, Unfit::Order),
+        ),
+        (format!("repo        one\n{q}{cut}"), hole(1, 1, Unfit::Key)),
+        (
+            format!("q          \"x\"\n{cut}"),
+            hole(1, 12, Unfit::Padding),
+        ),
+        (
+            format!("{q}cut         {}\n", CUT.to_uppercase()),
+            hole(2, 14, Unfit::Uppercase),
+        ),
+        (
+            format!("{q}cut         {}\n", &CUT[..60]),
+            hole(2, 73, Unfit::Hex),
+        ),
+        (
+            format!("{q}{}", cut.trim_end()),
+            hole(2, 77, Unfit::Unended),
+        ),
+        (
+            format!("{q}{cut}path        \"a\\x\"\n"),
+            hole(3, 15, Unfit::Escape),
+        ),
+        (
+            format!("{q}{cut}path        a\n"),
+            hole(3, 13, Unfit::Expected("\"")),
+        ),
+        (format!("{q}{cut} \n"), hole(3, 1, Unfit::Key)),
+        (
+            format!("{q}cut         {CUT} \n"),
+            hole(2, 77, Unfit::Expected("end of line")),
+        ),
+        (format!("{q}\r{cut}"), hole(1, 47, Unfit::Control)),
+    ] {
+        assert_eq!(read(&text), Err(h), "{text:?}");
+    }
+    assert_eq!(
+        Call::read(b"q           \"\xff\"\n"),
+        Err(hole(1, 14, Unfit::Utf8))
+    );
+}
