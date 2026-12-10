@@ -467,6 +467,18 @@ fn pain_on_one_thread_leaves_the_others_alone() {
     }
 }
 
+/// The test binary links no NIF API (docs/spec/queer.md §2): rustler and
+/// the glue are behind the `beam` feature, which only the BEAM's build turns
+/// on. On Linux an `enif_*` reference fails this binary at load (CI run
+/// 48603298053: `undefined symbol: enif_make_list_from_array`). The name is
+/// built from its bytes, so this test's own code doesn't carry it.
+#[test]
+fn the_test_binary_links_no_nif_api() {
+    let exe = fs::read(std::env::current_exe().expect("exe")).expect("read");
+    let name: [u8; 5] = [101, 110, 105, 102, 95];
+    assert!(!exe.windows(5).any(|w| w == name));
+}
+
 /// The store reads `<root>/objects/<2>/<62>`, and a store path is bytes.
 #[test]
 fn the_store_reads_loose_objects() {
