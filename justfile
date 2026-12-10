@@ -74,8 +74,8 @@ flake-check:
 # logs' tails, and `gate: pass` or `gate: FAIL`. Name checks to run only
 # those; GATE_NIX_FLAGS goes to nix build. `just check` (fmt + clippy,
 # incremental) stays its own step. See nix/gate.sh, docs/spec/loop.md.
-coverage_checks := "coverage-laws coverage-chorus coverage-echo coverage-mcp coverage-projections coverage-prismqueer"
-gate_checks := coverage_checks + " doctest packages-built echo-independent prism-mcp-independent prismqueer-exact laws-independent coverage-skips lcov-paths invariance"
+coverage_checks := "coverage-laws coverage-chorus coverage-echo coverage-mcp coverage-nif coverage-projections coverage-prismqueer"
+gate_checks := coverage_checks + " doctest packages-built echo-independent nif-independent nif-smoke prism-mcp-independent prismqueer-exact laws-independent coverage-skips lcov-paths invariance"
 
 gate *checks:
     #!/usr/bin/env bash

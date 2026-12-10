@@ -47,6 +47,7 @@
         ./echo
         ./laws
         ./mcp
+        ./nif
       ];
       sourceExts = [
         "rs"
@@ -108,6 +109,7 @@
         fs.unions [
           ./nix/independent.sh
           ./nix/echo-independent.sh
+          ./nix/nif-independent.sh
           ./nix/prism-mcp-independent.sh
           ./nix/prismqueer-exact.sh
           ./nix/laws-independent.sh
@@ -250,6 +252,13 @@
             prismqueer-projections = { dir = ./projections; deps = [ ]; };
             prism-laws = { dir = ./laws; deps = [ ./imperfect ]; };
             prism-mcp = { dir = ./mcp; deps = [ ./echo ./chorus ./laws ./imperfect ]; };
+            # pain-probe: the boundary's own test (a store that panics inside
+            # echo's path) is part of its ledger (docs/spec/nif.md §8).
+            prism-nif = {
+              dir = ./nif;
+              deps = [ ./echo ];
+              args = "--features prism-nif/pain-probe";
+            };
             prismqueer = {
               dir = ./prismqueer;
               deps = [ ./imperfect ./laws ./projections ];
@@ -433,6 +442,9 @@
               "prism-mcp"
             ];
             coverage-mcp = coverageLedger ./mcp "mcp/src" [ "prism-mcp" ];
+            # The glue (nif/src/nif.rs) runs only inside the BEAM: a named
+            # skip (environment), with checks.nif-smoke as its second route.
+            coverage-nif = coverageLedger ./nif "nif/src" [ "prism-nif" ];
             coverage-projections = coverageLedger ./projections "projections/src" [
               "prismqueer-projections"
               "prismqueer"
@@ -532,6 +544,85 @@
               '';
               installPhaseCommand = "touch $out";
             };
+
+            # docs/spec/nif.md §2: prism-nif's Cargo graph (every kind, every
+            # depth) holds no prismqueer (no LAPACK in the VM), no mirror
+            # crate and nothing LAPACK, BLAS or Fortran: echo-independent's
+            # guard, over the NIF. It runs on the real graph, accepts the
+            # clean fixture (prismqueer and lapack-src in the workspace, not
+            # under prism-nif) and refuses four: a direct prismqueer, an
+            # openblas-src behind a dev cycle, `links = "lapack"`, and a
+            # mirror crate behind a build edge.
+            nif-independent = craneLib.mkCargoDerivation {
+              pname = "nif-independent";
+              inherit version;
+              src = packageSrc;
+              strictDeps = true;
+              cargoArtifacts = null;
+              cargoVendorDir = craneLib.vendorCargoDeps { cargoLock = ./Cargo.lock; };
+              nativeBuildInputs = [ pkgs.jq ];
+              doInstallCargoArtifacts = false;
+              buildPhaseCargoCommand = ''
+                guard=${guardSrc}/nix/nif-independent.sh
+                fixtures=${guardSrc}/nix/fixtures
+                cargo metadata --format-version 1 --locked --offline > metadata.json
+                bash $guard metadata.json
+                bash $guard $fixtures/nif-clean.json
+                for f in direct transitive links mirror; do
+                  if bash $guard $fixtures/nif-$f.json 2>/dev/null; then echo "nif-independent accepted nif-$f" >&2; exit 1; fi
+                done
+              '';
+              installPhaseCommand = "touch $out";
+            };
+
+            # docs/spec/nif.md §8: the NIF inside the BEAM. The library is
+            # built under `pain-probe` (release), loaded by `erl` from
+            # nixpkgs, and nif/erl/smoke.erl calls it: a receipt Match and a
+            # Mismatch from docs/spec/echo-vectors/receipt, an `Open` token
+            # settled, a certificate replayed, and one `{pain, …}` term from
+            # a store that panics inside echo's path, after which the calling
+            # process is alive and its next call settles. $out/smoke.log is
+            # the run's output.
+            nif-smoke =
+              let
+                erl = toSource ./nif/erl;
+                vectors = toSource (
+                  fs.unions [
+                    ./docs/spec/echo-vectors/receipt
+                    ./docs/spec/echo-vectors/mirror/fixtures/pos-v01
+                  ]
+                );
+              in
+              craneLib.mkCargoDerivation (
+                release
+                // {
+                  pname = "nif-smoke";
+                  src = memberSrc "prism-nif" [
+                    ./nif
+                    ./echo
+                  ];
+                  cargoLock = ./Cargo.lock;
+                  cargoVendorDir = craneLib.vendorCargoDeps { cargoLock = ./Cargo.lock; };
+                  cargoArtifacts = releaseDeps;
+                  nativeBuildInputs = release.nativeBuildInputs ++ [ pkgs.erlang ];
+                  doInstallCargoArtifacts = false;
+                  buildPhaseCargoCommand = ''
+                    cargo build --locked --release -p prism-nif --features prism-nif/pain-probe
+                    mkdir -p beam
+                    for lib in target/release/libprism_nif.so target/release/libprism_nif.dylib; do
+                      [ -f "$lib" ] && cp "$lib" beam/prism_nif.so
+                    done
+                    erlc -o beam ${erl}/nif/erl/prism_nif.erl ${erl}/nif/erl/smoke.erl
+                    export HOME=$TMPDIR PRISM_NIF_DIR=$PWD/beam
+                    erl -noshell -pa beam -eval '
+                      try smoke:main("${vectors}/docs/spec/echo-vectors") of ok -> halt(0)
+                      catch C:R:S -> io:format("nif-smoke: ~p~n", [{C, R, S}]), halt(1) end.' \
+                      > smoke.log 2>&1 || { cat smoke.log >&2; exit 1; }
+                    cat smoke.log
+                  '';
+                  installPhaseCommand = "mkdir -p $out && cp smoke.log $out/";
+                }
+              );
 
             # docs/spec/mcp.md §6, docs/spec/laws.md: prism-mcp's own build
             # graph holds no serde, no JSON crate, no mirror crate, no
@@ -691,6 +782,8 @@
                     ./chorus/tests
                     ./echo/tests
                     ./mcp/tests
+                    ./nif/tests
+                    ./nif/erl
                   ]
                 );
                 leaked = fs.toList (fs.intersection packageFileset probes);

@@ -1,0 +1,39 @@
+[package]
+name = "prism-nif"
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+description = "echo inside the BEAM: an Erlang NIF in which prism wraps echo, bytes in and verdict terms out, and a panic comes back as a value, the algedonic `{pain, Call, Detail}` (docs/spec/nif.md). Host-only, std; echo stays no_std and forbids unsafe."
+repository = "https://github.com/systemic-engineering/prism"
+publish = false
+
+# One integration-test binary (tests/main.rs), as echo and chorus do. The
+# library has no unit tests and no doctests: every executable that links it
+# links the NIF glue, and only the BEAM defines the NIF API (build.rs).
+autotests = false
+
+[lib]
+name = "prism_nif"
+# cdylib: the NIF the BEAM loads; rlib: the boundary, for tests/main.rs.
+crate-type = ["cdylib", "rlib"]
+test = false
+doctest = false
+
+[[test]]
+name = "main"
+path = "tests/main.rs"
+
+# Test only: under `pain-probe`, the filesystem store panics when the store
+# path is the word `pain-probe`, from inside echo's receipt replay (the
+# store is what echo's wall calls). checks.coverage-nif and checks.nif-smoke
+# build it; a release that ships never does.
+[features]
+pain-probe = []
+
+# echo, and rustler for the glue (docs/spec/nif.md §2). Never prismqueer
+# (no LAPACK in the VM), never a mirror crate: checks.nif-independent holds
+# the whole graph. rustler pinned exactly: 0.39.0, the newest on crates.io
+# on 2026-12-10, with its default NIF version (2.15: OTP 22 and later).
+[dependencies]
+echo = { path = "../echo" }
+rustler = "=0.39.0"
