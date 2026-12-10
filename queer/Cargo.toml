@@ -1,9 +1,9 @@
 [package]
-name = "prism-nif"
+name = "queer"
 version = "0.1.0"
 edition = "2021"
 license = "Apache-2.0"
-description = "echo inside the BEAM: an Erlang NIF in which prism wraps echo, bytes in and verdict terms out, and a panic comes back as a value, the algedonic `{pain, Call, Detail}` (docs/spec/nif.md). Host-only, std; echo stays no_std and forbids unsafe."
+description = "echo inside the BEAM: an Erlang NIF in which prism wraps echo, bytes in and verdict terms out, and a panic comes back as a value, the algedonic `{pain, Call, Detail}` (docs/spec/queer.md). Host-only, std; echo stays no_std and forbids unsafe."
 repository = "https://github.com/systemic-engineering/prism"
 publish = false
 
@@ -13,7 +13,7 @@ publish = false
 autotests = false
 
 [lib]
-name = "prism_nif"
+name = "queer"
 # cdylib: the NIF the BEAM loads; rlib: the boundary, for tests/main.rs.
 crate-type = ["cdylib", "rlib"]
 test = false
@@ -25,13 +25,13 @@ path = "tests/main.rs"
 
 # Test only: under `pain-probe`, the filesystem store panics when the store
 # path is the word `pain-probe`, from inside echo's receipt replay (the
-# store is what echo's wall calls). checks.coverage-nif and checks.nif-smoke
+# store is what echo's wall calls). checks.coverage-queer and checks.queer-smoke
 # build it; a release that ships never does.
 [features]
 pain-probe = []
 
-# echo, and rustler for the glue (docs/spec/nif.md §2). Never prismqueer
-# (no LAPACK in the VM), never a mirror crate: checks.nif-independent holds
+# echo, and rustler for the glue (docs/spec/queer.md §2). Never prismqueer
+# (no LAPACK in the VM), never a mirror crate: checks.queer-independent holds
 # the whole graph. rustler pinned exactly: 0.39.0, the newest on crates.io
 # on 2026-12-10, with its default NIF version (2.15: OTP 22 and later).
 [dependencies]

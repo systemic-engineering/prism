@@ -1,8 +1,8 @@
 //! The boundary: a panic under an entry comes back as the value `{pain,
-//! Call, Detail}`, the algedonic signal (docs/spec/nif.md §5). Pain means no
+//! Call, Detail}`, the algedonic signal (docs/spec/queer.md §5). Pain means no
 //! verdict at all; a verdict, even `maybe`, is never pain.
 //!
-//! - `Call`: the call's address, the fragment under `@prism/nif` labelled
+//! - `Call`: the call's address, the fragment under `@prism/queer` labelled
 //!   with the entry's name over each input's BLAKE3 (echo's address law and
 //!   echo's `heard`): which call hurt, without its bytes.
 //! - `Detail`: `{{File, Line, Column}, Heard}`, where the panic was raised
@@ -73,7 +73,7 @@ pub fn guard(entry: &'static str, inputs: &[&[u8]], body: impl FnOnce() -> Term)
 /// `{pain, Call, Detail}` for `entry` over `inputs`.
 fn pain(entry: &'static str, inputs: &[&[u8]], at: Option<Location>) -> Term {
     let heard: Vec<address::Address> = inputs.iter().map(|i| address::hash(i)).collect();
-    let tau = Tau::root("@prism/nif").expect("no NUL in the name");
+    let tau = Tau::root("@prism/queer").expect("no NUL in the name");
     let call = address::fragment(&tau, entry, &heard);
     let location = match at {
         Some((file, line, column)) => Term::Tuple(vec![

@@ -1,4 +1,4 @@
-%% checks.nif-smoke (docs/spec/nif.md §8): the built NIF, inside the BEAM.
+%% checks.queer-smoke (docs/spec/queer.md §8): the built NIF, inside the BEAM.
 %%
 %% smoke:main(Vectors), Vectors = docs/spec/echo-vectors, with the library
 %% built under `pain-probe`:
@@ -14,33 +14,33 @@
 main(Vectors) ->
     Receipts = filename:join(Vectors, "receipt"),
     {R1, C1, S1} = vector(Receipts, "m01-one-file"),
-    {true, match} = M = prism_nif:check_receipt(R1, C1, S1),
+    {true, match} = M = queer:check_receipt(R1, C1, S1),
     say("m01-one-file", M),
 
     {R2, C2, S2} = vector(Receipts, "x07-bad-record-hash"),
     Rec = <<"record      833ece6f3d6bafd0e375c42e8e4c2778d3407660fcc8155ee56241b871a0bf1">>,
     Expected = <<Rec/binary, "6">>,
     Found = <<Rec/binary, "0">>,
-    {true, {mismatch, {line, 8}, Expected, Found}} = X = prism_nif:check_receipt(R2, C2, S2),
+    {true, {mismatch, {line, 8}, Expected, Found}} = X = queer:check_receipt(R2, C2, S2),
     say("x07-bad-record-hash", X),
 
     Open = make_ref(),
-    {settled, Open, {true, match}} = O = prism_nif:check_receipt(R1, C1, S1, Open),
+    {settled, Open, {true, match}} = O = queer:check_receipt(R1, C1, S1, Open),
     say("m01-one-file, opened", O),
 
     V01 = filename:join([Vectors, "mirror", "fixtures", "pos-v01"]),
     {ok, Cert} = file:read_file(filename:join(V01, "certificate")),
     {ok, Record} = file:read_file(filename:join(V01, "record")),
     {ok, Source} = file:read_file(filename:join(V01, "source.pact")),
-    {'maybe', {unknown, unreplayed, budget}} = V = prism_nif:replay_certificate(Cert, Record, Source),
+    {'maybe', {unknown, unreplayed, budget}} = V = queer:replay_certificate(Cert, Record, Source),
     say("pos-v01 certificate", V),
 
     %% (b) pain, in a process of its own, watched from here.
     Self = self(),
     Worker = spawn(fun() ->
-        P = prism_nif:check_receipt(R1, C1, <<"pain-probe">>),
+        P = queer:check_receipt(R1, C1, <<"pain-probe">>),
         Self ! {pain_answer, self(), P},
-        receive again -> Self ! {again, self(), prism_nif:check_receipt(R1, C1, S1)} end,
+        receive again -> Self ! {again, self(), queer:check_receipt(R1, C1, S1)} end,
         receive stop -> ok end
     end),
     Ref = monitor(process, Worker),
@@ -58,7 +58,7 @@ main(Vectors) ->
     say("after pain, same process", Again),
     Worker ! stop,
     receive {'DOWN', Ref, process, Worker, normal} -> ok after 60000 -> exit(no_down) end,
-    io:format("nif-smoke: pass~n"),
+    io:format("queer-smoke: pass~n"),
     ok.
 
 say(What, Term) ->

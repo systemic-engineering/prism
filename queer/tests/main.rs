@@ -1,5 +1,5 @@
-//! prism-nif's tests, one binary: the boundary without the BEAM
-//! (docs/spec/nif.md). checks.nif-smoke calls the same entries from `erl`.
+//! queer's tests, one binary: the boundary without the BEAM
+//! (docs/spec/queer.md). checks.queer-smoke calls the same entries from `erl`.
 //!
 //! The receipt vectors are Seam's (docs/spec/echo-vectors/receipt), the
 //! certificate fixtures mirror's (docs/spec/echo-vectors/mirror/fixtures);
@@ -8,11 +8,12 @@
 use std::fs;
 use std::path::PathBuf;
 
+#[cfg(feature = "pain-probe")]
 use echo::address::{self, Tau};
 use echo::receipt::{self, Finding, Hole, Oid, Reason, Store, Unfit};
 use echo::replay::{self, Input, Inputs, Verdict, BUDGET};
 use echo::Position;
-use prism_nif::{
+use queer::{
     certificate_term, check_receipt, receipt_term, replay_certificate, replay_certificate_within,
     Term,
 };
@@ -368,17 +369,19 @@ fn a_panic_outside_the_boundary_is_not_pain() {
     assert!(std::panic::catch_unwind(|| panic!("outside the boundary")).is_err());
 }
 
-/// The call's address (docs/spec/nif.md §5): the fragment under
-/// `@prism/nif`, labelled with the entry's name, over each input's BLAKE3
+/// The call's address (docs/spec/queer.md §5): the fragment under
+/// `@prism/queer`, labelled with the entry's name, over each input's BLAKE3
 /// (echo's `heard`).
+#[cfg(feature = "pain-probe")]
 fn call_address(entry: &str, inputs: &[&[u8]]) -> Vec<u8> {
     let heard: Vec<[u8; 32]> = inputs.iter().map(|i| address::hash(i)).collect();
-    let tau = Tau::root("@prism/nif").unwrap();
+    let tau = Tau::root("@prism/queer").unwrap();
     address::fragment(&tau, entry, &heard).to_vec()
 }
 
 /// Every binary in a term: the pain term may hold addresses (32 bytes) and
 /// the panic's file, nothing else.
+#[cfg(feature = "pain-probe")]
 fn binaries(term: &Term, out: &mut Vec<Vec<u8>>) {
     match term {
         Term::Bin(x) => out.push(x.clone()),
@@ -418,7 +421,7 @@ fn a_panic_inside_echos_path_is_one_pain_term_and_the_next_call_settles() {
     let [Term::Bin(file), Term::Int(line), Term::Int(column)] = &location[..] else {
         panic!("location: {location:?}")
     };
-    assert!(file.ends_with(b"nif/src/store.rs"), "{file:?}");
+    assert!(file.ends_with(b"queer/src/store.rs"), "{file:?}");
     assert!(*line > 0 && *column > 0);
 
     let mut bins = Vec::new();
@@ -468,7 +471,7 @@ fn pain_on_one_thread_leaves_the_others_alone() {
 #[test]
 fn the_store_reads_loose_objects() {
     let root = data("receipt/fixtures/one.git");
-    let s = prism_nif::store::Fs { root: root.clone() };
+    let s = queer::store::Fs { root: root.clone() };
     let cut = oid(CUT);
     let want = fs::read(root.join("objects").join(&CUT[..2]).join(&CUT[2..])).unwrap();
     assert_eq!(s.loose(&cut), Some(want));

@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Fail if the `prism-nif` package depends on anything forbidden
-# (docs/spec/nif.md §2): the guard of nix/echo-independent.sh, over the NIF's
+# Fail if the `queer` package depends on anything forbidden
+# (docs/spec/queer.md §2): the guard of nix/echo-independent.sh, over the NIF's
 # closure.
 #
-# prism-nif runs echo inside the BEAM. It may not carry prismqueer's
+# queer runs echo inside the BEAM. It may not carry prismqueer's
 # LAPACK/BLAS/Fortran backend into the VM, nor share code with mirror, which
 # echo checks. Forbidden, by package name:
 #   - prismqueer;
@@ -17,21 +17,21 @@
 # every dependency kind (normal, build, dev) and every target counts, at every
 # depth (the shared walk, nix/independent.sh, with <dev> = all).
 #
-# Usage: nif-independent.sh <metadata.json>
+# Usage: queer-independent.sh <metadata.json>
 set -euo pipefail
 
-meta=${1:?usage: nif-independent.sh <metadata.json>}
+meta=${1:?usage: queer-independent.sh <metadata.json>}
 forbidden='^(prismqueer|mirror|mirror[-_].*|.*lapack.*|.*blas.*|.*fortran.*|netlib-src|intel-mkl.*|accelerate-src)$'
 
-found=$(bash "$(dirname "$0")/independent.sh" "$meta" prism-nif "$forbidden" all)
+found=$(bash "$(dirname "$0")/independent.sh" "$meta" queer "$forbidden" all)
 
 if [ "$found" = "!no-root" ]; then
-  echo "✖ nif-independent: no single package named prism-nif in $meta" >&2
+  echo "✖ queer-independent: no single package named queer in $meta" >&2
   exit 1
 fi
 if [ -n "$found" ]; then
-  echo "✖ nif-independent: prism-nif depends on forbidden packages:" >&2
+  echo "✖ queer-independent: queer depends on forbidden packages:" >&2
   echo "$found" | sed 's/^/    /' >&2
   exit 1
 fi
-echo "✔ nif-independent: no prismqueer, mirror, LAPACK, BLAS or Fortran under prism-nif"
+echo "✔ queer-independent: no prismqueer, mirror, LAPACK, BLAS or Fortran under queer"

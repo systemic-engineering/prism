@@ -1,5 +1,5 @@
-//! The glue: the BEAM's side of each entry (docs/spec/nif.md §6). It runs
-//! only inside the BEAM, so no test here reaches it; checks.nif-smoke loads
+//! The glue: the BEAM's side of each entry (docs/spec/queer.md §6). It runs
+//! only inside the BEAM, so no test here reaches it; checks.queer-smoke loads
 //! the built library in `erl` and calls every entry.
 //!
 //! Each entry comes in two arities: the bare one answers the [`Term`]; the
@@ -9,7 +9,7 @@
 //! ([`crate::pain::guard`], in the entry functions it calls); a pain is a
 //! settled answer too.
 
-// coverage: skip-start(environment: the NIF glue runs only inside the BEAM, which loads the cdylib; checks.nif-smoke calls every entry there, the second route)
+// coverage: skip-start(environment: the NIF glue runs only inside the BEAM, which loads the cdylib; checks.queer-smoke calls every entry there, the second route)
 use rustler::types::tuple::make_tuple;
 use rustler::{Atom, Binary, Encoder, Env, NewBinary};
 
@@ -93,5 +93,5 @@ fn check_receipt_open<'a>(
     settle(env, open, &crate::check_receipt(&receipt, &call, &store))
 }
 
-rustler::init!("prism_nif");
+rustler::init!("queer");
 // coverage: skip-end

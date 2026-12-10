@@ -1,4 +1,4 @@
-//! echo's receipt store over a directory (docs/spec/nif.md §3).
+//! echo's receipt store over a directory (docs/spec/queer.md §3).
 
 use std::path::PathBuf;
 

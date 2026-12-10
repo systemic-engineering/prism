@@ -1,12 +1,12 @@
 {
   "packages": [
-    { "id": "path+file:///w/nif#0.1.0", "name": "prism-nif" },
+    { "id": "path+file:///w/queer#0.1.0", "name": "queer" },
     { "id": "registry+https://github.com/rust-lang/crates.io-index#glue@0.1.0", "name": "glue" },
     { "id": "path+file:///m/mirror-ast#0.1.0", "name": "mirror-ast" }
   ],
   "resolve": {
     "nodes": [
-      { "id": "path+file:///w/nif#0.1.0", "deps": [
+      { "id": "path+file:///w/queer#0.1.0", "deps": [
         { "name": "glue", "pkg": "registry+https://github.com/rust-lang/crates.io-index#glue@0.1.0", "dep_kinds": [{ "kind": null }] }
       ] },
       { "id": "registry+https://github.com/rust-lang/crates.io-index#glue@0.1.0", "deps": [

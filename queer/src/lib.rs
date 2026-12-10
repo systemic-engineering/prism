@@ -1,5 +1,11 @@
-//! prism-nif: echo inside the BEAM, with prism's boundary around it
-//! (docs/spec/nif.md).
+//! queer: echo inside the BEAM, with prism's boundary around it
+//! (docs/spec/queer.md).
+//!
+//! The BEAM's norm is "let it crash": a crash disappears into a restart
+//! count. queer makes that norm strange. A crash comes back as a value,
+//! `{pain, Call, Detail}`, held, never silently retried. It is the one
+//! crate that holds the `unsafe` the floor forbids (rustler's glue), and it
+//! never links prismqueer, the lab (LAPACK): checks.queer-independent.
 //!
 //! Bytes in, a verdict term out, in terni's arms: `{true, …}`, `{maybe, …}`,
 //! `{false, …}`. A panic anywhere under an entry (in echo, or in the store
@@ -12,11 +18,11 @@
 //! The entries and the mapping are plain Rust over [`Term`], an owned term
 //! tree, so the boundary is tested without the BEAM (tests/main.rs); the
 //! glue (`nif`) only encodes a [`Term`] and runs inside the BEAM
-//! (checks.nif-smoke).
+//! (checks.queer-smoke).
 #![deny(unsafe_code)]
 
 #[cfg(panic = "abort")]
-compile_error!("prism-nif needs panic = \"unwind\": a crash comes back as a value only if it unwinds to the boundary");
+compile_error!("queer needs panic = \"unwind\": a crash comes back as a value only if it unwinds to the boundary");
 
 pub mod pain;
 pub mod store;
@@ -99,7 +105,7 @@ fn bin(b: &[u8]) -> Term {
     Term::Bin(b.to_vec())
 }
 
-/// echo's certificate verdict as a term (docs/spec/nif.md §4): the verdict
+/// echo's certificate verdict as a term (docs/spec/queer.md §4): the verdict
 /// line's words, in terni's arm. A refutation is a value (`true`); a check
 /// that can't decide is `maybe`; an input that doesn't read is `false`.
 pub fn certificate_term(verdict: &Verdict) -> Term {
@@ -146,7 +152,7 @@ pub fn certificate_term(verdict: &Verdict) -> Term {
     }
 }
 
-/// echo's receipt verdict as a term (docs/spec/nif.md §4), in the receipt
+/// echo's receipt verdict as a term (docs/spec/queer.md §4), in the receipt
 /// vectors' words (`expect`: `where`, `expected`, `found`, `reason`).
 pub fn receipt_term(verdict: &receipt::Verdict) -> Term {
     use Term::{Atom, Int};
