@@ -12,15 +12,16 @@
 //!   can carry input.
 //!
 //! The hook is process-wide and set once ([`Once`]); it chains to the hook
-//! that was there. It captures only on a thread that is inside a boundary
-//! (a thread-local flag), into a thread-local, and prints nothing there;
-//! everywhere else the previous hook runs as before. The BEAM's dirty
-//! schedulers are threads, so concurrent entries don't see each other's
-//! capture.
+//! that was there. It captures only for a thread that is inside a boundary
+//! (its slot, keyed by [`ThreadId`]), and prints nothing there; everywhere
+//! else the previous hook runs as before. The BEAM's dirty schedulers are
+//! threads, so concurrent entries don't see each other's capture. (Slots in
+//! one `Mutex`, not `thread_local!`: that macro expands std's own source
+//! into this crate's coverage, which the ledger can't name.)
 
-use std::cell::{Cell, RefCell};
 use std::panic::{self, AssertUnwindSafe};
-use std::sync::Once;
+use std::sync::{Mutex, MutexGuard, Once, PoisonError};
+use std::thread::{self, ThreadId};
 
 use echo::address::{self, Tau};
 
@@ -29,24 +30,32 @@ use crate::Term;
 /// A panic's location: file, line, column.
 type Location = (String, u32, u32);
 
-thread_local! {
-    static INSIDE: Cell<bool> = const { Cell::new(false) };
-    static CAUGHT: RefCell<Option<Location>> = const { RefCell::new(None) };
-}
+/// One slot per thread inside a boundary, with what the hook caught there.
+static SLOTS: Mutex<Vec<(ThreadId, Option<Location>)>> = Mutex::new(Vec::new());
 
 static HOOK: Once = Once::new();
+
+/// The slots; a poisoned lock is still the slots (nothing panics under it).
+fn slots() -> MutexGuard<'static, Vec<(ThreadId, Option<Location>)>> {
+    SLOTS.lock().unwrap_or_else(PoisonError::into_inner)
+}
 
 fn install() {
     HOOK.call_once(|| {
         let previous = panic::take_hook();
         panic::set_hook(Box::new(move |info| {
-            if INSIDE.with(Cell::get) {
-                let at = info
-                    .location()
-                    .map(|l| (l.file().to_string(), l.line(), l.column()));
-                CAUGHT.with(|c| *c.borrow_mut() = at);
-            } else {
-                previous(info);
+            let me = thread::current().id();
+            let mut s = slots();
+            match s.iter_mut().find(|(t, _)| *t == me) {
+                Some((_, caught)) => {
+                    *caught = info
+                        .location()
+                        .map(|l| (l.file().to_string(), l.line(), l.column()));
+                }
+                None => {
+                    drop(s);
+                    previous(info);
+                }
             }
         }));
     });
@@ -56,15 +65,21 @@ fn install() {
 /// the pain term for this call. The payload is dropped unread.
 pub fn guard(entry: &'static str, inputs: &[&[u8]], body: impl FnOnce() -> Term) -> Term {
     install();
-    let outer = INSIDE.with(|i| i.replace(true));
-    CAUGHT.with(|c| c.borrow_mut().take());
+    let me = thread::current().id();
+    slots().push((me, None));
     let result = panic::catch_unwind(AssertUnwindSafe(body));
-    INSIDE.with(|i| i.set(outer));
+    let at = {
+        let mut s = slots();
+        let i = s
+            .iter()
+            .rposition(|(t, _)| *t == me)
+            .expect("this call's slot");
+        s.remove(i).1
+    };
     match result {
         Ok(t) => t,
         Err(payload) => {
             drop(payload);
-            let at = CAUGHT.with(|c| c.borrow_mut().take());
             pain(entry, inputs, at)
         }
     }
@@ -81,6 +96,7 @@ fn pain(entry: &'static str, inputs: &[&[u8]], at: Option<Location>) -> Term {
             Term::Int(line.into()),
             Term::Int(column.into()),
         ]),
+        // coverage: skip(environment: only when another library replaces the process's panic hook after ours; a test that did would take the capture from every concurrent test's boundary)
         None => Term::Atom("unlocated"),
     };
     let heard = Term::List(heard.iter().map(|a| Term::Bin(a.to_vec())).collect());
