@@ -365,19 +365,7 @@ impl<'a> Cursor<'a> {
 
 /// One line, and its key's rank in S-f's order.
 fn line(text: &str, n: usize) -> Result<(usize, Line), Hole> {
-    let mut c = Cursor {
-        line: text,
-        at: 0,
-        n,
-    };
-    let rank = c.word(&KEYS, Unfit::Key)?;
-    let pad = c.rest().bytes().take_while(|b| *b == b' ').count();
-    let need = PAD - c.at;
-    if pad != need {
-        c.at += pad.min(need);
-        return Err(c.hole(Unfit::Padding));
-    }
-    c.at = PAD;
+    let (rank, mut c) = key(text, n, &KEYS)?;
     let l = match rank {
         0 => Line::Cut(c.hex()?),
         1 => Line::Question(c.hex()?),
@@ -399,21 +387,43 @@ fn follows(last: Option<usize>, r: usize) -> bool {
     repeat || (from <= r && (from..r).all(|k| k == 2 || k == 3))
 }
 
+/// The text S-f's lines are in: UTF-8, not empty, no control character but
+/// LF, the last line ended; its lines' body, without the last LF.
+fn body(bytes: &[u8]) -> Result<&str, Hole> {
+    let text = core::str::from_utf8(bytes).map_err(|e| at(bytes, e.valid_up_to(), Unfit::Utf8))?;
+    if text.is_empty() {
+        return Err(at(bytes, 0, Unfit::Empty));
+    }
+    let control = |c: char| c != '\n' && (c.is_control() || c == '\u{2028}' || c == '\u{2029}');
+    if let Some((i, _)) = text.char_indices().find(|(_, c)| control(*c)) {
+        return Err(at(bytes, i, Unfit::Control));
+    }
+    text.strip_suffix('\n')
+        .ok_or_else(|| at(bytes, bytes.len(), Unfit::Unended))
+}
+
+/// A line's key from `table`, padded to [`PAD`] columns; the cursor after it.
+fn key<'a>(text: &'a str, n: usize, table: &[(&str, usize)]) -> Result<(usize, Cursor<'a>), Hole> {
+    let mut c = Cursor {
+        line: text,
+        at: 0,
+        n,
+    };
+    let rank = c.word(table, Unfit::Key)?;
+    let pad = c.rest().bytes().take_while(|b| *b == b' ').count();
+    let need = PAD - c.at;
+    if pad != need {
+        c.at += pad.min(need);
+        return Err(c.hole(Unfit::Padding));
+    }
+    c.at = PAD;
+    Ok((rank, c))
+}
+
 impl Receipt {
     /// Read a receipt: canonical, or a located hole (W4).
     pub fn read(bytes: &[u8]) -> Result<Receipt, Hole> {
-        let text =
-            core::str::from_utf8(bytes).map_err(|e| at(bytes, e.valid_up_to(), Unfit::Utf8))?;
-        if text.is_empty() {
-            return Err(at(bytes, 0, Unfit::Empty));
-        }
-        let control = |c: char| c != '\n' && (c.is_control() || c == '\u{2028}' || c == '\u{2029}');
-        if let Some((i, _)) = text.char_indices().find(|(_, c)| control(*c)) {
-            return Err(at(bytes, i, Unfit::Control));
-        }
-        let body = text
-            .strip_suffix('\n')
-            .ok_or_else(|| at(bytes, bytes.len(), Unfit::Unended))?;
+        let body = body(bytes)?;
         let mut lines = Vec::new();
         let mut last = None;
         for (i, t) in body.split('\n').enumerate() {
@@ -472,10 +482,51 @@ pub struct Call {
     pub paths: Vec<String>,
 }
 
+/// A call's keys, in order: `q` once, `cut` once, then `path` any number of
+/// times.
+const CALL_KEYS: [(&str, usize); 3] = [("q", 0), ("cut", 1), ("path", 2)];
+
 impl Call {
-    /// Read a call's text: canonical, or a located hole.
+    /// Read a call's text: canonical, or a located hole. The grammar is
+    /// S-f's (keys padded to 12 columns, paths quoted and escaped, lowercase
+    /// hex, every line ended by LF): `q`, then `cut`, then one `path` per
+    /// selected path, in selection order. A selection the wall refuses (G0)
+    /// still reads: the wall refuses it, not the reader. The NIF takes the
+    /// call this way (docs/spec/nif.md).
     pub fn read(bytes: &[u8]) -> Result<Call, Hole> {
-        Err(at(bytes, 0, Unfit::Empty))
+        let mut q = String::new();
+        let mut cut = [0u8; 32];
+        let mut paths = Vec::new();
+        let mut n = 0;
+        for (i, t) in body(bytes)?.split('\n').enumerate() {
+            let (rank, mut c) = key(t, i + 1, &CALL_KEYS)?;
+            if rank != i.min(2) {
+                return Err(Hole {
+                    at: Position {
+                        line: i + 1,
+                        column: 1,
+                    },
+                    what: Unfit::Order,
+                });
+            }
+            match rank {
+                0 => q = c.quoted()?,
+                1 => cut = c.hex()?,
+                _ => paths.push(c.quoted()?),
+            }
+            c.end()?;
+            n = i + 1;
+        }
+        if n < 2 {
+            return Err(Hole {
+                at: Position {
+                    line: n + 1,
+                    column: 1,
+                },
+                what: Unfit::Short,
+            });
+        }
+        Ok(Call { q, cut, paths })
     }
 }
 

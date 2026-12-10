@@ -1290,7 +1290,10 @@ fn a_call_that_doesnt_read_is_located() {
             format!("{q}cut         {CUT} \n"),
             hole(2, 77, Unfit::Expected("end of line")),
         ),
-        (format!("{q}\r{cut}"), hole(1, 47, Unfit::Control)),
+        (
+            format!("{}\r\n{cut}", q.trim_end()),
+            hole(1, 47, Unfit::Control),
+        ),
     ] {
         assert_eq!(read(&text), Err(h), "{text:?}");
     }
