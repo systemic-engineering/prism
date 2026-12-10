@@ -14,7 +14,7 @@ An Erlang NIF library (rustler) in which prism wraps echo. Bytes go in; a verdic
 - Dependencies: **echo** and **rustler `=0.39.0`** (the newest on crates.io on 2026-12-10; default NIF version 2.15, OTP 22 and later). Not chorus: no entry needs it. Never prismqueer, never a mirror crate. `checks.queer-independent` runs echo-independent's guard (`nix/independent.sh`, every dependency kind at every depth) over queer's closure: no prismqueer, no `mirror`/`mirror-*`/`mirror_*`, nothing named LAPACK, BLAS or Fortran, no package whose `links` names one. It accepts `nix/fixtures/queer-clean.json` and refuses `queer-direct`, `-transitive`, `-links` and `-mirror`.
 - echo is unchanged in kind: `no_std`, `#![forbid(unsafe_code)]`, no floats; `checks.echo-portable` and `checks.echo-independent` are untouched. queer is `#![deny(unsafe_code)]` except the glue module (`queer/src/nif.rs`), where rustler's macros expand to the NIF ABI's `unsafe extern "C"` functions.
 - `panic = "unwind"` is the workspace's default and the only one queer builds under: `#[cfg(panic = "abort")] compile_error!` (a per-package `panic` profile key doesn't exist in cargo).
-- `queer/build.rs`: on Linux rustler names `enif_*` directly and only the BEAM defines them; the test binary links the glue but never calls it, so it links with them unresolved (`-Wl,--unresolved-symbols=ignore-in-object-files`, tests only). On macOS rustler resolves the API with dlsym at load and nothing is needed. The library has no unit tests and no doctests for the same reason. **Not yet measured on Linux** (no Linux builder here); CI's `nix flake check` on ubuntu is the first run.
+- **The `beam` feature.** rustler (optional) and the glue (`queer/src/nif.rs`) compile only under `beam`, off by default; nothing in the workspace turns it on, so `cargo test --workspace --features lapack,fate` (CI's command) builds the boundary alone. Only the BEAM defines the NIF API: on Linux rustler names `enif_*` directly, and nix's bind-now hardening fails any executable holding such a reference at load (CI run 48603298053: `undefined symbol: enif_make_list_from_array`). `the_test_binary_links_no_nif_api` reads its own executable and finds no `enif_`. checks.queer-smoke builds the cdylib with `beam`.
 
 ## 3. The entries
 
@@ -77,7 +77,7 @@ What stays outside the boundary: argument decoding (a non-binary argument is rus
 
 ## 6. The glue
 
-`queer/src/nif.rs` encodes a `queer::Term` (atom, integer, binary, tuple, list) and nothing else. It runs only inside the BEAM: in `checks.coverage-queer` it is one named skip (environment), with `checks.queer-smoke` as its second route.
+`queer/src/nif.rs` encodes a `queer::Term` (atom, integer, binary, tuple, list) and nothing else. It compiles only under `beam` and runs only inside the BEAM: `checks.coverage-queer` doesn't build it (a skip over it would be stale, no lines under it), and `checks.queer-smoke` is its route.
 
 ## 7. Open and settled
 
@@ -95,5 +95,5 @@ An open mark with no settlement means the VM died under the call (an abort, a NI
 
 1. **The call's form.** `check_receipt` takes the call as S-f-grammar text (`Call::read`). Alex or Mara may prefer the call derived from the receipt plus `q` alone, or a structured term; the text keeps one canonical form, as the receipt does.
 2. **`heard` in the certificate term.** Left out (§4). If the BEAM side wants the term to carry echo's whole printing, it can be added as a third element.
-3. **Linux.** `queer/build.rs`'s link argument is unmeasured until CI runs.
+3. **Clippy over the glue.** The gate's clippy runs the workspace's features, which never include `beam`; the glue is linted only by hand (`cargo clippy -p queer --features beam`) and compiled by checks.queer-smoke.
 4. **The marks' storage** (§7) is mirror's to build.

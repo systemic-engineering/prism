@@ -442,8 +442,8 @@
               "prism-mcp"
             ];
             coverage-mcp = coverageLedger ./mcp "mcp/src" [ "prism-mcp" ];
-            # The glue (queer/src/nif.rs) runs only inside the BEAM: a named
-            # skip (environment), with checks.queer-smoke as its second route.
+            # The glue (queer/src/nif.rs) is behind the `beam` feature, which
+            # this run doesn't build: checks.queer-smoke is its route.
             coverage-queer = coverageLedger ./queer "queer/src" [ "queer" ];
             coverage-projections = coverageLedger ./projections "projections/src" [
               "prismqueer-projections"
@@ -607,7 +607,7 @@
                   nativeBuildInputs = release.nativeBuildInputs ++ [ pkgs.erlang ];
                   doInstallCargoArtifacts = false;
                   buildPhaseCargoCommand = ''
-                    cargo build --locked --release -p queer --features queer/pain-probe
+                    cargo build --locked --release -p queer --features queer/beam,queer/pain-probe
                     mkdir -p beam
                     for lib in target/release/libqueer.so target/release/libqueer.dylib; do
                       [ -f "$lib" ] && cp "$lib" beam/queer.so

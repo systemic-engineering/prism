@@ -27,6 +27,7 @@ compile_error!("queer needs panic = \"unwind\": a crash comes back as a value on
 pub mod pain;
 pub mod store;
 
+#[cfg(feature = "beam")]
 #[allow(unsafe_code)] // rustler's macros expand to the NIF ABI's unsafe extern fns
 mod nif;
 

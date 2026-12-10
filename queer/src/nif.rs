@@ -1,6 +1,8 @@
-//! The glue: the BEAM's side of each entry (docs/spec/queer.md §6). It runs
-//! only inside the BEAM, so no test here reaches it; checks.queer-smoke loads
-//! the built library in `erl` and calls every entry.
+//! The glue: the BEAM's side of each entry (docs/spec/queer.md §6), compiled
+//! only under the `beam` feature. It runs only inside the BEAM, so no test
+//! here links it; checks.queer-smoke loads the built library in `erl` and
+//! calls every entry. checks.coverage-queer doesn't build it (no `beam`), so
+//! it has no lines there and no skip.
 //!
 //! Each entry comes in two arities: the bare one answers the [`Term`]; the
 //! one with a trailing `Open` token answers `{settled, Open, Term}`, the
@@ -9,7 +11,6 @@
 //! ([`crate::pain::guard`], in the entry functions it calls); a pain is a
 //! settled answer too.
 
-// coverage: skip-start(environment: the NIF glue runs only inside the BEAM, which loads the cdylib; checks.queer-smoke calls every entry there, the second route)
 use rustler::types::tuple::make_tuple;
 use rustler::{Atom, Binary, Encoder, Env, NewBinary};
 
@@ -94,4 +95,3 @@ fn check_receipt_open<'a>(
 }
 
 rustler::init!("queer");
-// coverage: skip-end

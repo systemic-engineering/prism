@@ -7,9 +7,7 @@ description = "echo inside the BEAM: an Erlang NIF in which prism wraps echo, by
 repository = "https://github.com/systemic-engineering/prism"
 publish = false
 
-# One integration-test binary (tests/main.rs), as echo and chorus do. The
-# library has no unit tests and no doctests: every executable that links it
-# links the NIF glue, and only the BEAM defines the NIF API (build.rs).
+# One integration-test binary (tests/main.rs), as echo and chorus do.
 autotests = false
 
 [lib]
@@ -17,7 +15,6 @@ name = "queer"
 # cdylib: the NIF the BEAM loads; rlib: the boundary, for tests/main.rs.
 crate-type = ["cdylib", "rlib"]
 test = false
-doctest = false
 
 [[test]]
 name = "main"
@@ -29,6 +26,11 @@ path = "tests/main.rs"
 # build it; a release that ships never does.
 [features]
 pain-probe = []
+# The BEAM's side: rustler and the glue (src/nif.rs). Off by default, and
+# nothing in the workspace turns it on: only the BEAM defines the NIF API,
+# so an executable that links an `enif_*` reference fails at load on Linux
+# (CI run 48603298053). checks.queer-smoke builds the cdylib with it.
+beam = ["dep:rustler"]
 
 # echo, and rustler for the glue (docs/spec/queer.md §2). Never prismqueer
 # (no LAPACK in the VM), never a mirror crate: checks.queer-independent holds
@@ -36,4 +38,4 @@ pain-probe = []
 # on 2026-12-10, with its default NIF version (2.15: OTP 22 and later).
 [dependencies]
 echo = { path = "../echo" }
-rustler = "=0.39.0"
+rustler = { version = "=0.39.0", optional = true }
