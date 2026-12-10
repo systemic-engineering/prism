@@ -95,5 +95,5 @@ An open mark with no settlement means the VM died under the call (an abort, a NI
 
 1. **The call's form.** `check_receipt` takes the call as S-f-grammar text (`Call::read`). Alex or Mara may prefer the call derived from the receipt plus `q` alone, or a structured term; the text keeps one canonical form, as the receipt does.
 2. **`heard` in the certificate term.** Left out (§4). If the BEAM side wants the term to carry echo's whole printing, it can be added as a third element.
-3. **Clippy over the glue.** The gate's clippy runs the workspace's features, which never include `beam`; the glue is linted only by hand (`cargo clippy -p queer --features beam`) and compiled by checks.queer-smoke.
+3. **Clippy over the glue** (decided: gate it). The gate's clippy runs the workspace's features, which never include `beam`, so checks.queer-smoke runs `cargo clippy -p queer --features beam` and `--features beam,pain-probe` (`--deny warnings`, the library) before it builds.
 4. **The marks' storage** (§7) is mirror's to build.

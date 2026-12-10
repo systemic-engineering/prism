@@ -607,6 +607,11 @@
                   nativeBuildInputs = release.nativeBuildInputs ++ [ pkgs.erlang ];
                   doInstallCargoArtifacts = false;
                   buildPhaseCargoCommand = ''
+                    # The glue is linted here: the gate's clippy runs the
+                    # workspace's features, which never turn on `beam`. The
+                    # library only (the tests aren't in this source).
+                    cargo clippy --locked --release -p queer --features queer/beam -- --deny warnings
+                    cargo clippy --locked --release -p queer --features queer/beam,queer/pain-probe -- --deny warnings
                     cargo build --locked --release -p queer --features queer/beam,queer/pain-probe
                     mkdir -p beam
                     for lib in target/release/libqueer.so target/release/libqueer.dylib; do
