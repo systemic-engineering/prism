@@ -40,8 +40,7 @@ const SIG_CLASSIC: &str = include_str!("../../docs/spec/seal-vectors/seal-msg.cl
 // The half-key vectors (A1.1): a composite key, and a plain ed25519 key
 // whose seed is that composite's Ed25519 half.
 const HALFKEY_PUB: &str = include_str!("../../docs/spec/seal-vectors/halfkey.pub");
-const HALFKEY_ED25519_PUB: &str =
-    include_str!("../../docs/spec/seal-vectors/halfkey-ed25519.pub");
+const HALFKEY_ED25519_PUB: &str = include_str!("../../docs/spec/seal-vectors/halfkey-ed25519.pub");
 const SIG_HALFKEY: &str = include_str!("../../docs/spec/seal-vectors/seal-msg.halfkey.sig");
 const SIG_HALFKEY_ED25519: &str =
     include_str!("../../docs/spec/seal-vectors/seal-msg.halfkey-ed25519.sig");
@@ -476,7 +475,10 @@ fn the_half_key_downgrade_is_refused() {
         panic!("halfkey-ed25519.pub is plain")
     };
     assert_eq!(&seal.blob()[seal.blob().len() - 32..], half_key.as_bytes());
-    assert_eq!(Blob::parse(&dearmor(SIG_HALFKEY_ED25519)).publickey, half.blob());
+    assert_eq!(
+        Blob::parse(&dearmor(SIG_HALFKEY_ED25519)).publickey,
+        half.blob()
+    );
     assert_eq!(
         verify_signer(SIG_HALFKEY_ED25519, NS, MSG, &half),
         Ok(Ruler::Ed25519)
@@ -545,10 +547,7 @@ fn a_signature_type_other_than_the_key_type_is_refused() {
         );
     }
     // A whole signature by the other type of key is another key.
-    assert_eq!(
-        verify_signer(SIG, NS, MSG, &classic),
-        Err(SshsigError::Key)
-    );
+    assert_eq!(verify_signer(SIG, NS, MSG, &classic), Err(SshsigError::Key));
     assert_eq!(
         verify_signer(SIG_CLASSIC, NS, MSG, &composite),
         Err(SshsigError::Key)
@@ -661,6 +660,54 @@ fn the_plain_path_refuses_what_the_composite_path_refuses() {
     );
 }
 
+/// ℓ, the order of Ed25519's prime subgroup (RFC 8032 §5.1), little-endian.
+const ELL: [u8; 32] = [
+    0xed, 0xd3, 0xf5, 0x5c, 0x1a, 0x63, 0x12, 0x58, 0xd6, 0x9c, 0xf7, 0xa2, 0xde, 0xf9, 0xde, 0x14,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x10,
+];
+
+/// a + b, little-endian, 32 bytes (no carry out: s < ℓ < 2^253).
+fn add_le(a: &[u8], b: &[u8; 32]) -> [u8; 32] {
+    let mut out = [0u8; 32];
+    let mut carry = 0u16;
+    for i in 0..32 {
+        let v = a[i] as u16 + b[i] as u16 + carry;
+        out[i] = v as u8;
+        carry = v >> 8;
+    }
+    assert_eq!(carry, 0);
+    out
+}
+
+/// A1.1 red 6, a guard that held on arrival (A3: no faked red;
+/// `verify_strict` refuses it, as does ed25519-dalek's `Signature`
+/// reading). A plain signature with S replaced by S + ℓ, the same scalar
+/// mod ℓ but not canonical (RFC 8032 §5.1.7 requires S < ℓ), is refused.
+/// Kills: the plain path reducing S mod ℓ before `verify_strict`.
+#[test]
+fn a_non_canonical_s_is_refused() {
+    let classic = signer(CLASSIC_PUB);
+    let (_, sig) = signature_field(&Blob::parse(&dearmor(SIG_CLASSIC)).signature);
+    let mut malleable = sig[..32].to_vec();
+    malleable.extend_from_slice(&add_le(&sig[32..], &ELL));
+    assert_ne!(malleable, sig);
+    let mut b = Blob::parse(&dearmor(SIG_CLASSIC));
+    b.signature = typed("ssh-ed25519", &malleable);
+    assert_eq!(
+        verify_signer(&b.armored(), NS, MSG, &classic),
+        Err(SshsigError::Signature {
+            ed25519: false,
+            mldsa44: false
+        })
+    );
+    // Twin: the canonical S, through the same rewrite, verifies.
+    b.signature = typed("ssh-ed25519", &sig);
+    assert_eq!(
+        verify_signer(&b.armored(), NS, MSG, &classic),
+        Ok(Ruler::Ed25519)
+    );
+}
+
 #[test]
 fn a_signer_key_parses_either_type_as_ssh_keygen_writes_it() {
     for line in [CLASSIC_PUB, HALFKEY_ED25519_PUB, SEAL_PUB, HALFKEY_PUB] {
@@ -720,6 +767,52 @@ fn a_signer_key_parses_either_type_as_ssh_keygen_writes_it() {
             "{bad:.40}"
         );
     }
+}
+
+#[test]
+fn a_malformed_blob_under_a_plain_key_rejects() {
+    let classic = signer(CLASSIC_PUB);
+    let mut b = Blob::parse(&dearmor(SIG_CLASSIC));
+    b.version = 2;
+    assert_eq!(
+        verify_signer(&b.armored(), NS, MSG, &classic),
+        Err(SshsigError::Version)
+    );
+    let mut bytes = Blob::parse(&dearmor(SIG_CLASSIC)).encode();
+    bytes[0] = b's';
+    assert_eq!(
+        verify_signer(&armor(&bytes), NS, MSG, &classic),
+        Err(SshsigError::Format)
+    );
+    let bytes = Blob::parse(&dearmor(SIG_CLASSIC)).encode();
+    for cut in [3, 8, 20, bytes.len() - 1] {
+        assert_eq!(
+            verify_signer(&armor(&bytes[..cut]), NS, MSG, &classic),
+            Err(SshsigError::Format),
+            "cut at {cut}"
+        );
+    }
+    let mut longer = bytes.clone();
+    longer.push(0);
+    assert_eq!(
+        verify_signer(&armor(&longer), NS, MSG, &classic),
+        Err(SshsigError::Format)
+    );
+    let mut b = Blob::parse(&dearmor(SIG_CLASSIC));
+    b.signature.push(0);
+    assert_eq!(
+        verify_signer(&b.armored(), NS, MSG, &classic),
+        Err(SshsigError::Format)
+    );
+    assert_eq!(
+        verify_signer("", NS, MSG, &classic),
+        Err(SshsigError::Armor)
+    );
+    // Twin: the same bytes, re-armored, verify.
+    assert_eq!(
+        verify_signer(&armor(&bytes), NS, MSG, &classic),
+        Ok(Ruler::Ed25519)
+    );
 }
 
 // ── The blob's other fields ──

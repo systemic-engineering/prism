@@ -249,11 +249,12 @@ impl SignerKey {
             return SealKey::from_openssh(line).map(SignerKey::Composite);
         }
         let blob = decode_base64(base64).ok_or(SshsigError::Format)?;
-        let key = SignerKey::from_blob(&blob)?;
-        if key_type != ED25519_KEY_TYPE {
-            return Err(SshsigError::KeyType);
+        // The text type and the blob's must agree: a composite blob under
+        // a plain name is refused, not read as the blob's type.
+        match SignerKey::from_blob(&blob)? {
+            key @ SignerKey::Ed25519(_) if key_type == ED25519_KEY_TYPE => Ok(key),
+            _ => Err(SshsigError::KeyType),
         }
-        Ok(key)
     }
 
     /// A key from its SSH wire encoding, of either type.
