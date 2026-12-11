@@ -568,6 +568,99 @@ fn a_signature_type_other_than_the_key_type_is_refused() {
     );
 }
 
+/// A1.1 red 5: the plain path refuses a wrong namespace, a wrong key, an
+/// unknown hash algorithm and a flipped signature byte. Kills: the plain
+/// path not comparing the blob's namespace with the expected one (a wrong
+/// namespace reads as `Signature`, and an empty one is not refused before
+/// the signature).
+#[test]
+fn the_plain_path_refuses_what_the_composite_path_refuses() {
+    let classic = signer(CLASSIC_PUB);
+    let plain = || Blob::parse(&dearmor(SIG_CLASSIC));
+    let bad_signature = Err(SshsigError::Signature {
+        ed25519: false,
+        mldsa44: false,
+    });
+
+    // A wrong namespace, expected or in the blob; an empty one.
+    assert_eq!(
+        verify_signer(SIG_CLASSIC, "other-namespace", MSG, &classic),
+        Err(SshsigError::Namespace)
+    );
+    assert_eq!(
+        verify_signer(SIG_CLASSIC, "", MSG, &classic),
+        Err(SshsigError::Namespace)
+    );
+    let mut b = plain();
+    b.namespace = b"other-namespace".to_vec();
+    assert_eq!(
+        verify_signer(&b.armored(), NS, MSG, &classic),
+        Err(SshsigError::Namespace)
+    );
+    // The namespace is signed: relabelling the blob and the expectation
+    // together does not move it.
+    assert_eq!(
+        verify_signer(&b.armored(), "other-namespace", MSG, &classic),
+        bad_signature
+    );
+
+    // A wrong key: another plain key, and the blob's key swapped for it.
+    let half = signer(HALFKEY_ED25519_PUB);
+    assert_eq!(
+        verify_signer(SIG_CLASSIC, NS, MSG, &half),
+        Err(SshsigError::Key)
+    );
+    let mut b = plain();
+    b.publickey = half.blob();
+    assert_eq!(verify_signer(&b.armored(), NS, MSG, &half), bad_signature);
+
+    // An unknown hash algorithm.
+    for hash in [&b"sha384"[..], b"SHA512", b"sha1", b""] {
+        let mut b = plain();
+        b.hash = hash.to_vec();
+        assert_eq!(
+            verify_signer(&b.armored(), NS, MSG, &classic),
+            Err(SshsigError::HashAlgorithm),
+            "{hash:?}"
+        );
+    }
+
+    // A flipped signature byte, in R and in S; a short or long signature.
+    let (_, sig) = signature_field(&plain().signature);
+    for at in [0, 31, 32, 63] {
+        let mut b = plain();
+        b.signature = typed("ssh-ed25519", &flip(&sig, at));
+        assert_eq!(
+            verify_signer(&b.armored(), NS, MSG, &classic),
+            bad_signature,
+            "bit flipped at {at}"
+        );
+    }
+    let mut longer = sig.clone();
+    longer.push(0);
+    for bytes in [&sig[..63], &longer[..]] {
+        let mut b = plain();
+        b.signature = typed("ssh-ed25519", bytes);
+        assert_eq!(
+            verify_signer(&b.armored(), NS, MSG, &classic),
+            Err(SshsigError::Format)
+        );
+    }
+
+    // Twin: the untouched signature verifies, and a reserved value is
+    // ignored as OpenSSH does.
+    assert_eq!(
+        verify_signer(SIG_CLASSIC, NS, MSG, &classic),
+        Ok(Ruler::Ed25519)
+    );
+    let mut b = plain();
+    b.reserved = b"tag".to_vec();
+    assert_eq!(
+        verify_signer(&b.armored(), NS, MSG, &classic),
+        Ok(Ruler::Ed25519)
+    );
+}
+
 // ── The blob's other fields ──
 
 #[test]
