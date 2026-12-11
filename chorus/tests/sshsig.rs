@@ -493,6 +493,81 @@ fn the_half_key_downgrade_is_refused() {
     );
 }
 
+/// The signature field's (type, bytes).
+fn signature_field(field: &[u8]) -> (Vec<u8>, Vec<u8>) {
+    let mut rest = field;
+    let t = read(&mut rest).to_vec();
+    let s = read(&mut rest).to_vec();
+    assert!(rest.is_empty());
+    (t, s)
+}
+
+fn typed(key_type: &str, sig: &[u8]) -> Vec<u8> {
+    let mut out = string(key_type.as_bytes());
+    out.extend_from_slice(&string(sig));
+    out
+}
+
+/// A1.1 red 4, a type mismatch. With the embedded key the allowed one, a
+/// composite-typed signature field under an `Ed25519` key, and a plain-typed
+/// one under a `Composite` key, are refused as `KeyType`. Kills: the plain
+/// path not reading the signature field's type, which verifies a valid
+/// Ed25519 signature relabelled `ssh-mldsa44-ed25519`.
+#[test]
+fn a_signature_type_other_than_the_key_type_is_refused() {
+    let classic = signer(CLASSIC_PUB);
+    let composite = signer(SEAL_PUB);
+    let (plain_type, plain_sig) = signature_field(&Blob::parse(&dearmor(SIG_CLASSIC)).signature);
+    assert_eq!(plain_type, b"ssh-ed25519");
+    let (_, composite_sig) = signature_field(&blob().signature);
+
+    // Under the plain key: the plain signature relabelled composite, and a
+    // whole composite signature field.
+    for field in [typed(KEY_TYPE, &plain_sig), typed(KEY_TYPE, &composite_sig)] {
+        let mut b = Blob::parse(&dearmor(SIG_CLASSIC));
+        b.signature = field;
+        assert_eq!(
+            verify_signer(&b.armored(), NS, MSG, &classic),
+            Err(SshsigError::KeyType)
+        );
+    }
+    // Under the composite key: a plain signature field, and the composite
+    // signature relabelled plain.
+    for field in [
+        Blob::parse(&dearmor(SIG_CLASSIC)).signature,
+        typed("ssh-ed25519", &composite_sig),
+    ] {
+        let mut b = blob();
+        b.signature = field;
+        assert_eq!(
+            verify_signer(&b.armored(), NS, MSG, &composite),
+            Err(SshsigError::KeyType)
+        );
+    }
+    // A whole signature by the other type of key is another key.
+    assert_eq!(
+        verify_signer(SIG, NS, MSG, &classic),
+        Err(SshsigError::Key)
+    );
+    assert_eq!(
+        verify_signer(SIG_CLASSIC, NS, MSG, &composite),
+        Err(SshsigError::Key)
+    );
+    // Twin: each field, back under its own type, verifies.
+    let mut b = Blob::parse(&dearmor(SIG_CLASSIC));
+    b.signature = typed("ssh-ed25519", &plain_sig);
+    assert_eq!(
+        verify_signer(&b.armored(), NS, MSG, &classic),
+        Ok(Ruler::Ed25519)
+    );
+    let mut b = blob();
+    b.signature = typed(KEY_TYPE, &composite_sig);
+    assert_eq!(
+        verify_signer(&b.armored(), NS, MSG, &composite),
+        Ok(Ruler::Composite)
+    );
+}
+
 // ── The blob's other fields ──
 
 #[test]
