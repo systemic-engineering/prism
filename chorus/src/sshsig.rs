@@ -71,6 +71,11 @@ pub enum SshsigError {
     /// A hash algorithm other than `sha512` or `sha256`.
     HashAlgorithm,
     /// Not both halves verified.
+    ///
+    /// From the plain path (`verify_signer` with an `ssh-ed25519` key), a
+    /// failure reads `Signature { ed25519: false, mldsa44: false }`: a plain
+    /// key has no ML-DSA-44 half, so `mldsa44` means nothing there and is
+    /// always `false`. Only `ed25519` speaks for a plain key.
     Signature { ed25519: bool, mldsa44: bool },
 }
 
