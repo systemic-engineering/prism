@@ -18,6 +18,11 @@
 //! `ssh-keygen -Y verify` accepted the composite signature under halfkey,
 //! accepted the plain one under halfkey-ed25519 and refused it under
 //! halfkey. Both private keys were deleted.
+//!
+//! The plain sha256 vector (2026-12-11, OpenSSH 10.6p1):
+//!   ssh-keygen -t ed25519 -f plain -N ''
+//!   ssh-keygen -Y sign -n spectral-seal -O hashalg=sha256 -f plain seal-msg.txt
+//! checked with `ssh-keygen -Y verify`; the private key deleted.
 
 use base64ct::{Base64, Encoding as _};
 use chorus::sshsig::{
@@ -44,6 +49,9 @@ const HALFKEY_ED25519_PUB: &str = include_str!("../../docs/spec/seal-vectors/hal
 const SIG_HALFKEY: &str = include_str!("../../docs/spec/seal-vectors/seal-msg.halfkey.sig");
 const SIG_HALFKEY_ED25519: &str =
     include_str!("../../docs/spec/seal-vectors/seal-msg.halfkey-ed25519.sig");
+const PLAIN_PUB: &str = include_str!("../../docs/spec/seal-vectors/plain.pub");
+const SIG_PLAIN_SHA256: &str =
+    include_str!("../../docs/spec/seal-vectors/seal-msg.plain-sha256.sig");
 
 const NS: &str = "spectral-seal";
 
@@ -677,6 +685,30 @@ fn add_le(a: &[u8], b: &[u8; 32]) -> [u8; 32] {
     }
     assert_eq!(carry, 0);
     out
+}
+
+/// A plain SSHSIG with `-O hashalg=sha256` verifies; the same blob labelled
+/// sha512 does not. Kills: the plain path's sha256 arm refused
+/// (`HashAlgorithm`) or hashed as sha512.
+#[test]
+fn a_plain_sshsig_with_sha256_verifies() {
+    let plain = signer(PLAIN_PUB);
+    assert_eq!(Blob::parse(&dearmor(SIG_PLAIN_SHA256)).hash, b"sha256");
+    assert_eq!(
+        verify_signer(SIG_PLAIN_SHA256, NS, MSG, &plain),
+        Ok(Ruler::Ed25519)
+    );
+    // Twin: relabelled sha512, the digest is another, and the signature
+    // doesn't verify.
+    let mut b = Blob::parse(&dearmor(SIG_PLAIN_SHA256));
+    b.hash = b"sha512".to_vec();
+    assert_eq!(
+        verify_signer(&b.armored(), NS, MSG, &plain),
+        Err(SshsigError::Signature {
+            ed25519: false,
+            mldsa44: false
+        })
+    );
 }
 
 /// A1.1 red 6, a guard that held on arrival (A3: no faked red;

@@ -247,6 +247,7 @@ ssh-keygen -Y verify -f allowed_signers -I <identity> -n spectral-seal \
 | `halfkey-ed25519.pub` | a plain `ssh-ed25519` key written from the second 32 bytes of halfkey's private field (mldsaSeed ‖ ed25519Seed): halfkey's Ed25519 half |
 | `seal-msg.halfkey.sig` | `ssh-keygen -Y sign -n spectral-seal -f halfkey` |
 | `seal-msg.halfkey-ed25519.sig` | `ssh-keygen -Y sign -n spectral-seal -f halfkey-ed25519` (A1.1's half-key vector: `ssh-keygen -Y verify` accepts it under halfkey-ed25519, refuses it under halfkey) |
+| `plain.pub`, `seal-msg.plain-sha256.sig` | `ssh-keygen -t ed25519 -N ''`; `ssh-keygen -Y sign -n spectral-seal -O hashalg=sha256 -f plain` (2026-12-11: the plain path's sha256 arm, from coverage-chorus's first run) |
 
 ## Assumptions, all of them
 
