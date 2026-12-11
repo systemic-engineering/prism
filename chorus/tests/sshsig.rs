@@ -661,6 +661,67 @@ fn the_plain_path_refuses_what_the_composite_path_refuses() {
     );
 }
 
+#[test]
+fn a_signer_key_parses_either_type_as_ssh_keygen_writes_it() {
+    for line in [CLASSIC_PUB, HALFKEY_ED25519_PUB, SEAL_PUB, HALFKEY_PUB] {
+        let key = signer(line);
+        assert_eq!(key.blob(), pub_blob(line));
+        let fields: Vec<&str> = line.trim_end().splitn(3, ' ').collect();
+        let bare = format!("{} {}", fields[0], fields[1]);
+        assert_eq!(signer(&bare).blob(), key.blob());
+    }
+    // The text type and the blob's must agree, either way round.
+    let classic = pub_blob(CLASSIC_PUB);
+    let b64 = |b: &[u8]| Base64::encode_string(b);
+    let lie = format!("{KEY_TYPE} {}", b64(&classic));
+    let other_lie = format!("ssh-ed25519 {}", b64(&pub_blob(SEAL_PUB)));
+    let unknown = format!("ssh-rsa {}", b64(&classic));
+    for bad in [lie, other_lie, unknown] {
+        assert_eq!(
+            SignerKey::from_openssh(&bad).err(),
+            Some(SshsigError::KeyType),
+            "{bad:.40}"
+        );
+    }
+    // An unknown blob type, read as such.
+    let rsa = typed("ssh-rsa", &[1, 2, 3]);
+    assert_eq!(
+        SignerKey::from_openssh(&format!("ssh-ed25519 {}", b64(&rsa))).err(),
+        Some(SshsigError::KeyType)
+    );
+    // A short, long or trailing-byte key, a point not on the curve, bad
+    // base64, nothing.
+    let pk = &classic[classic.len() - 32..];
+    let mut trailing = classic.clone();
+    trailing.push(0);
+    let mut not_a_point = [0u8; 32];
+    not_a_point[0] = 2; // y = 2: (y² − 1)/(d·y² + 1) is not a square
+    for blob in [
+        typed("ssh-ed25519", &pk[..31]),
+        typed("ssh-ed25519", &[pk, &[0]].concat()),
+        trailing,
+        typed("ssh-ed25519", &not_a_point),
+        classic[..10].to_vec(),
+    ] {
+        assert_eq!(
+            SignerKey::from_openssh(&format!("ssh-ed25519 {}", b64(&blob))).err(),
+            Some(SshsigError::Format)
+        );
+    }
+    let fields: Vec<&str> = CLASSIC_PUB.splitn(3, ' ').collect();
+    for bad in [
+        format!("ssh-ed25519 !{}", &fields[1][1..]),
+        "ssh-ed25519".to_string(),
+        String::new(),
+    ] {
+        assert_eq!(
+            SignerKey::from_openssh(&bad).err(),
+            Some(SshsigError::Format),
+            "{bad:.40}"
+        );
+    }
+}
+
 // ── The blob's other fields ──
 
 #[test]
