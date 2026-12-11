@@ -331,7 +331,9 @@ pub fn verify_signer(
         _ => return Err(SshsigError::HashAlgorithm),
     };
     let mut s = Reader(signature);
-    let _signature_type = s.string()?;
+    if s.string()? != ED25519_KEY_TYPE.as_bytes() {
+        return Err(SshsigError::KeyType);
+    }
     let sig = s.string()?;
     s.end()?;
     let sig: &[u8; 64] = sig.try_into().map_err(|_| SshsigError::Format)?;
