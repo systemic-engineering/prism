@@ -210,6 +210,64 @@ pub fn verify(
     }
 }
 
+/// The plain key and signature algorithm name (RFC 8709).
+pub const ED25519_KEY_TYPE: &str = "ssh-ed25519";
+
+/// Which ruler verified a signer's SSHSIG (mirror audit A1, Alex: "Both,
+/// composite preferred"). A composite verify is the stronger reading; a
+/// plain one is a weaker ruler, which can stop an act and never release
+/// one. That reading is the caller's; this only names the ruler.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Ruler {
+    /// `ssh-mldsa44-ed25519`: both halves verified, as [`verify`].
+    Composite,
+    /// Plain `ssh-ed25519`, checked with `verify_strict`.
+    Ed25519,
+}
+
+/// A signer's key: a composite one, or a plain `ssh-ed25519` one. It sits
+/// beside [`SealKey`], never inside it: a seal stays composite.
+#[derive(Debug, Clone)]
+pub enum SignerKey {
+    /// `ssh-mldsa44-ed25519`.
+    Composite(SealKey),
+    /// `ssh-ed25519`.
+    Ed25519(ed25519_dalek::VerifyingKey),
+}
+
+impl SignerKey {
+    /// A key as `ssh-keygen` writes it, of either type:
+    /// `ssh-mldsa44-ed25519 <base64> [comment]` or
+    /// `ssh-ed25519 <base64> [comment]`.
+    pub fn from_openssh(_line: &str) -> Result<SignerKey, SshsigError> {
+        Err(SshsigError::KeyType)
+    }
+
+    /// The SSH wire encoding of the key.
+    pub fn blob(&self) -> Vec<u8> {
+        match self {
+            SignerKey::Composite(seal) => seal.blob().to_vec(),
+            SignerKey::Ed25519(key) => {
+                let mut blob = Vec::new();
+                put_string(&mut blob, ED25519_KEY_TYPE.as_bytes());
+                put_string(&mut blob, key.as_bytes());
+                blob
+            }
+        }
+    }
+}
+
+/// Verify an armored SSHSIG over `message` in `namespace`, made by
+/// `allowed`, and name the ruler that verified it.
+pub fn verify_signer(
+    _armored: &str,
+    _namespace: &str,
+    _message: &[u8],
+    _allowed: &SignerKey,
+) -> Result<Ruler, SshsigError> {
+    Err(SshsigError::KeyType)
+}
+
 const BEGIN: &str = "-----BEGIN SSH SIGNATURE-----\n";
 const END: &str = "\n-----END SSH SIGNATURE-----";
 

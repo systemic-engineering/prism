@@ -10,8 +10,8 @@
 
 use base64ct::{Base64, Encoding as _};
 use chorus::sshsig::{
-    verify, SealKey, SshsigError, COMPOSITE_LABEL, COMPOSITE_PREFIX, KEY_TYPE, MLDSA44_PUBLIC_KEY,
-    MLDSA44_SIGNATURE, PUBLIC_KEY, SIGNATURE,
+    verify, verify_signer, Ruler, SealKey, SignerKey, SshsigError, COMPOSITE_LABEL,
+    COMPOSITE_PREFIX, KEY_TYPE, MLDSA44_PUBLIC_KEY, MLDSA44_SIGNATURE, PUBLIC_KEY, SIGNATURE,
 };
 use sha2::{Digest, Sha512};
 
@@ -31,6 +31,15 @@ const NS: &str = "spectral-seal";
 
 fn seal() -> SealKey {
     SealKey::from_openssh(SEAL_PUB).expect("ssh-keygen's .pub parses")
+}
+
+fn signer(line: &str) -> SignerKey {
+    SignerKey::from_openssh(line).expect("ssh-keygen's .pub parses as a signer")
+}
+
+/// The base64 field of a `.pub` line, decoded.
+fn pub_blob(line: &str) -> Vec<u8> {
+    Base64::decode_vec(line.split(' ').nth(1).unwrap()).unwrap()
 }
 
 // ── The blob, read and rewritten independently of the library ──
@@ -374,6 +383,29 @@ fn the_seal_key_parses_as_ssh_keygen_writes_it() {
             "{bad:.60}"
         );
     }
+}
+
+// ── A signer: composite or plain (mirror audit A1.1) ──
+
+/// A1.1 red 1. Kills: `verify_signer` refusing every plain signature.
+#[test]
+fn a_plain_ed25519_sshsig_verifies_as_the_ed25519_ruler() {
+    let classic = signer(CLASSIC_PUB);
+    assert!(matches!(classic, SignerKey::Ed25519(_)));
+    assert_eq!(classic.blob(), pub_blob(CLASSIC_PUB));
+    assert_eq!(Blob::parse(&dearmor(SIG_CLASSIC)).publickey, classic.blob());
+    assert_eq!(
+        verify_signer(SIG_CLASSIC, NS, MSG, &classic),
+        Ok(Ruler::Ed25519)
+    );
+    // Twin: the same signature over another message is refused.
+    assert_eq!(
+        verify_signer(SIG_CLASSIC, NS, &flip(MSG, 0), &classic),
+        Err(SshsigError::Signature {
+            ed25519: false,
+            mldsa44: false
+        })
+    );
 }
 
 // ── The blob's other fields ──
