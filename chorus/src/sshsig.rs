@@ -305,7 +305,7 @@ pub fn verify_signer(
         return Err(SshsigError::Version);
     }
     let publickey = r.string()?;
-    let _namespace = r.string()?;
+    let got_namespace = r.string()?;
     let _reserved = r.string()?;
     let hash_algorithm = r.string()?;
     let signature = r.string()?;
@@ -324,6 +324,9 @@ pub fn verify_signer(
         }
         SignerKey::Ed25519(key) => key,
     };
+    if namespace.is_empty() || got_namespace != namespace.as_bytes() {
+        return Err(SshsigError::Namespace);
+    }
 
     let digest: Vec<u8> = match hash_algorithm {
         b"sha512" => Sha512::digest(message).to_vec(),
