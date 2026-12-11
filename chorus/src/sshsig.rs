@@ -239,8 +239,39 @@ impl SignerKey {
     /// A key as `ssh-keygen` writes it, of either type:
     /// `ssh-mldsa44-ed25519 <base64> [comment]` or
     /// `ssh-ed25519 <base64> [comment]`.
-    pub fn from_openssh(_line: &str) -> Result<SignerKey, SshsigError> {
-        Err(SshsigError::KeyType)
+    pub fn from_openssh(line: &str) -> Result<SignerKey, SshsigError> {
+        let trimmed = line.strip_suffix('\n').unwrap_or(line);
+        let mut fields = trimmed.splitn(3, ' ');
+        let (Some(key_type), Some(base64)) = (fields.next(), fields.next()) else {
+            return Err(SshsigError::Format);
+        };
+        if key_type == KEY_TYPE {
+            return SealKey::from_openssh(line).map(SignerKey::Composite);
+        }
+        let blob = decode_base64(base64).ok_or(SshsigError::Format)?;
+        let key = SignerKey::from_blob(&blob)?;
+        if key_type != ED25519_KEY_TYPE {
+            return Err(SshsigError::KeyType);
+        }
+        Ok(key)
+    }
+
+    /// A key from its SSH wire encoding, of either type.
+    fn from_blob(blob: &[u8]) -> Result<SignerKey, SshsigError> {
+        let mut r = Reader(blob);
+        let key_type = r.string()?;
+        if key_type == KEY_TYPE.as_bytes() {
+            return SealKey::from_blob(blob).map(SignerKey::Composite);
+        }
+        if key_type != ED25519_KEY_TYPE.as_bytes() {
+            return Err(SshsigError::KeyType);
+        }
+        let pk = r.string()?;
+        r.end()?;
+        let pk: &[u8; 32] = pk.try_into().map_err(|_| SshsigError::Format)?;
+        ed25519_dalek::VerifyingKey::from_bytes(pk)
+            .map(SignerKey::Ed25519)
+            .map_err(|_| SshsigError::Format)
     }
 
     /// The SSH wire encoding of the key.
@@ -260,12 +291,55 @@ impl SignerKey {
 /// Verify an armored SSHSIG over `message` in `namespace`, made by
 /// `allowed`, and name the ruler that verified it.
 pub fn verify_signer(
-    _armored: &str,
-    _namespace: &str,
-    _message: &[u8],
-    _allowed: &SignerKey,
+    armored: &str,
+    namespace: &str,
+    message: &[u8],
+    allowed: &SignerKey,
 ) -> Result<Ruler, SshsigError> {
-    Err(SshsigError::KeyType)
+    let key = match allowed {
+        SignerKey::Composite(seal) => {
+            return verify(armored, namespace, message, seal).map(|()| Ruler::Composite)
+        }
+        SignerKey::Ed25519(key) => key,
+    };
+    let blob = dearmor(armored)?;
+    let mut r = Reader(&blob);
+    if r.take(6)? != b"SSHSIG" {
+        return Err(SshsigError::Format);
+    }
+    if r.take(4)? != [0, 0, 0, 1] {
+        return Err(SshsigError::Version);
+    }
+    let _publickey = r.string()?;
+    let _namespace = r.string()?;
+    let _reserved = r.string()?;
+    let hash_algorithm = r.string()?;
+    let signature = r.string()?;
+    r.end()?;
+
+    let digest: Vec<u8> = match hash_algorithm {
+        b"sha512" => Sha512::digest(message).to_vec(),
+        b"sha256" => Sha256::digest(message).to_vec(),
+        _ => return Err(SshsigError::HashAlgorithm),
+    };
+    let mut s = Reader(signature);
+    let _signature_type = s.string()?;
+    let sig = s.string()?;
+    s.end()?;
+    let sig: &[u8; 64] = sig.try_into().map_err(|_| SshsigError::Format)?;
+
+    let mut data = b"SSHSIG".to_vec();
+    put_string(&mut data, namespace.as_bytes());
+    put_string(&mut data, b"");
+    put_string(&mut data, hash_algorithm);
+    put_string(&mut data, &digest);
+
+    key.verify_strict(&data, &ed25519_dalek::Signature::from_bytes(sig))
+        .map(|()| Ruler::Ed25519)
+        .map_err(|_| SshsigError::Signature {
+            ed25519: false,
+            mldsa44: false,
+        })
 }
 
 const BEGIN: &str = "-----BEGIN SSH SIGNATURE-----\n";

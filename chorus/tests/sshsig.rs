@@ -408,6 +408,36 @@ fn a_plain_ed25519_sshsig_verifies_as_the_ed25519_ruler() {
     );
 }
 
+/// A1.1 red 2, a guard that held on arrival (A3: no faked red). A seal
+/// stays composite: `SealKey` refuses a plain key, `verify` a plain
+/// signature, while the same key and signature read as a plain signer.
+/// Kills: `verify` without its embedded-key parse (`SealKey::from_blob`),
+/// which reads the plain signature as `Key`.
+#[test]
+fn a_seal_stays_composite_while_a_signer_may_be_plain() {
+    assert_eq!(
+        SealKey::from_openssh(CLASSIC_PUB).err(),
+        Some(SshsigError::KeyType)
+    );
+    assert_eq!(
+        verify(SIG_CLASSIC, NS, MSG, &seal()),
+        Err(SshsigError::KeyType)
+    );
+    // Twin: the same key and signature, read as a signer, verify plain;
+    // the seal, read as a signer, still verifies composite.
+    assert_eq!(
+        verify_signer(SIG_CLASSIC, NS, MSG, &signer(CLASSIC_PUB)),
+        Ok(Ruler::Ed25519)
+    );
+    let composite = signer(SEAL_PUB);
+    assert!(matches!(&composite, SignerKey::Composite(k) if k.blob() == seal().blob()));
+    assert_eq!(verify(SIG, NS, MSG, &seal()), Ok(()));
+    assert_eq!(
+        verify_signer(SIG, NS, MSG, &composite),
+        Ok(Ruler::Composite)
+    );
+}
+
 // ── The blob's other fields ──
 
 #[test]
