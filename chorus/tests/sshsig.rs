@@ -7,6 +7,17 @@
 //!   ssh-keygen -Y sign -n spectral-seal -O hashalg=sha256 -f seal seal-msg.txt
 //!   ssh-keygen -Y sign -n spectral-seal -f classic seal-msg.txt
 //! Each `.sig` was checked with `ssh-keygen -Y verify` before check-in.
+//!
+//! The half-key vectors (2026-12-11, OpenSSH 10.6p1, mirror audit A1.1):
+//!   ssh-keygen -t mldsa44-ed25519 -f halfkey -N ''
+//!   ssh-keygen -Y sign -n spectral-seal -f halfkey seal-msg.txt
+//! then `halfkey-ed25519`, a plain `ssh-ed25519` private key written from
+//! the second 32 bytes of halfkey's private field (mldsaSeed || ed25519Seed)
+//! and its public key the last 32 bytes of halfkey's,
+//!   ssh-keygen -Y sign -n spectral-seal -f halfkey-ed25519 seal-msg.txt
+//! `ssh-keygen -Y verify` accepted the composite signature under halfkey,
+//! accepted the plain one under halfkey-ed25519 and refused it under
+//! halfkey. Both private keys were deleted.
 
 use base64ct::{Base64, Encoding as _};
 use chorus::sshsig::{
@@ -26,6 +37,14 @@ const SIG_OTHER_NS: &str =
     include_str!("../../docs/spec/seal-vectors/seal-msg.other-namespace.sig");
 const SIG_SHA256: &str = include_str!("../../docs/spec/seal-vectors/seal-msg.sha256.sig");
 const SIG_CLASSIC: &str = include_str!("../../docs/spec/seal-vectors/seal-msg.classic-ed25519.sig");
+// The half-key vectors (A1.1): a composite key, and a plain ed25519 key
+// whose seed is that composite's Ed25519 half.
+const HALFKEY_PUB: &str = include_str!("../../docs/spec/seal-vectors/halfkey.pub");
+const HALFKEY_ED25519_PUB: &str =
+    include_str!("../../docs/spec/seal-vectors/halfkey-ed25519.pub");
+const SIG_HALFKEY: &str = include_str!("../../docs/spec/seal-vectors/seal-msg.halfkey.sig");
+const SIG_HALFKEY_ED25519: &str =
+    include_str!("../../docs/spec/seal-vectors/seal-msg.halfkey-ed25519.sig");
 
 const NS: &str = "spectral-seal";
 
@@ -434,6 +453,42 @@ fn a_seal_stays_composite_while_a_signer_may_be_plain() {
     assert_eq!(verify(SIG, NS, MSG, &seal()), Ok(()));
     assert_eq!(
         verify_signer(SIG, NS, MSG, &composite),
+        Ok(Ruler::Composite)
+    );
+}
+
+/// A1.1 red 3, the half-key downgrade. A plain signature made by the
+/// Ed25519 half of a composite key, checked against that composite key, is
+/// refused as `Key`: the embedded key must be the allowed key's blob, byte
+/// for byte. Kills: `verify_signer` choosing the ruler from the embedded
+/// key's type, checking a plain signature against a composite key's
+/// Ed25519 half.
+#[test]
+fn the_half_key_downgrade_is_refused() {
+    let composite = signer(HALFKEY_PUB);
+    let half = signer(HALFKEY_ED25519_PUB);
+    // The vector is what it claims: the plain key is the composite's half,
+    // and the plain signature is valid under it.
+    let SignerKey::Composite(seal) = &composite else {
+        panic!("halfkey.pub is composite")
+    };
+    let SignerKey::Ed25519(half_key) = &half else {
+        panic!("halfkey-ed25519.pub is plain")
+    };
+    assert_eq!(&seal.blob()[seal.blob().len() - 32..], half_key.as_bytes());
+    assert_eq!(Blob::parse(&dearmor(SIG_HALFKEY_ED25519)).publickey, half.blob());
+    assert_eq!(
+        verify_signer(SIG_HALFKEY_ED25519, NS, MSG, &half),
+        Ok(Ruler::Ed25519)
+    );
+
+    assert_eq!(
+        verify_signer(SIG_HALFKEY_ED25519, NS, MSG, &composite),
+        Err(SshsigError::Key)
+    );
+    // Twin: the full composite signature verifies, composite.
+    assert_eq!(
+        verify_signer(SIG_HALFKEY, NS, MSG, &composite),
         Ok(Ruler::Composite)
     );
 }
