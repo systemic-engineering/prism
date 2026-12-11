@@ -296,12 +296,6 @@ pub fn verify_signer(
     message: &[u8],
     allowed: &SignerKey,
 ) -> Result<Ruler, SshsigError> {
-    let key = match allowed {
-        SignerKey::Composite(seal) => {
-            return verify(armored, namespace, message, seal).map(|()| Ruler::Composite)
-        }
-        SignerKey::Ed25519(key) => key,
-    };
     let blob = dearmor(armored)?;
     let mut r = Reader(&blob);
     if r.take(6)? != b"SSHSIG" {
@@ -310,12 +304,26 @@ pub fn verify_signer(
     if r.take(4)? != [0, 0, 0, 1] {
         return Err(SshsigError::Version);
     }
-    let _publickey = r.string()?;
+    let publickey = r.string()?;
     let _namespace = r.string()?;
     let _reserved = r.string()?;
     let hash_algorithm = r.string()?;
     let signature = r.string()?;
     r.end()?;
+
+    // The ruler is the allowed key's, never the embedded key's: the
+    // embedded key must be the allowed one, byte for byte, before either
+    // ruler reads anything. A plain signature by a composite key's Ed25519
+    // half is another key (the half-key downgrade, A1.1).
+    if publickey != allowed.blob().as_slice() {
+        return Err(SshsigError::Key);
+    }
+    let key = match allowed {
+        SignerKey::Composite(seal) => {
+            return verify(armored, namespace, message, seal).map(|()| Ruler::Composite)
+        }
+        SignerKey::Ed25519(key) => key,
+    };
 
     let digest: Vec<u8> = match hash_algorithm {
         b"sha512" => Sha512::digest(message).to_vec(),
